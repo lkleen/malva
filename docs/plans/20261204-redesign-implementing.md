@@ -105,9 +105,9 @@ Load `frontend-design`, `frontend-theming` and `frontend-theming-custom` first.
 
 ### Phase B — Self-hosted fonts
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-04 16:09
+- **Ended:** 2026-12-04 16:15
 
 1. Replace the Google Fonts `<link>`/`preconnect` in `index.html` with `@fontsource` packages
    for the families and weights in use (Inter, Public Sans, IBM Plex Mono, Source Serif 4,
@@ -148,8 +148,8 @@ Load `frontend`, `frontend-angular`, `frontend-angular-cdk`.
 
 ### Phase E — Restyle feature pages and other themes in the new shell
 
-- **Status:** todo
-- **Started:**
+- **Status:** in progress
+- **Started:** 2026-12-04 16:15
 - **Ended:**
 
 1. Accounts, transactions (list + by category), categories, settings, setup and the dialogs:
