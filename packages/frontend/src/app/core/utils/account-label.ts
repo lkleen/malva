@@ -1,4 +1,4 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 
 /**
  * The name an account is shown under: its own label (`bezeichnung`), else the holder (`name`) —

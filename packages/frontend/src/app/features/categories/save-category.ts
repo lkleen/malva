@@ -1,8 +1,5 @@
 import type { WritableSignal } from '@angular/core';
-import type {
-  CategoryRow,
-  CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow, CategoryUpdateRequest } from '@malva/shared/contracts/categories';
 import { Observable, map, tap } from 'rxjs';
 import type { ApiService } from '../../core/services/api.service';
 import { editableFieldsOf, type CategorySave } from './edit-dialog/category-edit-dialog.model';

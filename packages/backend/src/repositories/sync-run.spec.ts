@@ -1,6 +1,6 @@
 import type { Pool } from 'mysql2/promise';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SyncRun } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncRun } from '@malva/shared/contracts/sync';
 
 vi.mock('../db/pool', () => ({ getPool: vi.fn() }));
 

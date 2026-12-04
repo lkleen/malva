@@ -9,11 +9,8 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type {
-  BankConnection,
-  SyncConnectionStatus,
-} from '@hibiscus-frontend/shared/contracts/sync';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { BankConnection, SyncConnectionStatus } from '@malva/shared/contracts/sync';
 import { accountLabel } from '../../core/utils/account-label';
 import { ApiService } from '../../core/services/api.service';
 import { LocaleService } from '../../core/services/locale.service';

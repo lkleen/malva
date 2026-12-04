@@ -1,4 +1,4 @@
-import type { DatePreset, DatePresetUnit } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
 import {
   adjacentPeriod,
   DateRange,

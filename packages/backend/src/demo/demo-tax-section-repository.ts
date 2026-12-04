@@ -1,4 +1,4 @@
-import type { TaxSection, TaxSectionCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionCode } from '@malva/shared/contracts/tax-tags';
 import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';
 import { TAX_SECTION_COLUMNS } from '../repositories/tax-section';
 import type { TaxSectionRepository, TaxSectionUpdateResult } from '../repositories/tax-section';

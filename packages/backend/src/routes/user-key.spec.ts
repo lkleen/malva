@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 
 import { currentUser, runWithUserContext } from '../db/pool';
 import type { UserDatabaseHandle } from '../db/pool';

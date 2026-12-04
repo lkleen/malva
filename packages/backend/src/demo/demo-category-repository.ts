@@ -1,10 +1,10 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCreateRequest,
   CategoryEditableFields,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+} from '@malva/shared/contracts/categories';
 import { createsCycle } from '../categories/category-tree';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { TaxTagUpdateParams } from '../repositories/tax-tag';

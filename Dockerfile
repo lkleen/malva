@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
 
 # Build
 COPY packages/ packages/
-RUN --mount=type=cache,id=hibiscus-frontend-turbo,target=/build/.turbo/cache \
+RUN --mount=type=cache,id=malva-turbo,target=/build/.turbo/cache \
     pnpm run build
 
 # Stage 2: Runtime — install backend production deps only
@@ -27,7 +27,7 @@ RUN corepack enable && corepack prepare pnpm@10.15.1 --activate
 
 COPY packages/backend/package.json ./
 # devDependencies aren't installed here, but pnpm still has to resolve them — and the workspace-only
-# `@hibiscus-frontend/shared` (types, erased at compile time) can't be resolved outside the monorepo.
+# `@malva/shared` (types, erased at compile time) can't be resolved outside the monorepo.
 RUN node -e "const fs = require('fs'); const p = JSON.parse(fs.readFileSync('package.json', 'utf8')); delete p.devDependencies; fs.writeFileSync('package.json', JSON.stringify(p, null, 2));"
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
     pnpm install --prod --store-dir=/pnpm-store

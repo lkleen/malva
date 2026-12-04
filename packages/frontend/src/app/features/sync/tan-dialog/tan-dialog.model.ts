@@ -4,7 +4,7 @@ import type {
   SyncRun,
   TanAnswerRequest,
   TanChallengeKind,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 
 /** Data passed to `Dialog.open`: the run whose challenge the dialog answers. */
 export interface TanDialogData {

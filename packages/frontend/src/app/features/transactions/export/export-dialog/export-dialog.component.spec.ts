@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import type { Mock } from 'vitest';
 import { installMutationObserverMock } from '../../../../core/utils/testing/mutation-observer-mock';
 import type { ExportDepth, ExportDocument, ExportOptions } from '../export.model';

@@ -6,7 +6,7 @@ import type { Mock } from 'vitest';
 import type {
   UserDatabaseTestResponse,
   UserDatabaseUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/user';
 
 import { runWithUserContext } from '../db/pool';
 import type { DatabaseTarget } from '../db/pool';

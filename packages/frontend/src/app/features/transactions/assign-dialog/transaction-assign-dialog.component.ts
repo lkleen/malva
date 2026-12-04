@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { TranslationService } from '../../../core/services/translation.service';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import { AmountCellComponent } from '../cells/amount-cell/amount-cell.component';

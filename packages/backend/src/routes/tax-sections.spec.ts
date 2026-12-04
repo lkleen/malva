@@ -1,9 +1,6 @@
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  TaxSection,
-  TaxSectionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionUpdateRequest } from '@malva/shared/contracts/tax-tags';
 import { createTaxSectionsRouter } from './tax-sections';
 
 import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';

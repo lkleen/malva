@@ -6,8 +6,8 @@ import type {
   SyncStartResponse,
   SyncStatusResponse,
   WithUserKey,
-} from '@hibiscus-frontend/shared/contracts/sync';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/sync';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import { Observable, filter, finalize, map, switchMap, take, tap, timer } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { KeyPrompts, type KeyEntry } from '../key/key-prompt/key-prompts';

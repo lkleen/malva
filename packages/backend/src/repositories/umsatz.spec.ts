@@ -3,7 +3,7 @@ import type {
   TransactionAssignRequest,
   TransactionEditableFields,
   TransactionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../db/pool', () => ({

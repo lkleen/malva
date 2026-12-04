@@ -6,7 +6,7 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import type { SyncConnectionStatus } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncConnectionStatus } from '@malva/shared/contracts/sync';
 import { TranslationService } from '../../../core/services/translation.service';
 import { userErrorOf } from '../../../core/utils/user-errors';
 import { syncErrorOf } from '../sync-errors';

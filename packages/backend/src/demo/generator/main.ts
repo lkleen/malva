@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { demoDataFilePath, encodeDemoDataset } from '../demo-dataset';
 import type { DemoDataset } from '../demo-dataset';
 import { generateDemoDataset } from './generate';

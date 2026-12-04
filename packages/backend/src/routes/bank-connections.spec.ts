@@ -7,7 +7,7 @@ import type {
   BankConnectionSettings,
   BankConnectionUpdateRequest,
   DiscoverDone,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import { createBankConnectionsRouter } from './bank-connections';
 
 import type { BankConnectionCreateParams } from '../repositories/bank-connection';

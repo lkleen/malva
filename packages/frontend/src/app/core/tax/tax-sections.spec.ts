@@ -1,5 +1,5 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxSection, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { categoryRow } from '../utils/testing/category-row-fixture';
 import { effectiveTaxSection, type EffectiveTaxSection } from './tax-sections';
 

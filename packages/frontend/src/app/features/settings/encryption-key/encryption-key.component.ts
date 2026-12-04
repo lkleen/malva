@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { KeyMode, UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+import type { KeyMode, UserKeyStatus } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';

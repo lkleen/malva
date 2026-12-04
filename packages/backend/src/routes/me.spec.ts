@@ -2,7 +2,7 @@ import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import type { Me } from '@hibiscus-frontend/shared/contracts/user';
+import type { Me } from '@malva/shared/contracts/user';
 
 import { runWithUserContext } from '../db/pool';
 import type { UserDatabases } from '../db/user-databases';

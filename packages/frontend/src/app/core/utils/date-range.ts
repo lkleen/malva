@@ -2,7 +2,7 @@ import type {
   DatePreset,
   DatePresetUnit,
   RelativeDatePreset,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+} from '@malva/shared/contracts/user-settings';
 
 /** Inclusive ISO `YYYY-MM-DD` range; `null` means that end is open. */
 export interface DateRange {

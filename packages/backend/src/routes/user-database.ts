@@ -7,7 +7,7 @@ import type {
   UserDatabaseTestResponse,
   UserDatabaseUpdateRequest,
   UserError,
-} from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/user';
 import { formatAllowedDbHost, isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost, DataSource } from '../config/config';
 import { currentUser } from '../db/pool';

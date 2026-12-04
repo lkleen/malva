@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
-import type { UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { currentDatabase, getPool } from '../db/pool';
 import type { MergeParams, MergeResult } from './fetched-booking';
 import type { SyncDatabase, SyncLock } from './sync-database';

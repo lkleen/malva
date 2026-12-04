@@ -1,4 +1,4 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 
 /** Joins the category names of a path, root first. */
 export const CATEGORY_PATH_SEPARATOR = ' / ';

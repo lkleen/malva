@@ -79,7 +79,7 @@ services:
       - KC_HOSTNAME=http://localhost:8090
       - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
     volumes:
-      - ./auth-demo/keycloak-realm.json:/opt/keycloak/data/import/hibiscus-demo-realm.json:ro
+      - ./auth-demo/keycloak-realm.json:/opt/keycloak/data/import/malva-demo-realm.json:ro
     ports:
       # The IdP itself must be browser-reachable for the login page — unlike `app`, this is
       # expected and does not weaken the guarantee that matters (the app stays unpublished).
@@ -94,7 +94,7 @@ services:
       - keycloak
     command:
       - --provider=oidc
-      - --oidc-issuer-url=http://keycloak:8080/realms/hibiscus-demo
+      - --oidc-issuer-url=http://keycloak:8080/realms/malva-demo
       # The issuer Keycloak reports in its discovery doc is the browser-facing hostname
       # (KC_HOSTNAME, above) even on this internal request, which otherwise fails oidc-client's
       # strict issuer==request-URL check. Safe here specifically because both URLs still point
@@ -135,4 +135,4 @@ services:
 
 networks:
   internal:
-    name: hibiscus_auth_demo_internal
+    name: malva_auth_demo_internal

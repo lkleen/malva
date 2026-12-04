@@ -1,4 +1,4 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 
 /** A fully populated category row; override only what a test cares about. */
 export function categoryRow(overrides: Partial<CategoryRow> = {}): CategoryRow {

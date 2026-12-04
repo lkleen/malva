@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { DatePresetList } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { DateRange } from '../../../core/utils/date-range';
 import { DateRangeFilterComponent } from './date-range-filter.component';

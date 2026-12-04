@@ -1,5 +1,5 @@
 {
-  "name": "@hibiscus-frontend/launcher",
+  "name": "@malva/launcher",
   "version": "0.0.1",
   "private": true,
   "main": "dist/main.js",

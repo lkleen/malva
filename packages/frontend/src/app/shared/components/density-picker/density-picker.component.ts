@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import type { TableDensity, TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableDensity, TableViewId } from '@malva/shared/contracts/user-settings';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { TABLE_DENSITIES, TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';

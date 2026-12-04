@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 import { from, switchMap, tap, timer } from 'rxjs';
 import type { Locale } from '../../../../core/models/locale.model';

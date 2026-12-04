@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { TaxSectionsService } from './tax-sections.service';
 import { TaxTagsService } from './tax-tags.service';
 

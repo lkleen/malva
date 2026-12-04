@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { Signal } from '@angular/core';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCycleError,
   CategoryEditableFields,
   CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxTagCode, TaxTagUpdate } from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/categories';
+import type { TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { Observable } from 'rxjs';
 
 /** A save from the category dialog: a new category, or an edit of a stored one. */

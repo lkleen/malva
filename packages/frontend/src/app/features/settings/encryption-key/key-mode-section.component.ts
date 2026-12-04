@@ -10,11 +10,7 @@ import {
   type Signal,
   type WritableSignal,
 } from '@angular/core';
-import type {
-  KeyMode,
-  UserKeyModeRequest,
-  UserKeyStatus,
-} from '@hibiscus-frontend/shared/contracts/user';
+import type { KeyMode, UserKeyModeRequest, UserKeyStatus } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';

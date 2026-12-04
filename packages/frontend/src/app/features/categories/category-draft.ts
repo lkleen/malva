@@ -1,5 +1,5 @@
-import type { CategoryEditableFields } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { CategoryEditableFields } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 
 /** Hibiscus `umsatztyp.umsatztyp` values: expense, income, and "any" (null). */
 const UMSATZTYP_EXPENSE = 0;

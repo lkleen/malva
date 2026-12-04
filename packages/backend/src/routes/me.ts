@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import type { Me } from '@hibiscus-frontend/shared/contracts/user';
+import type { Me } from '@malva/shared/contracts/user';
 import { currentUser } from '../db/pool';
 import type { UserDatabases } from '../db/user-databases';
 import type { AppUserKeyRecord, AppUserRepository } from '../repositories/app-user';

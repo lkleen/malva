@@ -1,4 +1,4 @@
-import type { OpenTanChallenge, TanChallengeKind } from '@hibiscus-frontend/shared/contracts/sync';
+import type { OpenTanChallenge, TanChallengeKind } from '@malva/shared/contracts/sync';
 
 /** A photoTAN image; held in memory only, never stored or logged. */
 export interface ChallengeImage {

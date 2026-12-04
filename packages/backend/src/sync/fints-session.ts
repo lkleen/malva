@@ -14,7 +14,7 @@ import type {
   DiscoveredAccount,
   TanChallengeKind,
   TanMethodOption,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import type { DataSource } from '../config/config';
 import type { FetchedBooking, StatementBalance } from './fetched-booking';
 import type { ChallengeImage, PendingChallenge, TanPrompt } from './pending-tan-registry';
@@ -30,9 +30,9 @@ export const FINTS_PRODUCT_VERSION = '2.0';
 
 /**
  * The FinTS product registration (Deutsche Kreditwirtschaft) sent in every bank dialog.
- * hibiscus-frontend's own registration was requested on 2026-10-30; until the number arrives this
- * is `null` and bank sync is off: the scheduler does not start and every bank dialog throws, so no
- * request reaches a bank under another product's registration. Public, like every distributed
+ * Malva has not applied for its own registration yet; until it has one this is `null` and bank
+ * sync is off: the scheduler does not start and every bank dialog throws, so no request reaches a
+ * bank under another product's registration. Public, like every distributed
  * client's ID. A fork that ships as a different application registers its own and replaces it here.
  */
 export const FINTS_PRODUCT_ID: string | null = null;
@@ -587,9 +587,7 @@ function requireProductId(dataSource: DataSource): string {
     throw new Error('Bank sync is off with the demo data: no bank is ever contacted.');
   }
   if (FINTS_PRODUCT_ID === null) {
-    throw new Error(
-      'Bank sync is off until hibiscus-frontend has its own FinTS product registration.',
-    );
+    throw new Error('Bank sync is off until Malva has its own FinTS product registration.');
   }
   return FINTS_PRODUCT_ID;
 }

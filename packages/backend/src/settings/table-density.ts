@@ -3,7 +3,7 @@ import type {
   TableDensities,
   TableDensity,
   TableViewId,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+} from '@malva/shared/contracts/user-settings';
 
 export const TABLE_DENSITIES_SETTING_KEY = 'table-densities';
 

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import type { DatePreset, DatePresetUnit } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
 import { map, startWith } from 'rxjs';
 import { TranslationKey } from '../../../../core/models/translation.model';
 import { DatePresetService } from '../../../../core/services/date-preset.service';

@@ -1,4 +1,4 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import {
   colDef,

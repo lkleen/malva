@@ -1,4 +1,4 @@
-import type { DatePresetLimits } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetLimits } from '@malva/shared/contracts/user-settings';
 
 // The backend's limits, typed against the shared `DatePresetLimits` contract so they cannot drift:
 // a differing value fails typecheck. The backend stays the authority; these only keep the form

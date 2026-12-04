@@ -1,4 +1,4 @@
-import type { TaxTag, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxTag, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { TaxTagRepository, TaxTagUpdateParams } from '../repositories/tax-tag';
 import type { DemoStore } from './demo-store';

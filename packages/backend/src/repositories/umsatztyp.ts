@@ -4,7 +4,7 @@ import type {
   CategoryEditableFields,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+} from '@malva/shared/contracts/categories';
 import { getPool } from '../db/pool';
 import { createsCycle } from '../categories/category-tree';
 import { MissingReferenceError } from './repository-errors';

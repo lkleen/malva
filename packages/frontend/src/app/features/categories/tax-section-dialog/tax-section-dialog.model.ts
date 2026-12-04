@@ -1,9 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type {
-  TaxSection,
-  TaxSectionCode,
-  TaxSectionError,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionCode, TaxSectionError } from '@malva/shared/contracts/tax-tags';
 
 /** A section code: 1 to 16 letters, digits or hyphens (the server checks the same). */
 export const TAX_SECTION_CODE_PATTERN = /^[A-Za-z0-9-]{1,16}$/;

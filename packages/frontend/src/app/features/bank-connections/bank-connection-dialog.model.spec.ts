@@ -1,4 +1,4 @@
-import type { TanMethodOption } from '@hibiscus-frontend/shared/contracts/sync';
+import type { TanMethodOption } from '@malva/shared/contracts/sync';
 import {
   EMPTY_DRAFT,
   draftProblems,

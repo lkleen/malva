@@ -1,6 +1,6 @@
 import type { Pool } from 'mysql2/promise';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UserDatabaseTestResponse } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseTestResponse } from '@malva/shared/contracts/user';
 
 vi.mock('mysql2/promise', () => ({ default: { createConnection: vi.fn(), createPool: vi.fn() } }));
 

@@ -8,10 +8,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type {
-  BankConnection,
-  SyncConnectionStatus,
-} from '@hibiscus-frontend/shared/contracts/sync';
+import type { BankConnection, SyncConnectionStatus } from '@malva/shared/contracts/sync';
 import type { TranslationKey } from '../../core/models/translation.model';
 import { ApiService } from '../../core/services/api.service';
 import { LocaleService } from '../../core/services/locale.service';

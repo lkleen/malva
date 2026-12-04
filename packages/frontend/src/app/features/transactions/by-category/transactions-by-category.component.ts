@@ -7,11 +7,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxSection, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { effectiveTaxSection } from '../../../core/tax/tax-sections';

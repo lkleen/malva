@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxTag } from '@malva/shared/contracts/tax-tags';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 
 /** The demo data the demo repositories start from, as stored in the gzipped JSON file. */
 export interface DemoDataset {

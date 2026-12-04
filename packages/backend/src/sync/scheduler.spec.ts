@@ -118,7 +118,7 @@ describe('SyncScheduler.tick', () => {
 
     expect(runSync).toHaveBeenCalledTimes(2);
     expect(console.error).toHaveBeenCalledWith(
-      '[hibiscus-backend] Scheduled sync of connection 1 failed:',
+      '[malva-backend] Scheduled sync of connection 1 failed:',
       expect.any(Error),
     );
   });
@@ -204,7 +204,7 @@ describe('SyncScheduler across users', () => {
 
     expect(runSync).toHaveBeenCalledTimes(1);
     expect(console.error).toHaveBeenCalledWith(
-      '[hibiscus-backend] Scheduled syncs of alice failed:',
+      '[malva-backend] Scheduled syncs of alice failed:',
       expect.any(Error),
     );
   });
@@ -258,7 +258,7 @@ describe('SyncScheduler user keys', () => {
     await scheduler.tick();
     await scheduler.tick();
     await scheduler.tick();
-    expect(skipLogs()).toEqual([['[hibiscus-backend] Scheduled syncs of alice skipped: locked']]);
+    expect(skipLogs()).toEqual([['[malva-backend] Scheduled syncs of alice skipped: locked']]);
 
     keys.unattendedState.mockResolvedValue('ready');
     await scheduler.tick();
@@ -267,9 +267,9 @@ describe('SyncScheduler user keys', () => {
     await scheduler.tick();
 
     expect(skipLogs()).toEqual([
-      ['[hibiscus-backend] Scheduled syncs of alice skipped: locked'],
-      ['[hibiscus-backend] Scheduled syncs of alice resumed'],
-      ['[hibiscus-backend] Scheduled syncs of alice skipped: locked'],
+      ['[malva-backend] Scheduled syncs of alice skipped: locked'],
+      ['[malva-backend] Scheduled syncs of alice resumed'],
+      ['[malva-backend] Scheduled syncs of alice skipped: locked'],
     ]);
   });
 

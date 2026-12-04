@@ -2,7 +2,7 @@ import type {
   UserDatabase,
   UserDatabaseTestRequest,
   UserDatabaseUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/user';
 
 /** The form's fields as typed. */
 export interface DatabaseDraft {

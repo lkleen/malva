@@ -19,7 +19,7 @@ function assertValidKey(key: string, file: string): void {
 
 /** Persisted key for MariaDB mode: it encrypts the stored database password. */
 export function loadOrCreateServerKey(homeDir: string): string {
-  const dir: string = join(homeDir, '.hibiscus-frontend-local');
+  const dir: string = join(homeDir, '.malva-local');
   const file: string = join(dir, 'server-key');
   if (existsSync(file)) {
     const existing: string = readFileSync(file, 'utf8').trim();

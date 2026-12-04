@@ -26,7 +26,7 @@ import type { TreeNode, TreeTableNode } from 'primeng/api';
 import { Table, TableModule } from 'primeng/table';
 import { TreeTable, TreeTableModule } from 'primeng/treetable';
 import type { TreeTableSortEvent } from 'primeng/treetable';
-import type { TableDensity } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableDensity } from '@malva/shared/contracts/user-settings';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { APP_DIALOG_BACKDROP_CLASS, APP_DIALOG_PANEL_CLASS } from '../../dialog/dialog-classes';
 import { TranslationService } from '../../../core/services/translation.service';

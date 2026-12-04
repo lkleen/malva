@@ -15,7 +15,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { DatePreset, DatePresetUnit } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from '../../../core/services/date-preset.service';
 import { TranslationKey } from '../../../core/models/translation.model';
 import { TranslationService } from '../../../core/services/translation.service';

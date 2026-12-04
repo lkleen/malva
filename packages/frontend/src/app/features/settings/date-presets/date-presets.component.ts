@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import type { DatePreset, DatePresetList } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from '../../../core/services/date-preset.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { formatRange, resolvePreset } from '../../../core/utils/date-range';

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import type { AppUserDatabaseRecord, AppUserKeyRecord } from '../repositories/app-user';
 import { DuplicateKeyError } from '../repositories/repository-errors';
 import type { EncryptedSecret } from '../sync/credential-crypto';

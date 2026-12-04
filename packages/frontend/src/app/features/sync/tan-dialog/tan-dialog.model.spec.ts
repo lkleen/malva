@@ -1,4 +1,4 @@
-import type { SyncConnectionStatus, SyncRun } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncConnectionStatus, SyncRun } from '@malva/shared/contracts/sync';
 import { tanAnswerOf, tanViewOf } from './tan-dialog.model';
 
 function run(id: number, status: SyncRun['status']): SyncRun {

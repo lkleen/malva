@@ -1,11 +1,7 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import type {
-  UserError,
-  UserKeyCreateResponse,
-  UserKeyStatus,
-} from '@hibiscus-frontend/shared/contracts/user';
+import type { UserError, UserKeyCreateResponse, UserKeyStatus } from '@malva/shared/contracts/user';
 import { currentUser, runWithUserContext } from '../db/pool';
 import type { UserDatabaseHandle } from '../db/pool';
 import { UserBusyError } from '../db/user-activity';

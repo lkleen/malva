@@ -3,7 +3,7 @@ import type {
   DatePreset,
   DatePresetList,
   DatePresetUnit,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+} from '@malva/shared/contracts/user-settings';
 import { of, switchMap } from 'rxjs';
 import { TranslationKey } from '../models/translation.model';
 import { ApiService } from './api.service';

@@ -1,5 +1,5 @@
 import type { Type } from '@angular/core';
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import { TabNavItem } from '../../shared/components/tab-nav/tab-nav.component';
 
 export interface TransactionsTab extends TabNavItem {

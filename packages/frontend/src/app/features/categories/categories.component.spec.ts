@@ -4,9 +4,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { config } from 'rxjs';
 import type { MockInstance } from 'vitest';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxSection, TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxSection, TaxTag } from '@malva/shared/contracts/tax-tags';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import type {
@@ -15,7 +15,7 @@ import type {
   DataTableOptions,
 } from '../../shared/components/data-table/data-table.model';
 import { TableDensityService } from '../../core/services/table-density.service';
-import type { TableDensity } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableDensity } from '@malva/shared/contracts/user-settings';
 import { account } from '../transactions/testing/transaction-fixture';
 import { CategoriesComponent } from './categories.component';
 import { CategoryDialogs } from './category-dialogs';

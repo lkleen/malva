@@ -1,16 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import type {
-  DatePresetList,
-  TableDensities,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetList, TableDensities } from '@malva/shared/contracts/user-settings';
 import type {
   TaxSection,
   TaxSectionCode,
   TaxSectionUpdateRequest,
   TaxTag,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/tax-tags';
 import type {
   BankConnection,
   BankConnectionAccountsRequest,
@@ -22,7 +19,7 @@ import type {
   SyncStartResponse,
   SyncStatusResponse,
   TanAnswerRequest,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import type {
   Me,
   UserDatabaseResponse,
@@ -35,19 +32,19 @@ import type {
   UserKeyModeRequest,
   UserKeyStatus,
   UserKeyUnlockRequest,
-} from '@hibiscus-frontend/shared/contracts/user';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+} from '@malva/shared/contracts/user';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCreateRequest,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+} from '@malva/shared/contracts/categories';
 import type {
   TransactionAssignRequest,
   TransactionRow,
   TransactionUpdateRequest,
   TransactionsResponse,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 
 /**
  * Turns the columnar `GET /api/transactions` payload back into raw rows, pairing each value with

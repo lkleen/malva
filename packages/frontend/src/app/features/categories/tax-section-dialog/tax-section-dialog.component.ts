@@ -15,11 +15,7 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type {
-  TaxSection,
-  TaxSectionCode,
-  TaxTagCode,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionCode, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { filter, map, type Observable } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';

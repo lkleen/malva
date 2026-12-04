@@ -3,7 +3,7 @@ import type {
   BankConnection,
   BankConnectionAccount,
   BankConnectionSettings,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import type { BankConnectionRecord } from '../repositories/bank-connection';
 import { DuplicateKeyError, MissingReferenceError } from '../repositories/repository-errors';
 import type { EncryptedSecret } from '../sync/credential-crypto';

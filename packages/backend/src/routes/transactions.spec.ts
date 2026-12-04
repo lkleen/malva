@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type {
   TransactionAssignRequest,
   TransactionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { createTransactionsRouter } from './transactions';
 
 import { MissingReferenceError } from '../repositories/repository-errors';

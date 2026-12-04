@@ -9,7 +9,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   BankConnection,
   BankConnectionSettings,
@@ -18,7 +18,7 @@ import type {
   SyncRun,
   TanMethodOption,
   WithUserKey,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import { Observable, switchMap, of, tap } from 'rxjs';
 import type { TranslationKey } from '../../core/models/translation.model';
 import { ApiService } from '../../core/services/api.service';

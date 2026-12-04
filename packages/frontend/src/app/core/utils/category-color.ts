@@ -1,4 +1,4 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 
 type ParsedColor =
   | { readonly kind: 'rgb'; readonly r: number; readonly g: number; readonly b: number }

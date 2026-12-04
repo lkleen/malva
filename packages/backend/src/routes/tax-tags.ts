@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import type { TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxTag } from '@malva/shared/contracts/tax-tags';
 import type { TaxTagRepository } from '../repositories/tax-tag';
 
 /** Tags are written together with their category (`/api/categories`); this router only reads. */

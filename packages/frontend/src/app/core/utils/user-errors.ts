@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { UserDatabaseTestResponse, UserError } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseTestResponse, UserError } from '@malva/shared/contracts/user';
 
 const USER_ERRORS: readonly UserError['error'][] = [
   'database-not-configured',

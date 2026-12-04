@@ -1,4 +1,4 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { hashText } from './random';
 
 export type AccountKey = 'giro' | 'tagesgeld' | 'kreditkarte' | 'gemeinschaft' | 'baufi';

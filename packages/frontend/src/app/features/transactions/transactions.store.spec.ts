@@ -1,15 +1,12 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type {
-  CategoryEditableFields,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import type {
   TransactionEditableFields,
   TransactionRow,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { account, transaction, transactionsResponse } from './testing/transaction-fixture';
 import { TransactionsStore } from './transactions.store';

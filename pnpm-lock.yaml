@@ -39,7 +39,7 @@ importers:
       '@eslint/js':
         specifier: ^9.26.0
         version: 9.39.5
-      '@hibiscus-frontend/shared':
+      '@malva/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/compression':
@@ -148,7 +148,7 @@ importers:
       '@eslint/js':
         specifier: ^9.26.0
         version: 9.39.5
-      '@hibiscus-frontend/shared':
+      '@malva/shared':
         specifier: workspace:*
         version: link:../shared
       '@types/node':

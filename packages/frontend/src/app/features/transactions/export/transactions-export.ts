@@ -1,7 +1,7 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, Signal, computed, inject } from '@angular/core';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,

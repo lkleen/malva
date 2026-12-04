@@ -4,7 +4,7 @@ import type {
   TaxSectionCode,
   TaxSectionUpdateRequest,
   TaxTagCode,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/tax-tags';
 import { TAX_NOT_RELEVANT_CODE } from './tax-section-defaults';
 
 /** `hf_tax_section.code` is `VARCHAR(16)`. */

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { SyncError } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncError } from '@malva/shared/contracts/sync';
 
 /**
  * The `SyncError.error` an HTTP failure carried, or `null` for any other failure (network, 5xx,

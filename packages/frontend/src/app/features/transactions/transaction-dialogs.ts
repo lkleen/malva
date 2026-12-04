@@ -1,6 +1,6 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, inject, type Type } from '@angular/core';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,

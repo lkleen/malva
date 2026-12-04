@@ -6,7 +6,7 @@ import type {
   TransactionUpdateRequest,
   TransactionValue,
   TransactionsResponse,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { getPool } from '../db/pool';
 import { MissingReferenceError } from './repository-errors';
 

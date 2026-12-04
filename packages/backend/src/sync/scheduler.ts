@@ -75,7 +75,7 @@ export class SyncScheduler {
     try {
       users = await this.deps.users.listUsersWithDatabase();
     } catch (error: unknown) {
-      console.error('[hibiscus-backend] Listing the users with a database failed:', error);
+      console.error('[malva-backend] Listing the users with a database failed:', error);
       return;
     }
     for (const user of users) {
@@ -96,7 +96,7 @@ export class SyncScheduler {
           this.runDueOfCurrentUser(user),
         );
       } catch (error: unknown) {
-        console.error(`[hibiscus-backend] Scheduled syncs of ${user} failed:`, error);
+        console.error(`[malva-backend] Scheduled syncs of ${user} failed:`, error);
       }
     }
   }
@@ -104,12 +104,12 @@ export class SyncScheduler {
   private noteSkipped(user: string, reason: SkipReason): void {
     if (this.skipped.get(user) === reason) return;
     this.skipped.set(user, reason);
-    console.log(`[hibiscus-backend] Scheduled syncs of ${user} skipped: ${reason}`);
+    console.log(`[malva-backend] Scheduled syncs of ${user} skipped: ${reason}`);
   }
 
   private noteRunning(user: string): void {
     if (!this.skipped.delete(user)) return;
-    console.log(`[hibiscus-backend] Scheduled syncs of ${user} resumed`);
+    console.log(`[malva-backend] Scheduled syncs of ${user} resumed`);
   }
 
   private async runDueOfCurrentUser(user: string): Promise<void> {
@@ -117,7 +117,7 @@ export class SyncScheduler {
     try {
       ids = await this.deps.bankConnections.listDueIds();
     } catch (error: unknown) {
-      console.error('[hibiscus-backend] Listing the due bank connections failed:', error);
+      console.error('[malva-backend] Listing the due bank connections failed:', error);
       return;
     }
     for (const id of ids) {
@@ -131,10 +131,10 @@ export class SyncScheduler {
       } catch (error: unknown) {
         if (error instanceof ConflictError || error instanceof UserBusyError) {
           console.log(
-            `[hibiscus-backend] Scheduled sync of connection ${id} skipped: ${error.message}`,
+            `[malva-backend] Scheduled sync of connection ${id} skipped: ${error.message}`,
           );
         } else {
-          console.error(`[hibiscus-backend] Scheduled sync of connection ${id} failed:`, error);
+          console.error(`[malva-backend] Scheduled sync of connection ${id} failed:`, error);
         }
       }
     }

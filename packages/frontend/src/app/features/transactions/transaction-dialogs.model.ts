@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type {
   TransactionAssignConflict,
   TransactionRow,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
 import type { TransactionsStore } from './transactions.store';
 

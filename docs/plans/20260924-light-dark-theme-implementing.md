@@ -1,4 +1,4 @@
-# Light / Dark Theme System for hibiscus-frontend
+# Light / Dark Theme System for Malva
 
 ## Context
 

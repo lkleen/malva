@@ -5,8 +5,8 @@ import type {
   SyncConnectionStatus,
   SyncError,
   SyncStatusResponse,
-} from '@hibiscus-frontend/shared/contracts/sync';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/sync';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import { currentUser } from '../db/pool';
 import type {
   ChallengeImage,

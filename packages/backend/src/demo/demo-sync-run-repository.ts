@@ -1,4 +1,4 @@
-import type { SyncRun, SyncTrigger } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncRun, SyncTrigger } from '@malva/shared/contracts/sync';
 import type { SyncRunRepository, SyncRunResult } from '../repositories/sync-run';
 import { formatTimestamp, nextId } from './demo-store';
 import type { DemoStore, DemoSyncRunRow } from './demo-store';

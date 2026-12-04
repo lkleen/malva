@@ -1,8 +1,8 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { EMPTY } from 'rxjs';
 import { TaxSectionsService } from '../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../core/services/tax-tags.service';

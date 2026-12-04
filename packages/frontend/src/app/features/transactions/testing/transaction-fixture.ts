@@ -1,9 +1,9 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   TransactionColumn,
   TransactionRow,
   TransactionsResponse,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 
 /** A fully populated transaction; override only what a test cares about. */
 export function transaction(overrides: Partial<TransactionRow> = {}): TransactionRow {

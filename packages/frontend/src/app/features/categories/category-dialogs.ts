@@ -1,10 +1,7 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type {
-  CategoryEditableFields,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,

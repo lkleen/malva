@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiscoverResponse } from '@hibiscus-frontend/shared/contracts/sync';
+import type { DiscoverResponse } from '@malva/shared/contracts/sync';
 
 vi.mock('../db/pool', () => ({ currentUser: vi.fn() }));
 

@@ -1,10 +1,7 @@
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  SyncConnectionStatus,
-  SyncStatusResponse,
-} from '@hibiscus-frontend/shared/contracts/sync';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+import type { SyncConnectionStatus, SyncStatusResponse } from '@malva/shared/contracts/sync';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import { runWithUserContext } from '../db/pool';
 import { PendingTanRegistry } from '../sync/pending-tan-registry';
 import type { PendingChallenge } from '../sync/pending-tan-registry';

@@ -1,7 +1,4 @@
-import type {
-  DatePresetList,
-  FixedDatePreset,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetList, FixedDatePreset } from '@malva/shared/contracts/user-settings';
 import { DEFAULT_DATE_PRESETS } from '../settings/date-presets';
 
 /** Months the demo's default range covers, ending on the dataset's last day. */
