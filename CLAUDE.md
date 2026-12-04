@@ -58,6 +58,9 @@ In addition to `@../claude-config/checklist.md`:
 
 - **Never commit real banking data or credentials.** `*.sql`, `*.sql.gz`, and every `.env*`
   (except `.env.example`) are gitignored as a safety net — keep it that way.
+- **License is AGPL-3.0-only.** Only dependencies compatible with it (permissive, LGPL, GPL-3.0)
+  may be added. Code ported from Hibiscus keeps its GPL-2.0-or-later SPDX header and copyright
+  line (see `hibiscus-checksum.ts`, `umsatz-merge.ts`); any further port gets the same header.
 - **The bank sync is read-only.** It fetches statements and balances, nothing else. Never add
   anything that sends an order to the bank (transfers, standing orders, direct debits, scheduled
   orders): those stay in the desktop Hibiscus. This repo is meant to be handed over to the

@@ -2,7 +2,7 @@
   "name": "hibiscus-frontend",
   "version": "0.0.0",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath \"$(git rev-parse --show-prefix).githooks\" || true",
     "build": "turbo run build",

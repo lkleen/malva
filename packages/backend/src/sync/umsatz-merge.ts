@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Derived from Hibiscus (https://github.com/willuhn/hibiscus), Copyright (c) 2004 Olaf Willuhn,
+// licensed under the GNU GPL version 2 or later. TypeScript port: Copyright (c) 2026 Lars Kleen.
+
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { FetchedBooking, MergeParams, MergeResult, StatementBalance } from './fetched-booking';
 import {

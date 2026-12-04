@@ -347,4 +347,10 @@ Tear down with `docker compose -f docker-compose.auth-demo.yml down -v`.
 
 ## License
 
-[GPL-3.0](LICENSE).
+[AGPL-3.0-only](LICENSE). You may use, change and redistribute it, commercially too. If you run a
+modified version as a network service, you must offer its users the source code of that version
+(AGPL section 13).
+
+Two files are TypeScript ports of [Hibiscus](https://github.com/willuhn/hibiscus) code and keep
+Hibiscus's license, GPL-2.0-or-later (see their headers):
+`packages/backend/src/sync/hibiscus-checksum.ts` and `packages/backend/src/sync/umsatz-merge.ts`.
