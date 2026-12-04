@@ -134,3 +134,13 @@
   .app-form__button:not(.app-form__button--primary, .app-form__button--danger) {
   --app-form-button-border-color: #a89da8;
 }
+
+// Table styling: quieter borders for the airy aesthetic, keeping dense rows.
+:root.theme-malva {
+  --app-table-border-color: rgba(107, 97, 112, 0.15);
+  --app-table-header-bg: transparent;
+}
+
+:root.theme-malva.dark-mode {
+  --app-table-border-color: rgba(168, 157, 168, 0.15);
+}

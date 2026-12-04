@@ -2,9 +2,10 @@
   display: flex;
   flex-direction: column;
   gap: 2rem;
-  max-width: var(--layout-max-width);
-  margin-inline: auto;
-  padding: 2rem var(--layout-padding-x);
+
+  @container (width < 25rem) {
+    gap: 1.5rem;
+  }
 }
 
 .overview__section {
@@ -13,10 +14,14 @@
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-base);
   padding: 1.5rem;
+
+  @container (width < 25rem) {
+    padding: 1rem;
+  }
 }
 
 .overview__heading {
-  margin: 0 0 1rem;
+  margin: 0 0 1rem 0;
   font-size: var(--text-lg);
   font-weight: var(--heading-weight);
   letter-spacing: var(--heading-letter-spacing);
@@ -38,7 +43,6 @@
   }
 }
 
-// Shared amount styles
 .amount {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -60,7 +64,6 @@
   }
 }
 
-// The four lists are plain <ul>s: reset the browser's list indent once.
 .balance-list,
 .account-grid,
 .category-list,
@@ -97,19 +100,15 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
-
-// Account grid
 .account-grid {
   --cols: 1;
   display: grid;
   grid-template-columns: repeat(var(--cols), 1fr);
   gap: 1rem;
 
-  // Sized against the section (`container-type` on `.overview__section`).
   @container (min-width: 560px) {
     --cols: 2;
   }
-
   @container (min-width: 840px) {
     --cols: 3;
   }
@@ -156,8 +155,6 @@
     color: var(--text-muted);
   }
 }
-
-// Month summary
 .month-summary {
   --cols: 1;
   display: grid;
@@ -182,8 +179,6 @@
   font-size: var(--text-sm);
   color: var(--text-muted);
 }
-
-// Category list
 .category-list {
   display: flex;
   flex-direction: column;
@@ -204,8 +199,6 @@
   flex: 1;
   min-width: 0;
 }
-
-// Transaction list
 .transaction-list {
   display: flex;
   flex-direction: column;
@@ -248,25 +241,12 @@
 .transaction-list__amount {
   text-align: end;
 }
-
-// Status text
 .status-text {
   padding: 2rem;
   color: var(--text-muted);
   text-align: center;
-
-  &--error {
-    color: var(--color-danger);
-  }
 }
 
-// Visually hidden
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+.status-text--error {
+  color: var(--color-danger);
 }

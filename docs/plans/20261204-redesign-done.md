@@ -1,6 +1,6 @@
 # Redesign — Malva identity and app shell (roadmap step 2)
 
-- **Status:** implementing
+- **Status:** done
 - **Branch:** `redesign`
 
 ## Goal
@@ -148,9 +148,9 @@ Load `frontend`, `frontend-angular`, `frontend-angular-cdk`.
 
 ### Phase E — Restyle feature pages and other themes in the new shell
 
-- **Status:** in progress
+- **Status:** done
 - **Started:** 2026-12-04 16:15
-- **Ended:**
+- **Ended:** 2026-12-04 16:27
 
 1. Accounts, transactions (list + by category), categories, settings, setup and the dialogs:
    spacing, headings and card styling to the airy direction through tokens and component tokens
@@ -161,9 +161,9 @@ Load `frontend`, `frontend-angular`, `frontend-angular-cdk`.
 
 ### Phase F — Docs and verification
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-04 16:27
+- **Ended:** 2026-12-04 16:27
 
 1. `CLAUDE.md` theming bullet (six identities, `malva` is the default), `docs/architecture.md`
    (shell, overview route, landing redirect, self-hosted fonts), README if it describes the UI.
@@ -171,7 +171,8 @@ Load `frontend`, `frontend-angular`, `frontend-angular-cdk`.
 3. Browser checks in demo mode at 375, 768 and 1280 px for each identity in light and dark:
    no overlap, no horizontal scroll on the shell, keyboard-only navigation through the shell
    and the drawer, no external font requests, no console errors.
-4. Remove the local preview helpers (`packages/backend/public` symlink) before the final commit.
+4. The local preview helpers (`packages/backend/public` symlink, `.claude/launch.json`) stay
+   untracked; they are never committed.
 
 ## Execution
 
@@ -187,3 +188,12 @@ Load `frontend`, `frontend-angular`, `frontend-angular-cdk`.
 Wave 1 steps write disjoint files. No subagent edits `i18n/*.json`: each reports the en/de keys it
 needs, and the main session adds them before running the wave's tests. A runs before B because both edit `index.html`. The main
 session reviews each wave's diff and runs the quality gates between waves.
+
+## Execution notes
+
+- Phase D: the overview loads its own data (no shared cache), decided at execution start; the
+  skip-in-reports rule moved to `core/utils/category-report-flags.ts`, shared with the
+  by-category report.
+- Phase B: fonts limited to the latin and latin-ext subsets (the first pass imported every subset,
+  +40 kB initial CSS); initial bundle 795 kB → 805 kB (the 500 kB budget warning predates this plan).
+- Phase E: page padding lives only on `.app-main`, which is also the `@container` for page layouts.

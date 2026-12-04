@@ -83,14 +83,18 @@
   color: var(--text-color);
 }
 
-// Brass accent, spent only here: the active nav underline and the user-menu trigger.
-:root.theme-vault .header__nav-link--active {
-  color: var(--text-color);
+// Brass accent, spent only here: the active nav gets a brass border instead of a tinted background.
+// The new shell's sidebar nav shows the accent through the token system naturally; this override
+// refines it to a sharp border-inline-start instead of the fill.
+:root.theme-vault .shell__nav-link--active {
   background: transparent;
-  border-block-end: 2px solid var(--color-accent);
-  border-radius: 0;
+  border-inline-start: 3px solid var(--color-accent);
+  padding-inline-start: calc(0.75rem - 3px); // compensate for the border
 }
 
-:root.theme-vault .user-menu__trigger {
-  --user-menu-trigger-color: var(--color-accent);
+:root.theme-vault .shell__nav-link--rail.shell__nav-link--active {
+  border-inline-start: none;
+  border-block-end: 3px solid var(--color-accent);
+  padding-inline-start: 0.5rem;
+  padding-block-end: calc(0.5rem - 3px); // compensate for the border
 }

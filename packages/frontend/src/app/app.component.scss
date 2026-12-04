@@ -13,6 +13,8 @@
   margin-inline: auto;
   padding: 1.5rem var(--layout-padding-x);
   min-height: 0;
+  // Pages size their responsive layout against this column (`@container`), not the viewport.
+  container-type: inline-size;
 }
 
 :host:has(app-transactions, app-categories) {
