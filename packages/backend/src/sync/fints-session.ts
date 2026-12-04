@@ -30,10 +30,9 @@ export const FINTS_PRODUCT_VERSION = '2.0';
 
 /**
  * The FinTS product registration (Deutsche Kreditwirtschaft) sent in every bank dialog.
- * An own registration was requested on 2026-10-30, under the former name hibiscus-frontend (it may
- * need to move to the name Malva); until the number arrives this
- * is `null` and bank sync is off: the scheduler does not start and every bank dialog throws, so no
- * request reaches a bank under another product's registration. Public, like every distributed
+ * Malva has not applied for its own registration yet; until it has one this is `null` and bank
+ * sync is off: the scheduler does not start and every bank dialog throws, so no request reaches a
+ * bank under another product's registration. Public, like every distributed
  * client's ID. A fork that ships as a different application registers its own and replaces it here.
  */
 export const FINTS_PRODUCT_ID: string | null = null;
