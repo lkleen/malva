@@ -1,4 +1,4 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { AccountRepository } from '../repositories/konto';
 import { compareText } from './demo-store';
 import type { DemoStore } from './demo-store';

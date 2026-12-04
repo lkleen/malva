@@ -4,7 +4,7 @@ import type {
   TaxTag,
   TaxTagCode,
   TaxTagUpdate,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/tax-tags';
 import { getPool } from '../db/pool';
 import { DEFAULT_TAX_SECTIONS, TAX_NOT_RELEVANT_SECTION } from '../tax/tax-section-defaults';
 

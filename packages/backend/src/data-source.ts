@@ -1,4 +1,4 @@
-import type { UserDatabaseTestResponse } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseTestResponse } from '@malva/shared/contracts/user';
 import type { AllowedDbHost, Config, DemoConfig, MariadbConfig } from './config/config';
 import { initAppPool, testDatabaseConnection } from './db/pool';
 import type { DatabaseTarget } from './db/pool';
@@ -39,7 +39,7 @@ export interface DataSourceParams {
   readonly demoDataPath: string;
 }
 
-const LOG_PREFIX = '[hibiscus-backend]';
+const LOG_PREFIX = '[malva-backend]';
 
 async function createMariadbParts(
   config: MariadbConfig,

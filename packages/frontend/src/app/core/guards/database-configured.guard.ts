@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router, UrlSegment, UrlTree } from '@angular/router';
-import type { Me } from '@hibiscus-frontend/shared/contracts/user';
+import type { Me } from '@malva/shared/contracts/user';
 import { Observable, map } from 'rxjs';
 import { MeService } from '../services/me.service';
 

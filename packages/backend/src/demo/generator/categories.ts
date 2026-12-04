@@ -1,5 +1,5 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxSectionCode, TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxSectionCode, TaxTag } from '@malva/shared/contracts/tax-tags';
 
 /** Hibiscus `umsatztyp.umsatztyp`: 0 = expense, 1 = income, 2 = neutral (transfers). */
 const EXPENSE = 0;

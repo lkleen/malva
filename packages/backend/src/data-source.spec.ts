@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { TransactionsResponse } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionsResponse } from '@malva/shared/contracts/transactions';
 import type { Config } from './config/config';
 import { createDataSource, createDemoUserKeys } from './data-source';
 import type { DataSourceParts } from './data-source';
@@ -31,7 +31,7 @@ let directory: string;
 let demoDataPath: string;
 
 beforeAll(() => {
-  directory = mkdtempSync(join(tmpdir(), 'hibiscus-demo-'));
+  directory = mkdtempSync(join(tmpdir(), 'malva-demo-'));
   demoDataPath = join(directory, DEMO_DATA_FILE_NAME);
   writeFileSync(demoDataPath, encodeDemoDataset(createTestDataset()));
   vi.spyOn(console, 'log').mockImplementation((): void => undefined);

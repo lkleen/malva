@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { TranslationService } from '../../../core/services/translation.service';
 import { account } from '../testing/transaction-fixture';
 import { accountsSummary } from './accounts-summary';

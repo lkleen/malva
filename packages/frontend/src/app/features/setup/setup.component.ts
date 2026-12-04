@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type { KeyMode } from '@hibiscus-frontend/shared/contracts/user';
+import type { KeyMode } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../core/models/translation.model';
 import { MeService } from '../../core/services/me.service';
 import { LocaleService } from '../../core/services/locale.service';

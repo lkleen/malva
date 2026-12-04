@@ -1,18 +1,14 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type {
   BankConnectionAccount,
   BankConnectionSettings,
   SyncPausedReason,
   SyncRun,
   SyncRunStatus,
-} from '@hibiscus-frontend/shared/contracts/sync';
-import type {
-  TaxSection,
-  TaxSectionCode,
-  TaxTagCode,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/sync';
+import type { TaxSection, TaxSectionCode, TaxTagCode } from '@malva/shared/contracts/tax-tags';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { AppUserDatabaseRecord, AppUserKeyRecord } from '../repositories/app-user';
 import type { EncryptedSecret } from '../sync/credential-crypto';
 import { DEFAULT_TAX_SECTIONS, TAX_NOT_RELEVANT_SECTION } from '../tax/tax-section-defaults';

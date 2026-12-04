@@ -136,12 +136,12 @@ async function main(): Promise<void> {
   // below are disabled for this one declaration rather than worked around.
   // eslint-disable-next-line @typescript-eslint/max-params, @typescript-eslint/no-unused-vars
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
-    console.error('[hibiscus-backend] Unhandled error:', err);
+    console.error('[malva-backend] Unhandled error:', err);
     res.status(500).json({ error: 'Internal Server Error' });
   });
 
   const server = app.listen(config.PORT, () => {
-    console.log(`[hibiscus-backend] Listening on port ${config.PORT}`);
+    console.log(`[malva-backend] Listening on port ${config.PORT}`);
   });
 
   const scheduler: SyncScheduler = new SyncScheduler(
@@ -151,16 +151,16 @@ async function main(): Promise<void> {
   if (isBankSyncEnabled(config.DATA_SOURCE)) {
     scheduler.start();
   } else if (config.DATA_SOURCE === 'demo') {
-    console.log('[hibiscus-backend] Bank sync off: no bank is contacted with the demo data');
+    console.log('[malva-backend] Bank sync off: no bank is contacted with the demo data');
   } else {
-    console.log('[hibiscus-backend] Bank sync off: no FinTS product registration yet');
+    console.log('[malva-backend] Bank sync off: no FinTS product registration yet');
   }
 
   // Graceful stop: no further scheduled runs, no new requests. A run still in progress is cut
   // off with the process; its row stays `running`/`tan_required` and the MariaDB lock is freed
   // with the connection.
   const shutdown = (signal: NodeJS.Signals): void => {
-    console.log(`[hibiscus-backend] ${signal} received, shutting down`);
+    console.log(`[malva-backend] ${signal} received, shutting down`);
     scheduler.stop();
     server.close(() => process.exit(0));
     server.closeAllConnections();
@@ -170,6 +170,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err: unknown) => {
-  console.error('[hibiscus-backend] Fatal startup error:', err);
+  console.error('[malva-backend] Fatal startup error:', err);
   process.exit(1);
 });

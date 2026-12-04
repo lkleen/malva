@@ -1,5 +1,5 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 
 /** Hibiscus `umsatztyp.flags` bit 1 (`FLAG_SKIP_REPORTS`). */
 const FLAG_SKIP_REPORTS = 1;

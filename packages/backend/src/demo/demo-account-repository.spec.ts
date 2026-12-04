@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { DemoAccountRepository } from './demo-account-repository';
 import { createDemoStore } from './demo-store';
 import { createTestDataset } from './demo-test-dataset.fixture';

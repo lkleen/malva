@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';
 import type { TaxSectionUpdateResult } from '../repositories/tax-section';
 import { DEFAULT_TAX_SECTIONS, TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';

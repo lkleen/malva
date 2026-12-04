@@ -5,7 +5,7 @@ import type {
   BankConnectionSettings,
   SyncPausedReason,
   SyncRunStatus,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import { getPool } from '../db/pool';
 import type { EncryptedSecret } from '../sync/credential-crypto';
 import { MissingReferenceError } from './repository-errors';

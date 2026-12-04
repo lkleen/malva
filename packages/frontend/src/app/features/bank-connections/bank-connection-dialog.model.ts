@@ -4,7 +4,7 @@ import type {
   BankConnectionSettings,
   DiscoveredAccount,
   TanMethodOption,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 
 /** Data passed to `Dialog.open`: the connection to edit, `null` for a new one. */
 export interface BankConnectionDialogData {

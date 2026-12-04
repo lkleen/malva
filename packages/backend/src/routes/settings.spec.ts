@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DatePresetList } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DEFAULT_DATE_PRESETS } from '../settings/date-presets';
 import { DEFAULT_TABLE_DENSITIES } from '../settings/table-density';
 import { createSettingsRouter } from './settings';

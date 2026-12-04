@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Pool } from 'mysql2/promise';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import type { UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 
 vi.mock('./pool', async (importOriginal: () => Promise<typeof import('./pool')>) => ({
   ...(await importOriginal()),

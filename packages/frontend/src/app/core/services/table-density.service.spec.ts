@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { TableDensities } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableDensities } from '@malva/shared/contracts/user-settings';
 import { TableDensityService } from './table-density.service';
 
 const URL = '/api/settings/table-densities';

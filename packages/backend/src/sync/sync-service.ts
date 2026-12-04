@@ -10,7 +10,7 @@ import type {
   SyncRunStatus,
   SyncTrigger,
   TanChallenge,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import { currentUser } from '../db/pool';
 import { markUserBusy, unmarkUserBusy } from '../db/user-activity';
 import type {
@@ -242,7 +242,7 @@ export class SyncService {
     const first: DiscoverResponse = await Promise.race([done, challenged]);
     if (first.status === 'tan_required') {
       done.catch((error: unknown) => {
-        console.error(`[hibiscus-backend] Discovery run ${runId} failed:`, error);
+        console.error(`[malva-backend] Discovery run ${runId} failed:`, error);
       });
     }
     return first;

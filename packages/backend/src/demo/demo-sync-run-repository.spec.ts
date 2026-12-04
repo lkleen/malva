@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SyncRun } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncRun } from '@malva/shared/contracts/sync';
 import { DemoBankConnectionRepository } from './demo-bank-connection-repository';
 import { createDemoStore } from './demo-store';
 import type { DemoStore } from './demo-store';

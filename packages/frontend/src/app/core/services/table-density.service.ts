@@ -3,7 +3,7 @@ import type {
   TableDensities,
   TableDensity,
   TableViewId,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+} from '@malva/shared/contracts/user-settings';
 import { defer, map } from 'rxjs';
 import { ApiService } from './api.service';
 import { UserSettingChannel } from './user-setting-channel';

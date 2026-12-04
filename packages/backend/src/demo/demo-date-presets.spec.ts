@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { DatePresetList } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DEFAULT_DATE_PRESETS, DatePresetListSchema } from '../settings/date-presets';
 import { demoDatePresets } from './demo-date-presets';
 

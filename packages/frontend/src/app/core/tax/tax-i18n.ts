@@ -1,4 +1,4 @@
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 
 /** What a tax choice means, as shown in the picker's tooltip and the section dialog. */
 export interface TaxDescription {

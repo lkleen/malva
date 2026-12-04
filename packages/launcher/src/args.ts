@@ -12,7 +12,7 @@ export interface LauncherArgs {
 
 export const USAGE = `Usage: start [options]
 
-Starts Hibiscus Frontend locally for testing (no Docker).
+Starts Malva locally for testing (no Docker).
 
 Options:
   --demo          Use the built-in demo data

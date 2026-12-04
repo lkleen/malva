@@ -7,10 +7,7 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import type {
-  UserKeyChangeRequest,
-  UserKeyCreateResponse,
-} from '@hibiscus-frontend/shared/contracts/user';
+import type { UserKeyChangeRequest, UserKeyCreateResponse } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';

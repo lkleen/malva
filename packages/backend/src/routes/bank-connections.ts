@@ -10,7 +10,7 @@ import type {
   SyncStartRequest,
   SyncStartResponse,
   WithUserKey,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import { currentUser } from '../db/pool';
 import { whileUserBusy } from '../db/user-activity';
 import type {
@@ -334,7 +334,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
       .then((started: StartedRun) => {
         // The top level of a manual run: it has recorded its failure, only log it here.
         started.done.catch((error: unknown) => {
-          console.error(`[hibiscus-backend] Sync run ${started.runId} failed:`, error);
+          console.error(`[malva-backend] Sync run ${started.runId} failed:`, error);
         });
         const body: SyncStartResponse = { runId: started.runId };
         res.status(202).json(body);

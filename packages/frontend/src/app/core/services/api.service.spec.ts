@@ -6,21 +6,15 @@ import type {
   TransactionRow,
   TransactionUpdateRequest,
   TransactionsResponse,
-} from '@hibiscus-frontend/shared/contracts/transactions';
-import type {
-  DatePresetList,
-  TableDensities,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+} from '@malva/shared/contracts/transactions';
+import type { DatePresetList, TableDensities } from '@malva/shared/contracts/user-settings';
 import type {
   CategoryCreateRequest,
   CategoryEditableFields,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
-import type {
-  TaxSection,
-  TaxSectionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/categories';
+import type { TaxSection, TaxSectionUpdateRequest } from '@malva/shared/contracts/tax-tags';
 import { categoryRow } from '../utils/testing/category-row-fixture';
 import {
   transaction,

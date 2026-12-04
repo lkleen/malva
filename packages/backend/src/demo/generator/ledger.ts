@@ -1,4 +1,4 @@
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { ACCOUNTS, ACCOUNT_KEYS, counterpartyIban, demoIban, DEMO_BIC } from './accounts';
 import type { AccountKey } from './accounts';
 import { formatDay } from './calendar';

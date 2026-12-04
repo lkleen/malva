@@ -3,7 +3,7 @@ import type {
   TaxSection,
   TaxSectionCode,
   TaxSectionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/tax-tags';
 import { Observable, map, tap } from 'rxjs';
 import { ApiService } from './api.service';
 import { TaxTagsService } from './tax-tags.service';

@@ -1,6 +1,6 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, inject } from '@angular/core';
-import type { BankConnection } from '@hibiscus-frontend/shared/contracts/sync';
+import type { BankConnection } from '@malva/shared/contracts/sync';
 import { Observable } from 'rxjs';
 import {
   APP_DIALOG_BACKDROP_CLASS,

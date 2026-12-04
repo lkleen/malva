@@ -1,5 +1,5 @@
 {
-  "name": "@hibiscus-frontend/shared",
+  "name": "@malva/shared",
   "version": "0.0.1",
   "private": true,
   "description": "Types-only API contracts shared by backend and frontend (no runtime code, no build step).",

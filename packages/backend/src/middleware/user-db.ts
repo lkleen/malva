@@ -1,5 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import type { UserError } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserError } from '@malva/shared/contracts/user';
 import { runWithUserContext } from '../db/pool';
 import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
 

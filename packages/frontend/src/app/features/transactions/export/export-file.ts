@@ -1,4 +1,4 @@
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import type { DateRange } from '../../../core/utils/date-range';
 import type { ExportFormat } from './export.model';
 

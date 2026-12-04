@@ -495,7 +495,7 @@
   "keyPrompt.cancel": "Cancel",
   "keyPrompt.confirm": "Continue",
   "keyPrompt.working": "Working…",
-  "setup.title": "Set up Hibiscus",
+  "setup.title": "Set up Malva",
   "setup.intro": "Connect your own Hibiscus database and choose how your bank PINs are protected. This takes about two minutes.",
   "setup.steps.label": "Setup steps",
   "setup.step.database": "Database",

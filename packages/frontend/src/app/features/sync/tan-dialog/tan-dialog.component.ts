@@ -8,7 +8,7 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import type { TanAnswerRequest, TanChallengeKind } from '@hibiscus-frontend/shared/contracts/sync';
+import type { TanAnswerRequest, TanChallengeKind } from '@malva/shared/contracts/sync';
 import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';

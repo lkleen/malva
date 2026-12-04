@@ -1,5 +1,5 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { KeyMode, UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { KeyMode, UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { getAppPool } from '../db/pool';
 import type { EncryptedSecret } from '../sync/credential-crypto';
 import { DuplicateKeyError } from './repository-errors';

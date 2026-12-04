@@ -1,6 +1,6 @@
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { AccountRepository } from '../repositories/konto';
 import { createAccountsRouter } from './accounts';
 

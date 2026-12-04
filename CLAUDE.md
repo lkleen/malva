@@ -1,8 +1,8 @@
-# CLAUDE.md — hibiscus-frontend
+# CLAUDE.md — Malva
 
-Open-source web frontend for a [Hibiscus](https://www.willuhn.de/products/hibiscus/) home-banking
-database (MariaDB-backed). See [docs/architecture.md](docs/architecture.md) for the data model and
-package layout.
+Malva: self-hosted, open-source personal-finance web app. For now it is a frontend for a
+[Hibiscus](https://www.willuhn.de/products/hibiscus/) home-banking database (MariaDB-backed). See
+[docs/architecture.md](docs/architecture.md) for the data model and package layout.
 
 ## Always loaded
 

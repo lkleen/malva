@@ -1,8 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type {
-  CategoryEditableFields,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { CategoryUpdateResult } from '../repositories/umsatztyp';
 import { DemoCategoryRepository } from './demo-category-repository';

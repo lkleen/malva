@@ -1,4 +1,4 @@
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type {
   DataTableExportCell,
   DataTableExportSnapshot,

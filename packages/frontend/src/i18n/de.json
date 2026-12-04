@@ -495,7 +495,7 @@
   "keyPrompt.cancel": "Abbrechen",
   "keyPrompt.confirm": "Weiter",
   "keyPrompt.working": "Wird ausgeführt…",
-  "setup.title": "Hibiscus einrichten",
+  "setup.title": "Malva einrichten",
   "setup.intro": "Verbinden Sie Ihre eigene Hibiscus-Datenbank und wählen Sie, wie Ihre Bank-PINs geschützt werden. Das dauert etwa zwei Minuten.",
   "setup.steps.label": "Einrichtungsschritte",
   "setup.step.database": "Datenbank",

@@ -1,5 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { TaxSection, TaxSectionCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionCode } from '@malva/shared/contracts/tax-tags';
 import { getPool } from '../db/pool';
 import { DuplicateKeyError, StillReferencedError } from './repository-errors';
 import { TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';

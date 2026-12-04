@@ -6,7 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { DatePreset, DatePresetList } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { resolvePreset } from '../../../core/utils/date-range';
 import { DatePresetsComponent } from './date-presets.component';
 

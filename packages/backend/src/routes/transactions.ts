@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type {
   TransactionAssignConflict,
   TransactionsResponse,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type {
   TransactionAssignResult,

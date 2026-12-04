@@ -1,12 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import type { WithUserKey } from '@hibiscus-frontend/shared/contracts/sync';
+import type { WithUserKey } from '@malva/shared/contracts/sync';
 import type {
   KeyMode,
   UserKeyChangeRequest,
   UserKeyCreateRequest,
   UserKeyModeRequest,
   UserKeyStatus,
-} from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/user';
 import { currentUser } from '../db/pool';
 import { whileReconfiguring } from '../db/user-activity';
 import type { AppUserKeyRecord, AppUserRepository } from '../repositories/app-user';
@@ -25,7 +25,7 @@ import type { EncryptedSecret } from './credential-crypto';
  */
 
 export const USER_KEY_BYTES = 32;
-const KEY_CHECK_MESSAGE = 'hibiscus-frontend key check';
+const KEY_CHECK_MESSAGE = 'malva key check';
 /** Base64 of exactly 32 bytes: 43 characters and one `=` of padding. */
 const KEY_BASE64 = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -92,7 +92,7 @@ export function encodeUserKey(key: Buffer): string {
   return key.toString('base64');
 }
 
-/** `HMAC-SHA256(key, "hibiscus-frontend key check")`, stored to verify an entered key. */
+/** `HMAC-SHA256(key, "malva key check")`, stored to verify an entered key. */
 export function userKeyCheck(key: Buffer): Buffer {
   return createHmac('sha256', key).update(KEY_CHECK_MESSAGE).digest();
 }

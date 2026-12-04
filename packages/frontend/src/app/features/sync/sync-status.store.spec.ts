@@ -5,8 +5,8 @@ import type {
   SyncConnectionStatus,
   SyncRun,
   SyncStatusResponse,
-} from '@hibiscus-frontend/shared/contracts/sync';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+} from '@malva/shared/contracts/sync';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import {
   SYNC_POLL_BUSY_MS,
   SYNC_POLL_IDLE_MS,

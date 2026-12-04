@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import type { TaxSection, TaxSectionError } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxSectionError } from '@malva/shared/contracts/tax-tags';
 import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';
 import type { TaxSectionRepository, TaxSectionUpdateResult } from '../repositories/tax-section';
 import {

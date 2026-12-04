@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxTag } from '@malva/shared/contracts/tax-tags';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { DemoDataset } from './demo-dataset';
 import { createDemoStore } from './demo-store';

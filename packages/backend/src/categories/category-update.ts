@@ -3,8 +3,8 @@ import type {
   CategoryCreateRequest,
   CategoryEditableFields,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxTagUpdate } from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/categories';
+import type { TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import { TaxTagCodeSchema } from '../tax/tax-section-schema';
 
 /** `umsatztyp.name`, `konto_kategorie` are `VARCHAR(255)`. */

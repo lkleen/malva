@@ -1,8 +1,5 @@
 import { z } from 'zod';
-import type {
-  DatePresetLimits,
-  DatePresetList,
-} from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePresetLimits, DatePresetList } from '@malva/shared/contracts/user-settings';
 
 export const DATE_PRESETS_SETTING_KEY = 'date-presets';
 

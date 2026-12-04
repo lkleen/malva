@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal, type Signal } from '@angular/core';
-import type { Me } from '@hibiscus-frontend/shared/contracts/user';
+import type { Me } from '@malva/shared/contracts/user';
 import { Observable, finalize, of, shareReplay, tap } from 'rxjs';
 import { ApiService } from './api.service';
 

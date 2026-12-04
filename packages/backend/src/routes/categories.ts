@@ -1,9 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import type {
-  CategoryCycleError,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryCycleError, CategoryRow } from '@malva/shared/contracts/categories';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { MissingReference } from '../repositories/repository-errors';
 import type { CategoryRepository, CategoryUpdateResult } from '../repositories/umsatztyp';

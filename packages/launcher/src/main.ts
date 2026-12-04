@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   }
   const url = `http://127.0.0.1:${port}/`;
   process.stdout.write(
-    `\nHibiscus Frontend (${mode === 'demo' ? 'demo data' : 'MariaDB'}) is running at ${url}\n` +
+    `\nMalva (${mode === 'demo' ? 'demo data' : 'MariaDB'}) is running at ${url}\n` +
       'Press Ctrl+C to stop.\n\n',
   );
   if (args.open) openBrowser(url);

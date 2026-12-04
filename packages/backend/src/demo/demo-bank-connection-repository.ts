@@ -1,10 +1,10 @@
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   BankConnection,
   BankConnectionAccount,
   BankConnectionSettings,
   SyncPausedReason,
-} from '@hibiscus-frontend/shared/contracts/sync';
+} from '@malva/shared/contracts/sync';
 import type {
   BankConnectionCreateParams,
   BankConnectionOutcome,

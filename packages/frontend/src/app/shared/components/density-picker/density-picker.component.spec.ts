@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import { DensityPickerComponent } from './density-picker.component';
 
 @Component({

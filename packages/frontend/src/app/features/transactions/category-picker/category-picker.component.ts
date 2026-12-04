@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { toCssColor } from '../../../core/utils/category-color';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table.component';

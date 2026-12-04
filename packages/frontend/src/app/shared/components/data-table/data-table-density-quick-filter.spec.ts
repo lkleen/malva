@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { TableDensity } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { TableDensity } from '@malva/shared/contracts/user-settings';
 import { DataTableComponent } from './data-table.component';
 import type { DataTableColDef, DataTableOptions } from './data-table.model';
 import { colDef } from './data-table.model';

@@ -7,7 +7,7 @@ import type {
   TaxSectionCode,
   TaxSectionUpdateRequest,
   TaxTagCode,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+} from '@malva/shared/contracts/tax-tags';
 import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';

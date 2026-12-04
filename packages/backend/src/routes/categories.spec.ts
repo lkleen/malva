@@ -5,7 +5,7 @@ import type {
   CategoryEditableFields,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+} from '@malva/shared/contracts/categories';
 import { createCategoriesRouter } from './categories';
 
 import { MissingReferenceError } from '../repositories/repository-errors';

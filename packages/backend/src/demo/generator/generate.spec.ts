@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TaxSection, TaxTag } from '@hibiscus-frontend/shared/contracts/tax-tags';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TaxSection, TaxTag } from '@malva/shared/contracts/tax-tags';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { DemoDataset } from '../demo-dataset';
 import { DEFAULT_TAX_SECTIONS } from '../../tax/tax-section-defaults';
 import { ACCOUNT_KEYS, ACCOUNTS } from './accounts';

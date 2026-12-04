@@ -1,5 +1,5 @@
 import { Injectable, Signal, inject, signal, type WritableSignal } from '@angular/core';
-import type { TaxTag, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxTag, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { Observable, map, tap } from 'rxjs';
 import { ApiService } from './api.service';
 

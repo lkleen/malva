@@ -7,7 +7,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account, transaction, transactionsResponse } from '../testing/transaction-fixture';

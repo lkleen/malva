@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { DatePreset } from '@hibiscus-frontend/shared/contracts/user-settings';
+import type { DatePreset } from '@malva/shared/contracts/user-settings';
 import { PresetEditorComponent } from './preset-editor.component';
 
 const month: DatePreset = {

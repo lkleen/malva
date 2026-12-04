@@ -8,8 +8,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import type { TableViewId } from '@hibiscus-frontend/shared/contracts/user-settings';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TableViewId } from '@malva/shared/contracts/user-settings';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table.component';
 import type {

@@ -1,4 +1,4 @@
-import type { TaxSection, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 
 /** The built-in "not tax-relevant" tag: stops inheritance from a tagged parent. Never served, edited or deleted as a section. */
 export const TAX_NOT_RELEVANT_CODE: TaxTagCode = 'St-0';

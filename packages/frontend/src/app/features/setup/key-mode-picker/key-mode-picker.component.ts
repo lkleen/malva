@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input, model } from '@angular/core';
-import type { KeyMode } from '@hibiscus-frontend/shared/contracts/user';
+import type { KeyMode } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { TranslationService } from '../../../core/services/translation.service';
 

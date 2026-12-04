@@ -1,10 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import mysql from 'mysql2/promise';
 import type { Connection, Pool, RowDataPacket } from 'mysql2/promise';
-import type {
-  UserDatabaseSettings,
-  UserDatabaseTestResponse,
-} from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
 import type { MariadbConfig } from '../config/config';
 
 /**

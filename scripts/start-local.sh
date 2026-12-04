@@ -105,7 +105,7 @@ echo "Starting frontend..."
 FRONTEND_PID=$!
 
 echo ""
-echo "hibiscus-frontend running:"
+echo "Malva running:"
 echo "  Frontend: http://localhost:4200"
 echo "  Backend:  http://localhost:$PORT"
 echo ""

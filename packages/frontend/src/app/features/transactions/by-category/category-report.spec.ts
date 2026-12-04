@@ -1,5 +1,5 @@
-import type { CategoryRow } from '@hibiscus-frontend/shared/contracts/categories';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { transaction } from '../testing/transaction-fixture';
 import {

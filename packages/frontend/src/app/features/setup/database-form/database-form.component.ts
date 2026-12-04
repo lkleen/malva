@@ -10,10 +10,7 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type {
-  UserDatabaseResponse,
-  UserDatabaseTestResponse,
-} from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseResponse, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { MeService } from '../../../core/services/me.service';

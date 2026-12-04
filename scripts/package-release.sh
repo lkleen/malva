@@ -9,7 +9,7 @@
 #                 build; when unset all of linux-x64 linux-arm64 darwin-x64 darwin-arm64 win-x64
 #                 are built.
 #
-# Output: release/hibiscus-frontend-<version>-<target>.(tar.gz|zip); downloads cached in
+# Output: release/malva-<version>-<target>.(tar.gz|zip); downloads cached in
 # release/.cache.
 set -euo pipefail
 
@@ -76,11 +76,11 @@ fetch_node() {
 write_readme() {
   local file="$1" start="$2"
   cat >"$file" <<README
-Hibiscus frontend $VERSION - local test build
-==============================================
+Malva $VERSION - local test build
+=================================
 
-A web frontend for a Hibiscus home-banking database. This archive contains everything it
-needs (including Node.js); no Docker and no Node install required.
+Malva is a self-hosted personal-finance web app that reads a Hibiscus home-banking database.
+This archive contains everything it needs (including Node.js); no Docker and no Node install required.
 
 Start:   run $start
          It asks whether to use the demo data or your own MariaDB (Hibiscus) database.
@@ -117,7 +117,7 @@ APP_STAGE="$WORK_DIR/app"
 # deploy copies the whole package (src, configs, .turbo, ...) and installs the production
 # dependencies; only package.json and node_modules are taken from it. dist/ is copied
 # explicitly from the build output.
-pnpm --filter @hibiscus-frontend/backend deploy --prod --legacy "$DEPLOY_DIR"
+pnpm --filter @malva/backend deploy --prod --legacy "$DEPLOY_DIR"
 DEMO_DATA="$ROOT_DIR/packages/backend/demo-data/demo-data.json.gz"
 if [ ! -f "$DEMO_DATA" ]; then
   echo "Missing $DEMO_DATA (written by the backend build)" >&2
@@ -133,7 +133,7 @@ cp -R "$ROOT_DIR/packages/launcher/dist" "$APP_STAGE/launcher/dist"
 
 PRODUCED=()
 for target in $TARGETS; do
-  name="hibiscus-frontend-$VERSION-$target"
+  name="malva-$VERSION-$target"
   stage="$WORK_DIR/$target/$name"
   mkdir -p "$stage"
 

@@ -1,4 +1,4 @@
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import { offersKeepUnlocked, promptNeeded, userKeyBodyOf } from './key-prompt.model';
 
 function status(over: Partial<UserKeyStatus>): UserKeyStatus {

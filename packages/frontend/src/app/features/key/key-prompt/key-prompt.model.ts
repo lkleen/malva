@@ -1,5 +1,5 @@
-import type { WithUserKey } from '@hibiscus-frontend/shared/contracts/sync';
-import type { UserKeyStatus } from '@hibiscus-frontend/shared/contracts/user';
+import type { WithUserKey } from '@malva/shared/contracts/sync';
+import type { UserKeyStatus } from '@malva/shared/contracts/user';
 import type { Observable } from 'rxjs';
 
 /** What the user typed into the key prompt. */

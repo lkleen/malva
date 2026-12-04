@@ -2,13 +2,10 @@ import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type {
-  CategoryEditableFields,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
-import type { TaxSection, TaxTagCode } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { EMPTY, Subject } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';

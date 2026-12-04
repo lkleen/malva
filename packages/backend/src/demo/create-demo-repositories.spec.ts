@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TransactionsResponse } from '@hibiscus-frontend/shared/contracts/transactions';
+import type { TransactionsResponse } from '@malva/shared/contracts/transactions';
 import { createDemoRepositories } from './create-demo-repositories';
 import type { DemoRepositories } from './create-demo-repositories';
 import type { DemoDataset } from './demo-dataset';

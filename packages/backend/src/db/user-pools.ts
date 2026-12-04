@@ -1,5 +1,5 @@
 import type { Pool } from 'mysql2/promise';
-import type { UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost } from '../config/config';
 import type { AppUserDatabaseRecord, AppUserRepository } from '../repositories/app-user';
@@ -52,7 +52,7 @@ export class UserPools implements UserDatabases {
     if (record === null) return { status: 'unconfigured' };
     if (!isDbHostAllowed(this.options.allowedHosts, record.settings)) {
       console.warn(
-        `[hibiscus-backend] The database host of ${username} is not on ALLOWED_DB_HOSTS any more`,
+        `[malva-backend] The database host of ${username} is not on ALLOWED_DB_HOSTS any more`,
       );
       this.invalidate(username);
       return { status: 'host-not-allowed' };
@@ -117,10 +117,7 @@ export class UserPools implements UserDatabases {
   /** Ends a replaced pool in the background; this is the top level of that work, so it logs. */
   private end(username: string, entry: PoolEntry): void {
     entry.pool.end().catch((error: unknown): void => {
-      console.error(
-        `[hibiscus-backend] Ending the old database pool of ${username} failed:`,
-        error,
-      );
+      console.error(`[malva-backend] Ending the old database pool of ${username} failed:`, error);
     });
   }
 }

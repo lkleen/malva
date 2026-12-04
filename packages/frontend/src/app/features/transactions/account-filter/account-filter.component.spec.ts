@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account } from '../testing/transaction-fixture';
 import { AccountFilterComponent } from './account-filter.component';

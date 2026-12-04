@@ -1,5 +1,5 @@
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { SyncRun, SyncRunStatus, SyncTrigger } from '@hibiscus-frontend/shared/contracts/sync';
+import type { SyncRun, SyncRunStatus, SyncTrigger } from '@malva/shared/contracts/sync';
 import { getPool } from '../db/pool';
 
 interface SyncRunRow extends RowDataPacket {

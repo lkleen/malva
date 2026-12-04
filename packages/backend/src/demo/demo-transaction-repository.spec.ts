@@ -4,7 +4,7 @@ import type {
   TransactionsResponse,
   TransactionUpdateRequest,
   TransactionValue,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import { TRANSACTION_COLUMNS } from '../repositories/umsatz';
 import type { TransactionAssignResult, TransactionUpdateResult } from '../repositories/umsatz';

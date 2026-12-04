@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { Route, Router, UrlSegment, UrlTree } from '@angular/router';
-import type { Me } from '@hibiscus-frontend/shared/contracts/user';
+import type { Me } from '@malva/shared/contracts/user';
 import { Observable, of } from 'rxjs';
 import { MeService } from '../services/me.service';
 import { databaseConfiguredGuard, setupGuard } from './database-configured.guard';

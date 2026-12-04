@@ -4,7 +4,7 @@ import type {
   CategoryEditableFields,
   CategoryRow,
   CategoryUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/categories';
+} from '@malva/shared/contracts/categories';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../db/pool', () => ({

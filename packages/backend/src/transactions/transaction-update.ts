@@ -3,7 +3,7 @@ import type {
   TransactionAssignRequest,
   TransactionEditableFields,
   TransactionUpdateRequest,
-} from '@hibiscus-frontend/shared/contracts/transactions';
+} from '@malva/shared/contracts/transactions';
 
 /** `umsatz.kommentar` is `TEXT` (65,535 bytes); at up to 4 bytes per UTF-8 character this many
  *  characters always fit, so a longer comment is a 400 rather than a DB error or truncation. */

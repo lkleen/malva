@@ -1,5 +1,5 @@
 import type { Pool } from 'mysql2/promise';
-import type { TaxSection } from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../db/pool', () => ({

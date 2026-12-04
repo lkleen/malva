@@ -10,17 +10,10 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import type { AccountRow } from '@hibiscus-frontend/shared/contracts/accounts';
-import type {
-  CategoryEditableFields,
-  CategoryRow,
-} from '@hibiscus-frontend/shared/contracts/categories';
-import type { TransactionRow } from '@hibiscus-frontend/shared/contracts/transactions';
-import type {
-  TaxSection,
-  TaxTagCode,
-  TaxTagUpdate,
-} from '@hibiscus-frontend/shared/contracts/tax-tags';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import type { TaxSection, TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import { debounceTime } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';

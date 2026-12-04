@@ -1,7 +1,8 @@
-# hibiscus-frontend
+# Malva
 
-An open-source web frontend for a [Hibiscus](https://www.willuhn.de/products/hibiscus/)
-home-banking database (accounts, transactions, categories) backed by MariaDB.
+Malva is a self-hosted, open-source personal-finance web app. For now it works on a
+[Hibiscus](https://www.willuhn.de/products/hibiscus/) home-banking database (accounts,
+transactions, categories) backed by MariaDB.
 
 It runs as a service on a server and works on an **existing** Hibiscus database in MariaDB: you
 browse and categorise its accounts and transactions in the browser. It does not create a Hibiscus
@@ -55,7 +56,7 @@ up.
 This is for one machine only, not for serving other people. Use the [Docker](#docker) setup for
 that.
 
-## Setting up hibiscus-frontend
+## Setting up Malva
 
 One deployment serves several people. Everyone signs in through your identity provider, connects
 **their own Hibiscus database** in the web UI and keeps **their own encryption key** for their
@@ -88,33 +89,33 @@ value stops the app at startup):
 
 `.env.example` lists all of them with local-development values.
 
-**Run it.** Build the image (`docker build -t hibiscus-frontend .`) and put it on an internal
+**Run it.** Build the image (`docker build -t malva .`) and put it on an internal
 network that only your proxy shares. A trimmed Compose example, with the secrets in an env file:
 
 ```yaml
 services:
-  hibiscus-frontend:
-    image: hibiscus-frontend
+  malva:
+    image: malva
     restart: unless-stopped
     environment:
       DATA_SOURCE: mariadb
       DB_HOST: hibiscus-db
       DB_PORT: 3306
-      DB_NAME: hibiscus_app
-      DB_USER: hibiscus_app
-      DB_PASSWORD: ${HF_DB_PASSWORD}
+      DB_NAME: malva_app
+      DB_USER: malva_app
+      DB_PASSWORD: ${MALVA_DB_PASSWORD}
       PORT: 3000
       AUTH_HEADER_USER: X-Forwarded-User
       ALLOWED_USERS: anna@example.com,ben@example.com
-      INTERNAL_PROXY_SECRET: ${HF_PROXY_SECRET}
+      INTERNAL_PROXY_SECRET: ${MALVA_PROXY_SECRET}
       ALLOWED_DB_HOSTS: hibiscus-db
-      BANK_CREDENTIALS_KEY: ${HF_SERVER_KEY}
+      BANK_CREDENTIALS_KEY: ${MALVA_SERVER_KEY}
     networks: [internal]
     # No `ports:` - only the proxy is reachable from outside.
 
   proxy: # your forward-auth proxy, e.g. Caddy + Authentik outpost
     # authenticates, sets X-Forwarded-User and X-Internal-Auth-Secret, forwards to
-    # http://hibiscus-frontend:3000 and is the only service that publishes a port
+    # http://malva:3000 and is the only service that publishes a port
     networks: [internal, edge]
 
 networks:
@@ -218,7 +219,7 @@ Using the original Hibiscus product ID would make this app pose as Hibiscus to e
 hijack that project's registration, so it is not used. Development therefore stops at bank sync:
 the feature is built, but `FINTS_PRODUCT_ID` in `packages/backend/src/sync/fints-session.ts` is
 `null` and **bank sync is off** (no scheduled syncs, "Sync now" fails with a clear message). It
-can only be switched on with a registration of hibiscus-frontend's own. Once that ID is set,
+can only be switched on with a registration of Malva's own. Once that ID is set,
 nothing is left to register when you run it. A fork that ships as a different application
 registers its own and replaces `FINTS_PRODUCT_ID`.
 
@@ -289,7 +290,7 @@ key:
 ## Docker
 
 ```bash
-docker build -t hibiscus-frontend .
+docker build -t malva .
 ```
 
 The image serves both the API and the built frontend on a single port (`3000`) and expects to
@@ -332,11 +333,11 @@ the setup page: the demo user has no Hibiscus database yet. The compose file bri
 
 Two things worth checking directly, since they're the actual point of this demo:
 
-- `docker port hibiscus-frontend-app-1` prints nothing — the app has no published port; only
+- `docker port malva-app-1` prints nothing — the app has no published port; only
   `caddy` does.
 - `curl http://localhost:8080/` with no cookies returns a redirect to Keycloak, never the app,
   and forging headers directly against the app's own container (e.g. via `docker exec` into
-  another container on `hibiscus_auth_demo_internal`) still gets rejected without the exact
+  another container on `malva_auth_demo_internal`) still gets rejected without the exact
   `INTERNAL_PROXY_SECRET` value.
 
 Authentik's own forward-auth outpost satisfies the identical contract

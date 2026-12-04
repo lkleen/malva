@@ -1,4 +1,4 @@
-import type { UserDatabaseSettings } from '@hibiscus-frontend/shared/contracts/user';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import type {
   AppUserDatabaseRecord,
   AppUserDatabaseWrite,
