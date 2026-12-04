@@ -1,0 +1,31 @@
+<div class="shell-drawer">
+  <div class="shell-drawer__header">
+    <a
+      class="shell-drawer__home"
+      [routerLink]="['/', locale()]"
+      [attr.aria-label]="i18n.t('shell.home')"
+    >
+      <app-logo [size]="'md'" [wordmark]="true" />
+    </a>
+  </div>
+
+  <nav class="shell-drawer__nav" [attr.aria-label]="i18n.t('nav.main')">
+    @for (link of navLinks(); track link.path) {
+      <a
+        class="shell-drawer__nav-link"
+        [routerLink]="['/', locale(), link.path]"
+        routerLinkActive="shell-drawer__nav-link--active"
+        ariaCurrentWhenActive="page"
+      >
+        <app-nav-icon [name]="link.icon" />
+        <span class="shell-drawer__nav-label">{{ i18n.t(link.labelKey) }}</span>
+      </a>
+    }
+  </nav>
+
+  <div class="shell-drawer__footer">
+    @if (me.isDemo()) {
+      <div class="shell-drawer__demo" role="status">{{ i18n.t('demo.badge') }}</div>
+    }
+  </div>
+</div>

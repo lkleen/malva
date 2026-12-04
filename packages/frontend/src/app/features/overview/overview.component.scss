@@ -1,0 +1,272 @@
+.overview {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  max-width: var(--layout-max-width);
+  margin-inline: auto;
+  padding: 2rem var(--layout-padding-x);
+}
+
+.overview__section {
+  container-type: inline-size;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-base);
+  padding: 1.5rem;
+}
+
+.overview__heading {
+  margin: 0 0 1rem;
+  font-size: var(--text-lg);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-letter-spacing);
+}
+
+.overview__empty {
+  color: var(--text-muted);
+}
+
+.overview__link {
+  display: inline-block;
+  margin-block-start: 1rem;
+  color: var(--color-accent);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--color-accent-hover);
+    text-decoration: underline;
+  }
+}
+
+// Shared amount styles
+.amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &--negative {
+    color: var(--color-danger);
+  }
+
+  &--positive {
+    color: var(--color-positive, #1b7f3f);
+  }
+
+  &--xl {
+    font-size: var(--text-xl);
+  }
+
+  &--2xl {
+    font-size: var(--text-2xl);
+  }
+}
+
+// The four lists are plain <ul>s: reset the browser's list indent once.
+.balance-list,
+.account-grid,
+.category-list,
+.transaction-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Balance list
+.balance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.balance-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-base);
+}
+
+.balance-list__currency {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-list__note {
+  margin: 0.5rem 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+// Account grid
+.account-grid {
+  --cols: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 1rem;
+
+  // Sized against the section (`container-type` on `.overview__section`).
+  @container (min-width: 560px) {
+    --cols: 2;
+  }
+
+  @container (min-width: 840px) {
+    --cols: 3;
+  }
+}
+
+.account-card {
+  background: var(--surface-ground);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-base);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background var(--transition-duration) ease;
+  }
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.account-card__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.account-card__label {
+  font-weight: 700;
+}
+
+.account-card__number {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.account-card__balance {
+  margin-block-start: 0.25rem;
+  font-size: var(--text-lg);
+
+  &--empty {
+    color: var(--text-muted);
+  }
+}
+
+// Month summary
+.month-summary {
+  --cols: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 1rem;
+
+  @container (min-width: 480px) {
+    --cols: 2;
+  }
+}
+
+.month-summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-base);
+}
+
+.month-summary__label {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+// Category list
+.category-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.category-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-base);
+}
+
+.category-list__name {
+  flex: 1;
+  min-width: 0;
+}
+
+// Transaction list
+.transaction-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.transaction-list__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.75rem;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-base);
+  color: var(--text-color);
+  text-decoration: none;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: background var(--transition-duration) ease;
+  }
+
+  &:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.transaction-list__date {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.transaction-list__counterparty {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transaction-list__amount {
+  text-align: end;
+}
+
+// Status text
+.status-text {
+  padding: 2rem;
+  color: var(--text-muted);
+  text-align: center;
+
+  &--error {
+    color: var(--color-danger);
+  }
+}
+
+// Visually hidden
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

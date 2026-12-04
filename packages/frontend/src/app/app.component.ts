@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { HeaderComponent } from './core/components/header/header.component';
+import { ShellComponent } from './core/components/shell/shell.component';
 import { SyncBannerComponent } from './features/sync/sync-banner/sync-banner.component';
 
 @Component({
@@ -8,6 +8,6 @@ import { SyncBannerComponent } from './features/sync/sync-banner/sync-banner.com
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, HeaderComponent, SyncBannerComponent],
+  imports: [RouterOutlet, ShellComponent, SyncBannerComponent],
 })
 export class AppComponent {}

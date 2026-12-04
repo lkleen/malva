@@ -1,0 +1,136 @@
+// Malva theme — calm mallow-mauve accent on warm neutrals, airy spacing, soft cards. Inter for
+// body/display, JetBrains Mono for mono, tabular figures for amounts (global rule). The palette was
+// refined with a contrast checker to meet WCAG 2.1 AA (≥4.5:1 body text, ≥3:1 large text / UI
+// boundaries) — see the recorded ratios below. Designed 2026-12-04 as the new default identity.
+//
+// === Contrast Ratios (Light Mode) ===
+// text on ground:                               14.06:1  ✓
+// text on card:                                 14.89:1  ✓
+// muted on ground:                               5.55:1  ✓
+// muted on card:                                 5.88:1  ✓
+// decorative border (muted 25%) on ground:       1.41:1  (decorative only, below 3:1)
+// decorative border (muted 25%) on card:         1.42:1  (decorative only, below 3:1)
+// form control border (solid muted) on ground:   5.55:1  ✓ (min 3:1)
+// form control border (solid muted) on card:     5.88:1  ✓ (min 3:1)
+// text on accent:                                5.22:1  ✓
+// accent on ground:                              4.92:1  ✓ (min 3:1)
+// accent on card:                                5.22:1  ✓ (min 3:1)
+// positive on ground:                            4.97:1  ✓ (min 3:1)
+// positive on card:                              5.27:1  ✓ (min 3:1)
+// danger on ground:                              5.20:1  ✓ (min 3:1)
+// danger on card:                                5.51:1  ✓ (min 3:1)
+//
+// === Contrast Ratios (Dark Mode) ===
+// text on ground:                               14.96:1  ✓
+// text on card:                                 13.58:1  ✓
+// muted on ground:                               6.94:1  ✓
+// muted on card:                                 6.30:1  ✓
+// decorative border (muted 25%) on ground:       1.56:1  (decorative only, below 3:1)
+// decorative border (muted 25%) on card:         1.58:1  (decorative only, below 3:1)
+// form control border (solid muted) on ground:   6.94:1  ✓ (min 3:1)
+// form control border (solid muted) on card:     6.30:1  ✓ (min 3:1)
+// text on accent:                                7.65:1  ✓
+// accent on ground:                              7.65:1  ✓ (min 3:1)
+// accent on card:                                6.95:1  ✓ (min 3:1)
+// positive on ground:                            7.94:1  ✓ (min 3:1)
+// positive on card:                              7.21:1  ✓ (min 3:1)
+// danger on ground:                              6.01:1  ✓ (min 3:1)
+// danger on card:                                5.46:1  ✓ (min 3:1)
+
+:root.theme-malva {
+  color-scheme: light;
+
+  // Typography
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  // Surfaces
+  --surface-ground: #faf8f6;
+  --surface-section: #ffffff;
+  --surface-card: #ffffff;
+  --surface-overlay: #ffffff;
+  --surface-border: rgba(107, 97, 112, 0.25); // muted at 25% opacity (decorative only)
+  --surface-hover: #f4f0ee;
+  --surface-subtle: #f4f0ee;
+
+  // Text
+  --text-color: #2b2530;
+  --text-muted: #6b6170;
+  --text-on-accent: #ffffff;
+
+  // Accent
+  --color-accent: #8e5b8c;
+  --color-accent-hover: #7a4d78;
+  --color-accent-subtle: #f5eff5;
+
+  // Semantic
+  --color-positive: #2d7a47;
+  --color-danger: #c43030;
+  --color-danger-subtle: #fceae8;
+
+  // Depth & motion
+  --shadow-card-hover: 0 4px 20px rgba(43, 37, 48, 0.08);
+  --shadow-overlay: 0 8px 32px rgba(43, 37, 48, 0.12);
+  --card-hover-lift: -2px;
+  --transition-duration: 0.18s;
+
+  // Radius
+  --radius-base: 8px;
+}
+
+// Component overrides: form control borders use solid muted color (≥3:1) instead of the decorative
+// 25%-alpha --surface-border
+:root.theme-malva .app-form {
+  --app-form-control-border-color: #6b6170;
+}
+
+// `.app-form__button` declares its own border token, so it needs its own override; the variants
+// keep their accent/danger borders.
+:root.theme-malva .app-form__button:not(.app-form__button--primary, .app-form__button--danger) {
+  --app-form-button-border-color: #6b6170;
+}
+
+:root.theme-malva.dark-mode {
+  color-scheme: dark;
+
+  // Surfaces
+  --surface-ground: #18151a;
+  --surface-section: #221e24;
+  --surface-card: #221e24;
+  --surface-overlay: #221e24;
+  --surface-border: rgba(168, 157, 168, 0.25); // muted at 25% opacity (decorative only)
+  --surface-hover: #2a252d;
+  --surface-subtle: #2a252d;
+
+  // Text
+  --text-color: #ede8ed;
+  --text-muted: #a89da8;
+  --text-on-accent: #18151a;
+
+  // Accent
+  --color-accent: #c69bc4;
+  --color-accent-hover: #d4aed2;
+  --color-accent-subtle: #2a222a;
+
+  // Semantic
+  --color-positive: #5fbf7a;
+  --color-danger: #e87070;
+  --color-danger-subtle: #2d1c1c;
+
+  // Depth & motion
+  --shadow-card-hover: 0 4px 20px rgba(0, 0, 0, 0.4);
+  --shadow-overlay: 0 8px 32px rgba(0, 0, 0, 0.6);
+
+  // Scrim
+  --color-scrim: rgba(0, 0, 0, 0.7);
+}
+
+:root.theme-malva.dark-mode .app-form {
+  --app-form-control-border-color: #a89da8;
+}
+
+:root.theme-malva.dark-mode
+  .app-form__button:not(.app-form__button--primary, .app-form__button--danger) {
+  --app-form-button-border-color: #a89da8;
+}

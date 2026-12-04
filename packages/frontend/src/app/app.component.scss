@@ -1,12 +1,9 @@
 :host {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
 }
 
-// Fills the height app-root has left below the header. `width: 100%` is needed because the auto
-// inline margins would otherwise shrink the flex item to its content width instead of stretching.
-// A flex column itself, so a routed page can take `flex: 1` to fill it.
 .app-main {
   display: flex;
   flex-direction: column;
@@ -15,11 +12,9 @@
   max-width: var(--layout-max-width);
   margin-inline: auto;
   padding: 1.5rem var(--layout-padding-x);
+  min-height: 0;
 }
 
-// The transactions and categories tables have many columns, so their pages span the full width
-// instead of the readable-content cap. They also fill exactly the viewport and scroll inside their
-// table, so the shell gets a fixed height there (a `min-height` shell would grow with the rows).
 :host:has(app-transactions, app-categories) {
   height: 100%;
 }
