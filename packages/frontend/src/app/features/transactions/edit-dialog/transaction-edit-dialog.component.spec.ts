@@ -39,7 +39,7 @@ describe('TransactionEditDialogComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     service = TestBed.inject(TransactionDialogs);
     appRef = TestBed.inject(ApplicationRef);
-    row = transaction({ id: 7, kommentar: 'Old note', umsatztyp_id: 2, zweck: 'Rent' });
+    row = transaction({ id: 7, comment: 'Old note', category_id: 2, purpose: 'Rent' });
     httpMock.expectOne('/api/accounts').flush([account()]);
     httpMock.expectOne('/api/transactions').flush(transactionsResponse([row]));
     httpMock
@@ -138,14 +138,14 @@ describe('TransactionEditDialogComponent', () => {
     button('Save').click();
     const request: TestRequest = patch();
     expect(request.request.body).toEqual({
-      expected: { kommentar: 'Old note', umsatztyp_id: 2 },
-      next: { kommentar: 'Old note', umsatztyp_id: null },
+      expected: { comment: 'Old note', category_id: 2 },
+      next: { comment: 'Old note', category_id: null },
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
 
     expect(document.querySelector('app-transaction-edit-dialog')).toBeNull();
-    expect(storeRow().umsatztyp_id).toBeNull();
+    expect(storeRow().category_id).toBeNull();
   });
 
   it('picks a category in the tree', async () => {
@@ -158,12 +158,12 @@ describe('TransactionEditDialogComponent', () => {
     button('Save').click();
     const request: TestRequest = patch();
     expect(request.request.body).toEqual({
-      expected: { kommentar: 'Old note', umsatztyp_id: 2 },
-      next: { kommentar: 'Old note', umsatztyp_id: 3 },
+      expected: { comment: 'Old note', category_id: 2 },
+      next: { comment: 'Old note', category_id: 3 },
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(storeRow().umsatztyp_id).toBe(3);
+    expect(storeRow().category_id).toBe(3);
   });
 
   it('saves an emptied comment as null', async () => {
@@ -173,12 +173,12 @@ describe('TransactionEditDialogComponent', () => {
     button('Save').click();
     const request: TestRequest = patch();
     expect((request.request.body as { next: unknown }).next).toEqual({
-      kommentar: null,
-      umsatztyp_id: 2,
+      comment: null,
+      category_id: 2,
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(storeRow().kommentar).toBeNull();
+    expect(storeRow().comment).toBeNull();
   });
 
   it('sends one request on a double click and disables Save while saving', async () => {
@@ -193,7 +193,7 @@ describe('TransactionEditDialogComponent', () => {
 
     patch().flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(storeRow().kommentar).toBe('New note');
+    expect(storeRow().comment).toBe('New note');
   });
 
   it('shows the conflict message, keeps the dialog open and Save disabled', async () => {
@@ -207,7 +207,7 @@ describe('TransactionEditDialogComponent', () => {
     const alert: HTMLElement | null = dialog().querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('changed elsewhere');
     expect(button('Save').disabled).toBe(true);
-    expect(storeRow().kommentar).toBe('Old note');
+    expect(storeRow().comment).toBe('Old note');
   });
 
   it('shows a generic error for other failures and lets the user retry', async () => {

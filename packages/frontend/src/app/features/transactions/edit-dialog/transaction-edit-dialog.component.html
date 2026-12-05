@@ -6,19 +6,19 @@
   <dl class="transaction-edit__summary">
     <div class="transaction-edit__fact">
       <dt>{{ i18n.t('transactions.colValuta') }}</dt>
-      <dd>{{ row.valuta }}</dd>
+      <dd>{{ row.value_date }}</dd>
     </div>
     <div class="transaction-edit__fact">
       <dt>{{ i18n.t('transactions.colAmount') }}</dt>
-      <dd><app-transaction-amount-cell [amount]="row.betrag" /></dd>
+      <dd><app-transaction-amount-cell [amount]="row.amount" /></dd>
     </div>
     <div class="transaction-edit__fact transaction-edit__fact--wide">
       <dt>{{ i18n.t('transactions.colRecipient') }}</dt>
-      <dd>{{ row.empfaenger_name ?? '—' }}</dd>
+      <dd>{{ row.counterparty_name ?? '—' }}</dd>
     </div>
     <div class="transaction-edit__fact transaction-edit__fact--wide">
-      <dt>{{ i18n.t('transactions.colPurpose1') }}</dt>
-      <dd>{{ row.zweck ?? '—' }}</dd>
+      <dt>{{ i18n.t('transactions.colPurpose') }}</dt>
+      <dd>{{ row.purpose ?? '—' }}</dd>
     </div>
   </dl>
 

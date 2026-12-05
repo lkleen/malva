@@ -1,23 +1,24 @@
-import type { UserDatabaseHandle } from '../db/pool';
+import type { Db } from '../db/database';
 import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
-import { listDemoUsersWithDatabase } from './demo-app-user-repository';
-import type { DemoStore } from './demo-store';
 
 /**
- * The one in-memory database every user works on with demo data. It has no pool; its settings
- * only name it (e.g. for the sync lock names).
+ * `UserDatabases` for demo mode: one in-memory PGlite database, shared by all allowed users.
+ * The database is created at startup with demo data seeded.
  */
-export const DEMO_DATABASE: UserDatabaseHandle = {
-  pool: null,
-  settings: { host: 'demo', port: 0, name: 'demo', user: 'demo' },
-};
-
-/** `UserDatabases` for demo data: every user is configured, on the same in-memory database. */
 export class DemoUserDatabases implements UserDatabases {
-  constructor(private readonly store: DemoStore) {}
+  constructor(
+    private readonly db: Db,
+    private readonly allowedUsers: readonly string[],
+  ) {}
 
   async acquire(): Promise<UserDatabaseLookup> {
-    return { status: 'configured', database: DEMO_DATABASE };
+    return {
+      status: 'configured',
+      database: {
+        db: this.db,
+        settings: { host: 'demo', port: 0, name: 'demo', user: 'demo' },
+      },
+    };
   }
 
   async databaseStatus(): Promise<'configured' | 'unconfigured'> {
@@ -25,10 +26,10 @@ export class DemoUserDatabases implements UserDatabases {
   }
 
   async listUsersWithDatabase(): Promise<string[]> {
-    return listDemoUsersWithDatabase(this.store);
+    return [...this.allowedUsers];
   }
 
   invalidate(): void {
-    // Nothing is cached: the demo database is fixed and never replaced.
+    // The demo database is never replaced; nothing to invalidate
   }
 }

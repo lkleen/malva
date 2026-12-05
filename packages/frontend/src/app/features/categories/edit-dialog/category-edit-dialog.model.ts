@@ -65,16 +65,15 @@ export function toCategorySaveError(cause: unknown): CategorySaveError {
 export function editableFieldsOf(category: CategoryRow): CategoryEditableFields {
   return {
     name: category.name,
-    nummer: category.nummer,
+    number: category.number,
     pattern: category.pattern,
-    isregex: category.isregex,
-    umsatztyp: category.umsatztyp,
+    is_regex: category.is_regex,
+    kind: category.kind,
     parent_id: category.parent_id,
     color: category.color,
-    customcolor: category.customcolor,
-    kommentar: category.kommentar,
-    konto_id: category.konto_id,
-    konto_kategorie: category.konto_kategorie,
-    flags: category.flags,
+    comment: category.comment,
+    account_id: category.account_id,
+    account_category: category.account_category,
+    skip_in_reports: category.skip_in_reports,
   };
 }

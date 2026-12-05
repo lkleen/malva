@@ -36,11 +36,11 @@ interface Loaded {
 // Column order in the `#body` template (after the leading checkbox cell) — used to pick a cell out
 // of a row by index rather than by a DOM hook the implementation doesn't have.
 const COL = {
-  valuta: 1,
-  betrag: 2,
-  saldo: 3,
-  zweck: 4,
-  datum: 7,
+  value_date: 1,
+  amount: 2,
+  balance: 3,
+  purpose: 4,
+  booking_date: 5,
 } as const;
 
 describe('TransactionsListComponent', () => {
@@ -128,7 +128,7 @@ describe('TransactionsListComponent', () => {
   /** Reads the rendered row order out of the DOM — the fixture puts the row's own id in `zweck`
    *  wherever a test needs to tell rows apart by order, so this is just reading that column. */
   function displayedIds(): number[] {
-    return bodyRows().map((row) => Number(cellText(row, COL.zweck)));
+    return bodyRows().map((row) => Number(cellText(row, COL.purpose)));
   }
 
   it("binds the table to the user's density for this view", async () => {
@@ -140,12 +140,11 @@ describe('TransactionsListComponent', () => {
 
   it('renders the transactions, with their account resolved', async () => {
     await load({
-      accounts: [account({ id: 1, bezeichnung: 'Checking' })],
+      accounts: [account({ id: 1, label: 'Checking' })],
       items: [
         transaction({
-          empfaenger_name: 'Supermarket',
-          zweck: 'Direct debit',
-          zweck3: 'Weekly shop',
+          counterparty_name: 'Supermarket',
+          purpose: 'Direct debit Weekly shop',
         }),
       ],
     });
@@ -159,32 +158,32 @@ describe('TransactionsListComponent', () => {
     expect(text).toContain('2026-09-01');
   });
 
-  it('shows the stored category as its path, and the comment and flags as stored', async () => {
+  it('shows the stored category as its path, the comment and pending as stored', async () => {
     await load({
       categories: [
         categoryRow({ id: 6, name: 'Living', parent_id: null }),
         categoryRow({ id: 7, name: 'Groceries', parent_id: 6 }),
       ],
-      items: [transaction({ umsatztyp_id: 7, kommentar: 'Checked', flags: 2 })],
+      items: [transaction({ category_id: 7, comment: 'Checked', pending: true })],
     });
 
     const row: HTMLTableRowElement = bodyRows()[0];
     const cells: string[] = Array.from(row.querySelectorAll('td')).map(
       (cell: HTMLTableCellElement) => cell.textContent?.trim() ?? '',
     );
-    expect(cells.slice(-3)).toEqual(['Living / Groceries', 'Checked', '2']);
+    expect(cells.slice(-3)).toEqual(['Living / Groceries', 'Checked', 'Yes']);
   });
 
   it('shows a dash in the columns a transaction has no value for', async () => {
-    await load({ items: [transaction({ empfaenger_name: null, zweck: '', zweck3: null })] });
+    await load({ items: [transaction({ counterparty_name: null, purpose: null })] });
 
     const dashes = Array.from(root.querySelectorAll('tbody td')).filter(
       (cell) => cell.textContent?.trim() === '—',
     );
     // The four account columns (account unknown here) and every text column without a value fall
-    // back to the dash: recipient name/account/bank, the three purposes, booking type, transaction
-    // code, end-to-end id, balance, category, comment and flags.
-    expect(dashes.length).toBe(17);
+    // back to the dash: recipient name/account/bank, purpose, booking type, transaction
+    // code, end-to-end id, balance, category, comment. Pending is a boolean (shows Yes/No).
+    expect(dashes.length).toBe(14);
   });
 
   it('sizes the table with a min-width hint and no per-column fixed widths', async () => {
@@ -199,7 +198,7 @@ describe('TransactionsListComponent', () => {
     expect(table.style.width).toBe('max-content');
 
     const headerCells = Array.from(root.querySelectorAll('thead tr:first-child th'));
-    expect(headerCells.length).toBe(21);
+    expect(headerCells.length).toBe(19);
     for (const cell of headerCells) {
       expect((cell as HTMLElement).style.width).toBe('');
       expect((cell as HTMLElement).getAttribute('width')).toBeNull();
@@ -215,7 +214,7 @@ describe('TransactionsListComponent', () => {
 
   it('renders labels, amounts, filters and the pager in the active locale', async () => {
     TestBed.inject(LocaleService).locale.set('de');
-    await load({ items: [transaction({ empfaenger_name: 'Supermarkt', betrag: -1234.5 })] });
+    await load({ items: [transaction({ counterparty_name: 'Supermarkt', amount: -1234.5 })] });
 
     const text = root.textContent ?? '';
     expect(text).toContain('-1.234,50');
@@ -225,9 +224,7 @@ describe('TransactionsListComponent', () => {
       'Valuta',
       'Betrag',
       'Saldo',
-      'Verwendungszweck 1',
-      'Verwendungszweck 2',
-      'Verwendungszweck 3',
+      'Verwendungszweck',
       'Datum',
       'Kontoinhaber',
       'Konto-BIC',
@@ -241,7 +238,7 @@ describe('TransactionsListComponent', () => {
       'Ende-zu-Ende-Referenz',
       'Kategorie',
       'Kommentar',
-      'Flags',
+      'Vorgemerkt',
     ]);
     // The old German pager showed a visible "Seitengröße:" label; PrimeNG's rows-per-page
     // dropdown is ARIA-labelled only, so that exact string no longer appears anywhere — the
@@ -253,7 +250,7 @@ describe('TransactionsListComponent', () => {
 
   it('loads every row with one request and pages inside the table', async () => {
     const items: TransactionRow[] = Array.from({ length: 45 }, (_, i) =>
-      transaction({ id: i + 1, datum: '2026-01-01' }),
+      transaction({ id: i + 1, booking_date: '2026-01-01' }),
     );
     await load({ items });
 
@@ -263,7 +260,7 @@ describe('TransactionsListComponent', () => {
   });
 
   it('gives a negative balance the same theme-driven amount styling as the amount', async () => {
-    await load({ items: [transaction({ betrag: -5, saldo: -101.95 })] });
+    await load({ items: [transaction({ amount: -5, balance: -101.95 })] });
 
     const cells = root.querySelectorAll('.data-table__col--end app-transaction-amount-cell');
     expect(cells.length).toBe(2);
@@ -275,9 +272,9 @@ describe('TransactionsListComponent', () => {
   it('sorts the earliest value date first, ties broken by the oldest id', async () => {
     await load({
       items: [
-        transaction({ id: 1, valuta: '2026-03-01', zweck: '1' }),
-        transaction({ id: 2, valuta: '2026-01-01', zweck: '2' }),
-        transaction({ id: 3, valuta: '2026-03-01', zweck: '3' }),
+        transaction({ id: 1, value_date: '2026-03-01', purpose: '1' }),
+        transaction({ id: 2, value_date: '2026-01-01', purpose: '2' }),
+        transaction({ id: 3, value_date: '2026-03-01', purpose: '3' }),
       ],
     });
 
@@ -287,9 +284,9 @@ describe('TransactionsListComponent', () => {
   it('sorts by a column when the user clicks its header', async () => {
     await load({
       items: [
-        transaction({ id: 1, betrag: 5, zweck: '1' }),
-        transaction({ id: 2, betrag: -20, zweck: '2' }),
-        transaction({ id: 3, betrag: 12, zweck: '3' }),
+        transaction({ id: 1, amount: 5, purpose: '1' }),
+        transaction({ id: 2, amount: -20, purpose: '2' }),
+        transaction({ id: 3, amount: 12, purpose: '3' }),
       ],
     });
 
@@ -298,7 +295,7 @@ describe('TransactionsListComponent', () => {
     // `pSortableColumn="betrag"` attribute, so it isn't reflected onto the DOM element for an
     // attribute selector to find; the amount column's known header position stands in for it.
     const header = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'))[
-      COL.betrag
+      COL.amount
     ];
     if (!header) throw new Error('amount column header not rendered');
     header.click();
@@ -309,17 +306,17 @@ describe('TransactionsListComponent', () => {
   it('filters a date column on its own value without throwing on the ISO string', async () => {
     // The regression this guards: PrimeNG's date filter emits a `Date` and `FilterService`
     // calls `.toDateString()` on the cell value — which throws if that value is still the raw
-    // ISO string. The view row carries a separate `datum_date: Date` for exactly this reason.
+    // ISO string. The column proxy's filterValueGetter converts the ISO string to a Date.
     await load({
       items: [
-        transaction({ id: 1, datum: '2026-01-15' }),
-        transaction({ id: 2, datum: '2026-02-15' }),
-        transaction({ id: 3, datum: '2026-03-15' }),
+        transaction({ id: 1, booking_date: '2026-01-15' }),
+        transaction({ id: 2, booking_date: '2026-02-15' }),
+        transaction({ id: 3, booking_date: '2026-03-15' }),
       ],
     });
 
     const dateInput = root.querySelector<HTMLInputElement>(
-      `thead tr:nth-child(2) th:nth-child(${COL.datum + 1}) input`,
+      `thead tr:nth-child(2) th:nth-child(${COL.booking_date + 1}) input`,
     );
     if (!dateInput) throw new Error('date filter input not rendered');
 
@@ -342,11 +339,11 @@ describe('TransactionsListComponent', () => {
   it('right-click then Edit saves a new comment and category, and the list repaints in place', async () => {
     await load({
       accounts: [account({ id: 1 })],
-      items: [transaction({ id: 5, zweck: 'Direct debit', kommentar: 'Old note' })],
+      items: [transaction({ id: 5, purpose: 'Direct debit', comment: 'Old note' })],
       categories: [categoryRow({ id: 9, name: 'Groceries' })],
     });
 
-    const cell: Element | undefined = bodyRows()[0].children[COL.zweck];
+    const cell: Element | undefined = bodyRows()[0].children[COL.purpose];
     cell.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }),
     );
@@ -393,11 +390,11 @@ describe('TransactionsListComponent', () => {
 
   it('right-click then View lists the transaction columns in the details dialog', async () => {
     await load({
-      accounts: [account({ id: 1, name: 'Jane Doe' })],
-      items: [transaction({ zweck: 'Direct debit', empfaenger_name: 'Supermarket' })],
+      accounts: [account({ id: 1, holder_name: 'Jane Doe' })],
+      items: [transaction({ purpose: 'Direct debit', counterparty_name: 'Supermarket' })],
     });
 
-    const cell: HTMLTableCellElement | undefined = bodyRows()[0].children[COL.zweck] as
+    const cell: HTMLTableCellElement | undefined = bodyRows()[0].children[COL.purpose] as
       HTMLTableCellElement | undefined;
     if (!cell) throw new Error('purpose cell not rendered');
     cell.dispatchEvent(
@@ -420,7 +417,7 @@ describe('TransactionsListComponent', () => {
     const values: string[] = Array.from(dialog.querySelectorAll('.data-table-details__value')).map(
       (el: Element) => el.textContent?.trim() ?? '',
     );
-    expect(labels.length).toBe(20);
+    expect(labels.length).toBe(18);
     expect(labels).toContain('Account holder');
     expect(values).toContain('Direct debit');
     expect(values).toContain('Supermarket');
@@ -437,7 +434,7 @@ describe('TransactionsListComponent', () => {
 
   describe('bulk assign', () => {
     const tx = (id: number): TransactionRow =>
-      transaction({ id, zweck: `Tx ${id}`, umsatztyp_id: null, kommentar: `N${id}` });
+      transaction({ id, purpose: `Tx ${id}`, category_id: null, comment: `N${id}` });
 
     function boxes(): HTMLInputElement[] {
       return Array.from(root.querySelectorAll<HTMLInputElement>('tbody .data-table__checkbox'));
@@ -450,7 +447,7 @@ describe('TransactionsListComponent', () => {
       return selectionTab() === null;
     }
     function menu(row: number): HTMLElement[] {
-      bodyRows()[row].children[COL.zweck].dispatchEvent(
+      bodyRows()[row].children[COL.purpose].dispatchEvent(
         new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
       );
       fixture.detectChanges();

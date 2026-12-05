@@ -85,21 +85,17 @@ export interface FinalBalances {
 export function buildAccounts(balances: FinalBalances): AccountRow[] {
   return ACCOUNT_KEYS.map((key: AccountKey): AccountRow => {
     const def: AccountDef = ACCOUNTS[key];
-    const saldo: number = balances.cents[key] / 100;
+    const balance: number = balances.cents[key] / 100;
     return {
       id: def.id,
-      kontonummer: def.kontonummer,
-      unterkonto: null,
-      blz: DEMO_BLZ,
-      name: def.holder,
-      bezeichnung: def.bezeichnung,
-      waehrung: 'EUR',
-      saldo,
-      saldo_datum: `${balances.date} 07:30:00`,
+      holder_name: def.holder,
+      label: def.bezeichnung,
+      account_number: def.kontonummer,
       iban: demoIban(def.kontonummer),
       bic: DEMO_BIC,
-      saldo_available: key === 'giro' ? saldo + 2500 : key === 'tagesgeld' ? saldo : null,
-      kategorie: def.kategorie,
+      currency: 'EUR',
+      balance,
+      category: def.kategorie,
     };
   });
 }

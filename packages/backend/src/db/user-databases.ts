@@ -1,20 +1,29 @@
-import type { UserDatabaseHandle } from './pool';
+import type { Db } from './database';
+import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
+
+/** A user's database, ready to use. */
+export interface UserDatabaseHandle {
+  readonly db: Db;
+  readonly settings: UserDatabaseSettings;
+}
 
 /**
  * What `UserDatabases.acquire` found for a user:
- * - `configured` — the pool, with the app's `hf_*` tables ensured on it;
+ * - `configured` — the database, with migrations applied;
  * - `unconfigured` — no database set up yet;
- * - `host-not-allowed` — the stored host is no longer on `ALLOWED_DB_HOSTS`.
+ * - `host-not-allowed` — the stored host is no longer on `ALLOWED_DB_HOSTS`;
+ * - `schema-too-new` — the database holds a newer Malva schema than this server knows.
  */
 export type UserDatabaseLookup =
   | { readonly status: 'configured'; readonly database: UserDatabaseHandle }
   | { readonly status: 'unconfigured' }
-  | { readonly status: 'host-not-allowed' };
+  | { readonly status: 'host-not-allowed' }
+  | { readonly status: 'schema-too-new' };
 
 /**
- * Where each user's data lives: `UserPools` (one MySQL pool per user, on their own Hibiscus
- * database) or, with demo data, one fixed in-memory database. The middleware, `/api/me` and the
- * scheduler depend on this interface only.
+ * Where each user's data lives: `UserPools` (one Postgres pool per user, on their own database),
+ * one local PGlite database, or the demo data in memory. The middleware, `/api/me` and routes
+ * depend on this interface only.
  */
 export interface UserDatabases {
   /** The user's database, ready to use, or why there is none. */

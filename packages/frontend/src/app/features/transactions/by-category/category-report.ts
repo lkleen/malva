@@ -94,7 +94,7 @@ export function compareReportRows(a: CategoryReportRow, b: CategoryReportRow): n
       return Number(a.category === null) - Number(b.category === null);
     }
     return (
-      compareText(a.category.nummer ?? '', b.category.nummer ?? '') ||
+      compareText(a.category.number ?? '', b.category.number ?? '') ||
       compareText(a.category.name, b.category.name) ||
       a.category.id - b.category.id
     );
@@ -102,7 +102,8 @@ export function compareReportRows(a: CategoryReportRow, b: CategoryReportRow): n
   if (a.kind === 'category') return -1;
   if (b.kind === 'category') return 1;
   return (
-    compareText(b.transaction.datum, a.transaction.datum) || b.transaction.id - a.transaction.id
+    compareText(b.transaction.booking_date, a.transaction.booking_date) ||
+    b.transaction.id - a.transaction.id
   );
 }
 

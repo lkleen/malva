@@ -36,17 +36,16 @@ describe('CategoriesStore', () => {
 
   const fields: CategoryEditableFields = {
     name: 'Rent',
-    nummer: null,
+    number: null,
     pattern: 'rent',
-    isregex: 0,
-    umsatztyp: 0,
+    is_regex: false,
+    kind: 'expense',
     parent_id: null,
     color: null,
-    customcolor: null,
-    kommentar: null,
-    konto_id: null,
-    konto_kategorie: null,
-    flags: null,
+    comment: null,
+    account_id: null,
+    account_category: null,
+    skip_in_reports: false,
   };
 
   it('loads accounts, categories and transactions once', () => {

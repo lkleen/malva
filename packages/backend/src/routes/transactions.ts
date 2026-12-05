@@ -4,12 +4,12 @@ import type {
   TransactionAssignConflict,
   TransactionsResponse,
 } from '@malva/shared/contracts/transactions';
-import { MissingReferenceError } from '../repositories/repository-errors';
+import { MissingReferenceError } from '../repositories/pg-errors';
 import type {
   TransactionAssignResult,
   TransactionRepository,
   TransactionUpdateResult,
-} from '../repositories/umsatz';
+} from '../repositories/transaction';
 import {
   TransactionAssignSchema,
   TransactionIdSchema,

@@ -6,11 +6,9 @@ const USER_ERRORS: readonly UserError['error'][] = [
   'host-not-allowed',
   'busy',
   'database-in-use',
-  'key-not-configured',
-  'key-configured',
-  'key-required',
-  'key-invalid',
+  'schema-too-new',
   'demo-mode',
+  'local-mode',
 ];
 
 /**
@@ -36,12 +34,20 @@ export function testResultOf(failure: unknown): UserDatabaseTestResponse | null 
     typeof body !== 'object' ||
     body === null ||
     !('ok' in body) ||
-    !('hibiscusSchema' in body) ||
+    !('schema' in body) ||
     !('error' in body)
   ) {
     return null;
   }
-  if (typeof body.ok !== 'boolean' || typeof body.hibiscusSchema !== 'boolean') return null;
+  if (typeof body.ok !== 'boolean') return null;
+  const schema: unknown = body.schema;
+  if (schema !== null && schema !== 'empty' && schema !== 'malva' && schema !== 'other') {
+    return null;
+  }
   if (body.error !== null && typeof body.error !== 'string') return null;
-  return { ok: body.ok, hibiscusSchema: body.hibiscusSchema, error: body.error };
+  return {
+    ok: body.ok,
+    schema: schema as 'empty' | 'malva' | 'other' | null,
+    error: body.error,
+  };
 }

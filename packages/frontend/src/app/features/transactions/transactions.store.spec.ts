@@ -83,9 +83,9 @@ describe('TransactionsStore', () => {
     load(
       [],
       [
-        transaction({ id: 1, konto_id: 1, datum: '2026-01-10' }),
-        transaction({ id: 2, konto_id: 2, datum: '2026-01-20' }),
-        transaction({ id: 3, konto_id: 1, datum: '2026-03-01' }),
+        transaction({ id: 1, account_id: 1, booking_date: '2026-01-10' }),
+        transaction({ id: 2, account_id: 2, booking_date: '2026-01-20' }),
+        transaction({ id: 3, account_id: 1, booking_date: '2026-03-01' }),
       ],
     );
 
@@ -98,11 +98,11 @@ describe('TransactionsStore', () => {
 
   it('applies the search only after the debounce, over the table columns', () => {
     load(
-      [account({ id: 1, bezeichnung: 'Checking' })],
+      [account({ id: 1, label: 'Checking' })],
       [
-        transaction({ id: 1, zweck: 'rent' }),
-        transaction({ id: 2, zweck: 'groceries' }),
-        transaction({ id: 3, konto_id: 1, zweck3: 'RENT garage' }),
+        transaction({ id: 1, purpose: 'rent' }),
+        transaction({ id: 2, purpose: 'groceries' }),
+        transaction({ id: 3, account_id: 1, purpose: 'RENT garage' }),
       ],
     );
 
@@ -126,13 +126,13 @@ describe('TransactionsStore', () => {
       .expectOne('/api/transactions')
       .flush(
         transactionsResponse([
-          transaction({ id: 1, zweck: 'rent', datum: '2026-01-10' }),
-          transaction({ id: 2, zweck: 'other', datum: '2026-03-10' }),
+          transaction({ id: 1, purpose: 'rent', booking_date: '2026-01-10' }),
+          transaction({ id: 2, purpose: 'other', booking_date: '2026-03-10' }),
         ]),
       );
     httpMock
       .expectOne('/api/categories')
-      .flush([categoryRow({ id: 7, name: 'Housing', pattern: 'rent', konto_kategorie: null })]);
+      .flush([categoryRow({ id: 7, name: 'Housing', pattern: 'rent', account_category: null })]);
 
     store.range.set({ from: '2026-03-01', to: '2026-03-31' });
     expect(store.filteredTransactions().length).toBe(1);
@@ -163,29 +163,29 @@ describe('TransactionsStore', () => {
   }
 
   it('sends the starting values as expected and the edit as next', () => {
-    load([], [transaction({ id: 1, kommentar: 'old', umsatztyp_id: 7 })]);
+    load([], [transaction({ id: 1, comment: 'old', category_id: 7 })]);
     const row: TransactionRow = firstRow();
 
-    store.saveTransaction(row, { kommentar: 'new', umsatztyp_id: null }).subscribe();
+    store.saveTransaction(row, { comment: 'new', category_id: null }).subscribe();
 
     const req = httpMock.expectOne('/api/transactions/1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
-      expected: { kommentar: 'old', umsatztyp_id: 7 },
-      next: { kommentar: 'new', umsatztyp_id: null },
+      expected: { comment: 'old', category_id: 7 },
+      next: { comment: 'new', category_id: null },
     });
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('mutates the stored row in place and bumps the revision on success', () => {
-    load([], [transaction({ id: 1, kommentar: null, umsatztyp_id: null })]);
+    load([], [transaction({ id: 1, comment: null, category_id: null })]);
     const row: TransactionRow = firstRow();
 
-    save(row, { kommentar: 'Groceries', umsatztyp_id: 8 });
+    save(row, { comment: 'Groceries', category_id: 8 });
 
     expect(firstRow()).toBe(row);
-    expect(row.kommentar).toBe('Groceries');
-    expect(row.umsatztyp_id).toBe(8);
+    expect(row.comment).toBe('Groceries');
+    expect(row.category_id).toBe(8);
     expect(store.revision()).toBe(1);
   });
 
@@ -193,16 +193,16 @@ describe('TransactionsStore', () => {
     httpMock.expectOne('/api/accounts').flush([account({ id: 1 })]);
     httpMock
       .expectOne('/api/transactions')
-      .flush(transactionsResponse([transaction({ id: 1, zweck: 'rent', umsatztyp_id: null })]));
+      .flush(transactionsResponse([transaction({ id: 1, purpose: 'rent', category_id: null })]));
     httpMock
       .expectOne('/api/categories')
       .flush([
-        categoryRow({ id: 7, name: 'Housing', pattern: 'rent', konto_kategorie: null }),
-        categoryRow({ id: 8, name: 'Food', pattern: 'groceries', konto_kategorie: null }),
+        categoryRow({ id: 7, name: 'Housing', pattern: 'rent', account_category: null }),
+        categoryRow({ id: 8, name: 'Food', pattern: 'groceries', account_category: null }),
       ]);
     expect(store.categoryAssignment().byTransactionId.get(1)?.id).toBe(7);
 
-    save(firstRow(), { kommentar: null, umsatztyp_id: 8 });
+    save(firstRow(), { comment: null, category_id: 8 });
 
     expect(store.categoryAssignment().byTransactionId.get(1)?.id).toBe(8);
   });
@@ -212,7 +212,7 @@ describe('TransactionsStore', () => {
     store.range.set({ from: '2026-01-01', to: '2026-12-31' });
     const filter: ReturnType<typeof store.rowFilter> = store.rowFilter();
 
-    save(firstRow(), { kommentar: 'edited', umsatztyp_id: null });
+    save(firstRow(), { comment: 'edited', category_id: null });
 
     expect(store.rowFilter()).toBe(filter);
   });
@@ -229,8 +229,8 @@ describe('TransactionsStore', () => {
     load(
       [],
       [
-        transaction({ id: 1, kommentar: 'old', umsatztyp_id: 7 }),
-        transaction({ id: 2, kommentar: null, umsatztyp_id: null }),
+        transaction({ id: 1, comment: 'old', category_id: 7 }),
+        transaction({ id: 2, comment: null, category_id: null }),
       ],
     );
     const rows: TransactionRow[] = store.transactions().slice();
@@ -241,10 +241,10 @@ describe('TransactionsStore', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       items: [
-        { id: 1, expected: { kommentar: 'old', umsatztyp_id: 7 } },
-        { id: 2, expected: { kommentar: null, umsatztyp_id: null } },
+        { id: 1, expected: { comment: 'old', category_id: 7 } },
+        { id: 2, expected: { comment: null, category_id: null } },
       ],
-      umsatztyp_id: 8,
+      category_id: 8,
     });
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
@@ -253,9 +253,9 @@ describe('TransactionsStore', () => {
     load(
       [],
       [
-        transaction({ id: 1, umsatztyp_id: 7 }),
-        transaction({ id: 2, umsatztyp_id: null }),
-        transaction({ id: 3, umsatztyp_id: 9 }),
+        transaction({ id: 1, category_id: 7 }),
+        transaction({ id: 2, category_id: null }),
+        transaction({ id: 3, category_id: 9 }),
       ],
     );
     const rows: TransactionRow[] = store.transactions().slice(0, 2);
@@ -264,17 +264,17 @@ describe('TransactionsStore', () => {
 
     expect(store.transactions()[0]).toBe(rows[0]);
     expect(store.transactions()[1]).toBe(rows[1]);
-    expect(rows.map((row: TransactionRow) => row.umsatztyp_id)).toEqual([8, 8]);
-    expect(store.transactions()[2]?.umsatztyp_id).toBe(9);
+    expect(rows.map((row: TransactionRow) => row.category_id)).toEqual([8, 8]);
+    expect(store.transactions()[2]?.category_id).toBe(9);
     expect(store.revision()).toBe(1);
   });
 
   it('clears the category of every assigned row when given null', () => {
-    load([], [transaction({ id: 1, umsatztyp_id: 7 }), transaction({ id: 2, umsatztyp_id: 8 })]);
+    load([], [transaction({ id: 1, category_id: 7 }), transaction({ id: 2, category_id: 8 })]);
 
     assign(store.transactions().slice(), null);
 
-    expect(store.transactions().map((row: TransactionRow) => row.umsatztyp_id)).toEqual([
+    expect(store.transactions().map((row: TransactionRow) => row.category_id)).toEqual([
       null,
       null,
     ]);
@@ -287,15 +287,15 @@ describe('TransactionsStore', () => {
       .expectOne('/api/transactions')
       .flush(
         transactionsResponse([
-          transaction({ id: 1, zweck: 'rent', umsatztyp_id: null }),
-          transaction({ id: 2, zweck: 'other', umsatztyp_id: null }),
+          transaction({ id: 1, purpose: 'rent', category_id: null }),
+          transaction({ id: 2, purpose: 'other', category_id: null }),
         ]),
       );
     httpMock
       .expectOne('/api/categories')
       .flush([
-        categoryRow({ id: 7, name: 'Housing', pattern: 'rent', konto_kategorie: null }),
-        categoryRow({ id: 8, name: 'Food', pattern: 'groceries', konto_kategorie: null }),
+        categoryRow({ id: 7, name: 'Housing', pattern: 'rent', account_category: null }),
+        categoryRow({ id: 8, name: 'Food', pattern: 'groceries', account_category: null }),
       ]);
     expect(store.categoryAssignment().byTransactionId.get(1)?.id).toBe(7);
 
@@ -312,7 +312,7 @@ describe('TransactionsStore', () => {
   });
 
   it('leaves the rows and the revision untouched when the bulk assign conflicts', () => {
-    load([], [transaction({ id: 1, umsatztyp_id: 7 }), transaction({ id: 2, umsatztyp_id: null })]);
+    load([], [transaction({ id: 1, category_id: 7 }), transaction({ id: 2, category_id: null })]);
     const rows: TransactionRow[] = store.transactions().slice();
     let failure: unknown = null;
 
@@ -324,16 +324,16 @@ describe('TransactionsStore', () => {
       .flush({ error: 'conflict', conflictIds: [2] }, { status: 409, statusText: 'Conflict' });
 
     expect(failure).not.toBeNull();
-    expect(rows.map((row: TransactionRow) => row.umsatztyp_id)).toEqual([7, null]);
+    expect(rows.map((row: TransactionRow) => row.category_id)).toEqual([7, null]);
     expect(store.revision()).toBe(0);
   });
 
   it('leaves the row and the revision untouched when the save fails', () => {
-    load([], [transaction({ id: 1, kommentar: 'old', umsatztyp_id: 7 })]);
+    load([], [transaction({ id: 1, comment: 'old', category_id: 7 })]);
     const row: TransactionRow = firstRow();
     let failure: unknown = null;
 
-    store.saveTransaction(row, { kommentar: 'new', umsatztyp_id: null }).subscribe({
+    store.saveTransaction(row, { comment: 'new', category_id: null }).subscribe({
       error: (error: unknown) => (failure = error),
     });
     httpMock
@@ -341,8 +341,8 @@ describe('TransactionsStore', () => {
       .flush('changed elsewhere', { status: 409, statusText: 'Conflict' });
 
     expect(failure).not.toBeNull();
-    expect(row.kommentar).toBe('old');
-    expect(row.umsatztyp_id).toBe(7);
+    expect(row.comment).toBe('old');
+    expect(row.category_id).toBe(7);
     expect(store.revision()).toBe(0);
   });
 

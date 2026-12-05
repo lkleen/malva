@@ -79,7 +79,7 @@ export class OverviewComponent {
   );
 
   protected readonly excludedAccountsCount = computed<number>(
-    () => this.accounts().filter((account: AccountRow): boolean => account.saldo === null).length,
+    () => this.accounts().filter((account: AccountRow): boolean => account.balance === null).length,
   );
 
   protected readonly currentMonthSummary = computed<PeriodSummary>(() =>
@@ -109,9 +109,9 @@ export class OverviewComponent {
   }
 
   protected counterpartyOrPurpose(transaction: TransactionRow): string {
-    const name: string = (transaction.empfaenger_name ?? '').trim();
+    const name: string = (transaction.counterparty_name ?? '').trim();
     if (name !== '') return name;
-    const purpose: string = (transaction.zweck ?? '').trim();
+    const purpose: string = (transaction.purpose ?? '').trim();
     return purpose !== '' ? purpose : '—';
   }
 

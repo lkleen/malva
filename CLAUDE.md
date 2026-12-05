@@ -1,8 +1,9 @@
 # CLAUDE.md — Malva
 
-Malva: self-hosted, open-source personal-finance web app. For now it is a frontend for a
-[Hibiscus](https://www.willuhn.de/products/hibiscus/) home-banking database (MariaDB-backed). See
-[docs/architecture.md](docs/architecture.md) for the data model and package layout.
+Malva: self-hosted, open-source personal-finance web app with its own PostgreSQL schema (or an
+embedded PGlite database for one machine). [Hibiscus](https://www.willuhn.de/products/hibiscus/)
+databases are only an import source. See [docs/architecture.md](docs/architecture.md) for the data
+model and package layout.
 
 ## Always loaded
 
@@ -60,18 +61,20 @@ In addition to `@../claude-config/checklist.md`:
   (except `.env.example`) are gitignored as a safety net — keep it that way.
 - **License is AGPL-3.0-only.** Only dependencies compatible with it (permissive, LGPL, GPL-3.0)
   may be added. Code ported from Hibiscus keeps its GPL-2.0-or-later SPDX header and copyright
-  line (see `hibiscus-checksum.ts`, `umsatz-merge.ts`); any further port gets the same header.
-- **The bank sync is read-only.** It fetches statements and balances, nothing else. Never add
-  anything that sends an order to the bank (transfers, standing orders, direct debits, scheduled
-  orders): those stay in the desktop Hibiscus. This repo is meant to be handed over to the
-  Hibiscus developers as a companion to their client; payments belong to a separate fork. See
-  `docs/architecture.md#bank-sync`.
+  line.
+- **The bank sync is read-only.** (It is removed for now and comes back on CAMT.) It fetches
+  statements and balances, nothing else. Never add anything that sends an order to the bank
+  (transfers, standing orders, direct debits, scheduled orders); payments belong to a separate
+  fork. See `docs/architecture.md#bank-sync`.
 - **Never weaken the auth contract.** The backend must refuse every request without both a valid
   identity header and a matching `INTERNAL_PROXY_SECRET`, unconditionally — no `APP_ENV` (or any
   other) flag may add a bypass. See `docs/architecture.md#authentication`.
 - **Never publish the app's port in a Compose file.** Only a fronting proxy service may publish a
   port; the app itself stays on an internal Docker network in every shipped Compose file.
 - Keep `docs/architecture.md` in sync when the data model, routes, or auth contract change.
+- **Schema changes are migrations.** Never edit an applied migration in
+  `packages/backend/src/db/migrations/`; add the next version. Migrations are `.ts` modules
+  (`*.sql` is gitignored).
 - **Theming**: six named theme identities — `malva` (the default for new visitors), `default`
   (labelled "Classic"), `greenbar`, `vault`, `private`, `telex` — selected via a `theme-[name]` class
   on `<html>`, plus an independent light/dark axis via a

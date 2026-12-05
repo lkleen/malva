@@ -7,7 +7,7 @@ import type {
 import { createTransactionsRouter } from './transactions';
 
 import { MissingReferenceError } from '../repositories/repository-errors';
-import type { TransactionRepository } from '../repositories/umsatz';
+import type { TransactionRepository } from '../repositories/transaction';
 
 const updateTransaction = vi.fn<TransactionRepository['update']>();
 const assignCategory = vi.fn<TransactionRepository['assignCategory']>();
@@ -26,8 +26,8 @@ let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
 const validBody: TransactionUpdateRequest = {
-  expected: { kommentar: null, umsatztyp_id: 3 },
-  next: { kommentar: 'Miete', umsatztyp_id: 4 },
+  expected: { comment: null, category_id: 3 },
+  next: { comment: 'Miete', category_id: 4 },
 };
 
 async function send(method: string, path: string, body: unknown): Promise<PatchResponse> {
@@ -85,10 +85,10 @@ function patch(path: string, body: unknown): Promise<PatchResponse> {
 
 const assignBody: TransactionAssignRequest = {
   items: [
-    { id: 1, expected: { kommentar: null, umsatztyp_id: 3 } },
-    { id: 2, expected: { kommentar: 'x', umsatztyp_id: null } },
+    { id: 1, expected: { comment: null, category_id: 3 } },
+    { id: 2, expected: { comment: 'x', category_id: null } },
   ],
-  umsatztyp_id: 7,
+  category_id: 7,
 };
 
 describe('transactions router PATCH /:id', () => {
@@ -114,9 +114,9 @@ describe('transactions router PATCH /:id', () => {
 
   it.each([
     ['missing expected', { next: validBody.next }],
-    ['wrong type', { ...validBody, next: { kommentar: 5, umsatztyp_id: 1 } }],
-    ['non-positive category', { ...validBody, next: { kommentar: null, umsatztyp_id: 0 } }],
-    ['another column', { ...validBody, next: { kommentar: null, umsatztyp_id: 1, betrag: 1 } }],
+    ['wrong type', { ...validBody, next: { comment: 5, category_id: 1 } }],
+    ['non-positive category', { ...validBody, next: { comment: null, category_id: 0 } }],
+    ['another column', { ...validBody, next: { comment: null, category_id: 1, amount: 1 } }],
   ])('returns 400 for an invalid body (%s)', async (_name: string, body: unknown) => {
     const response: PatchResponse = await patch('/transactions/42', body);
 
@@ -174,13 +174,13 @@ describe('transactions router POST /assign-category', () => {
         ...assignBody,
         items: Array.from({ length: 10_001 }, (_v: unknown, i: number) => ({
           id: i + 1,
-          expected: { kommentar: null, umsatztyp_id: null },
+          expected: { comment: null, category_id: null },
         })),
       },
     ],
     ['missing category', { items: assignBody.items }],
-    ['non-positive category', { ...assignBody, umsatztyp_id: 0 }],
-    ['extra key', { ...assignBody, kommentar: 'x' }],
+    ['non-positive category', { ...assignBody, category_id: 0 }],
+    ['extra key', { ...assignBody, comment: 'x' }],
   ])('returns 400 for an invalid body (%s)', async (_name: string, body: unknown) => {
     const response: PatchResponse = await post(body);
 

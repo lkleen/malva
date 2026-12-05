@@ -1,39 +1,90 @@
-import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { TransactionsResponse } from '@malva/shared/contracts/transactions';
-import type { Config } from './config/config';
-import { createDataSource, createDemoUserKeys } from './data-source';
+import type { TransactionRow, TransactionsResponse } from '@malva/shared/contracts/transactions';
+import type { Config, DemoConfig, LocalConfig } from './config/config';
+import { createDataSource } from './data-source';
 import type { DataSourceParts } from './data-source';
+import { runWithUserContext } from './db/database';
+import { LocalUserDatabases } from './db/local-user-databases';
+import type { UserDatabaseLookup } from './db/user-databases';
 import { DEMO_DATA_FILE_NAME, encodeDemoDataset } from './demo/demo-dataset';
-import { DemoSyncDatabase } from './demo/demo-sync-database';
+import type { DemoDataset } from './demo/demo-dataset';
 import { DemoUserDatabases } from './demo/demo-user-databases';
-import { createTestDataset } from './demo/demo-test-dataset.fixture';
-import type { AppUserKeyRecord } from './repositories/app-user';
 import { demoDatePresets } from './demo/demo-date-presets';
 import { DATE_PRESETS_SETTING_KEY } from './settings/date-presets';
-import { CredentialCrypto } from './sync/credential-crypto';
-import { UserKeys, UserKeyStore } from './sync/user-keys';
 
-const crypto: CredentialCrypto = new CredentialCrypto(randomBytes(32));
-const config: Config = {
-  DATA_SOURCE: 'demo',
+const COMMON = {
   PORT: 3000,
   AUTH_HEADER_USER: 'X-Forwarded-User',
-  ALLOWED_USERS: ['alice@example.com', 'bob@example.com'],
   INTERNAL_PROXY_SECRET: 'secret',
-  BANK_CREDENTIALS_KEY: randomBytes(32),
+} as const;
+
+const demoConfig: DemoConfig = {
+  ...COMMON,
+  DATA_SOURCE: 'demo',
+  ALLOWED_USERS: ['alice@example.com', 'bob@example.com'],
+};
+
+function transaction(id: number, booking_date: string): TransactionRow {
+  return {
+    id,
+    account_id: 1,
+    booking_date,
+    value_date: booking_date,
+    amount: -10 * id,
+    balance: null,
+    counterparty_name: `Shop ${id}`,
+    counterparty_name2: null,
+    counterparty_account: null,
+    counterparty_bank_code: null,
+    purpose: null,
+    booking_text: null,
+    transaction_code: null,
+    end_to_end_id: null,
+    purpose_code: null,
+    customer_reference: null,
+    mandate_id: null,
+    creditor_id: null,
+    comment: null,
+    category_id: null,
+    pending: false,
+  };
+}
+
+/** A small demo dataset: one account and three transactions. */
+const dataset: DemoDataset = {
+  generatedAt: '2026-11-30',
+  accounts: [
+    {
+      id: 1,
+      holder_name: 'Demo',
+      label: 'Giro',
+      account_number: '1234567890',
+      iban: 'DE00123456781234567890',
+      bic: null,
+      currency: 'EUR',
+      balance: 100,
+      category: null,
+    },
+  ],
+  categories: [],
+  transactions: [
+    transaction(1, '2026-11-01'),
+    transaction(2, '2026-11-15'),
+    transaction(3, '2026-11-30'),
+  ],
+  taxTags: [],
 };
 
 let directory: string;
 let demoDataPath: string;
 
 beforeAll(() => {
-  directory = mkdtempSync(join(tmpdir(), 'malva-demo-'));
+  directory = mkdtempSync(join(tmpdir(), 'malva-data-source-'));
   demoDataPath = join(directory, DEMO_DATA_FILE_NAME);
-  writeFileSync(demoDataPath, encodeDemoDataset(createTestDataset()));
+  writeFileSync(demoDataPath, encodeDemoDataset(dataset));
   vi.spyOn(console, 'log').mockImplementation((): void => undefined);
 });
 
@@ -42,71 +93,106 @@ afterAll(() => {
   vi.restoreAllMocks();
 });
 
-async function createDemo(): Promise<DataSourceParts> {
-  return createDataSource({ config, crypto, demoDataPath });
+function create(config: Config): Promise<DataSourceParts> {
+  return createDataSource({ config, demoDataPath });
+}
+
+/** Runs `fn` as `user`, on the database the data source gives that user. */
+async function asUser<T>(parts: DataSourceParts, user: string, fn: () => Promise<T>): Promise<T> {
+  const lookup: UserDatabaseLookup = await parts.databases.acquire(user);
+  if (lookup.status !== 'configured') throw new Error(`${user} is ${lookup.status}`);
+  return runWithUserContext({ user, database: lookup.database.db }, fn);
 }
 
 describe('createDataSource with the demo data', () => {
-  it('builds the in-memory implementations from the data file', async () => {
-    const parts: DataSourceParts = await createDemo();
+  let parts: DataSourceParts;
 
+  beforeAll(async () => {
+    parts = await create(demoConfig);
+  });
+
+  it('builds the in-memory database from the data file', async () => {
     expect(parts.databases).toBeInstanceOf(DemoUserDatabases);
-    expect(parts.syncDatabase).toBeInstanceOf(DemoSyncDatabase);
     expect(parts.allowedDbHosts).toEqual([]);
-    const response: TransactionsResponse = await parts.repositories.transactions.list();
+    const response: TransactionsResponse = await asUser(parts, 'alice@example.com', () =>
+      parts.repositories.transactions.list(),
+    );
     expect(response.rows).toHaveLength(3);
     expect(await parts.databases.databaseStatus('alice@example.com')).toBe('configured');
   });
 
   it('starts every allowed user on a date range that holds data', async () => {
-    const parts: DataSourceParts = await createDemo();
-
-    for (const user of config.ALLOWED_USERS) {
-      expect(await parts.repositories.userSettings.get(user, DATE_PRESETS_SETTING_KEY)).toEqual(
-        demoDatePresets(createTestDataset().generatedAt),
-      );
+    for (const user of demoConfig.ALLOWED_USERS) {
+      expect(
+        await asUser(parts, user, () => parts.repositories.settings.get(DATE_PRESETS_SETTING_KEY)),
+      ).toEqual(demoDatePresets(dataset.generatedAt));
     }
   });
 
-  it('logs that changes stay in memory', async () => {
-    await createDemo();
-
+  it('logs that changes stay in memory', () => {
     expect(console.log).toHaveBeenCalledWith(
       expect.stringContaining('Demo data: changes stay in memory'),
     );
   });
 
-  it('tests no database connection', async () => {
-    const parts: DataSourceParts = await createDemo();
-
+  it('has no app users and tests no database connection', async () => {
+    expect(await parts.repositories.appUsers.getDatabase('alice@example.com')).toBeNull();
     await expect(
-      parts.testDatabase({ host: 'h', port: 3306, name: 'n', user: 'u', password: 'p' }),
+      parts.testDatabase({ host: 'h', port: 5432, name: 'n', user: 'u', password: 'p' }),
     ).rejects.toThrow('demo data');
   });
 
   it('throws when the data file is missing', async () => {
     await expect(
-      createDataSource({ config, crypto, demoDataPath: join(directory, 'missing.json.gz') }),
+      createDataSource({ config: demoConfig, demoDataPath: join(directory, 'missing.json.gz') }),
     ).rejects.toThrow();
   });
 });
 
-describe('createDemoUserKeys', () => {
-  it('gives every allowed user a stored key', async () => {
-    const parts: DataSourceParts = await createDemo();
-    const keys: UserKeys = new UserKeys({
-      serverCrypto: crypto,
-      store: new UserKeyStore(),
-      appUsers: parts.repositories.appUsers,
-      bankConnections: parts.repositories.bankConnections,
-    });
+describe('createDataSource with the local database', () => {
+  const localConfig = (dbDir: string): LocalConfig => ({
+    ...COMMON,
+    DATA_SOURCE: 'local',
+    ALLOWED_USERS: ['alice@example.com'],
+    LOCAL_DB_DIR: dbDir,
+  });
 
-    await createDemoUserKeys(keys, config.ALLOWED_USERS);
+  it('opens the folder, migrates it and keeps the data across restarts', async () => {
+    const dbDir: string = join(directory, 'local-db');
+    const first: DataSourceParts = await create(localConfig(dbDir));
 
-    for (const user of config.ALLOWED_USERS) {
-      const record: AppUserKeyRecord | null = await parts.repositories.appUsers.getKey(user);
-      expect(record?.mode).toBe('stored');
-      expect(await keys.unattendedState(user)).toBe('ready');
-    }
+    expect(first.databases).toBeInstanceOf(LocalUserDatabases);
+    expect(first.allowedDbHosts).toEqual([]);
+    expect(await first.databases.databaseStatus('alice@example.com')).toBe('configured');
+    expect(await first.databases.databaseStatus('bob@example.com')).toBe('unconfigured');
+    await asUser(first, 'alice@example.com', () =>
+      first.repositories.settings.put({ key: DATE_PRESETS_SETTING_KEY, value: [] }),
+    );
+    const lookup: UserDatabaseLookup = await first.databases.acquire('alice@example.com');
+    if (lookup.status !== 'configured') throw new Error(`alice is ${lookup.status}`);
+    await lookup.database.db.close();
+
+    const second: DataSourceParts = await create(localConfig(dbDir));
+
+    expect(
+      await asUser(second, 'alice@example.com', () =>
+        second.repositories.settings.get(DATE_PRESETS_SETTING_KEY),
+      ),
+    ).toEqual([]);
+  }, 30_000); // Opens a PGlite folder twice; slow while the other suites run in parallel.
+
+  it('has no app users and tests no database connection', async () => {
+    const parts: DataSourceParts = await create(localConfig(join(directory, 'local-db-2')));
+
+    expect(await parts.repositories.appUsers.getDatabase('alice@example.com')).toBeNull();
+    await expect(
+      parts.testDatabase({ host: 'h', port: 5432, name: 'n', user: 'u', password: 'p' }),
+    ).rejects.toThrow('local mode');
+  });
+
+  it('refuses more than one allowed user', async () => {
+    await expect(
+      create({ ...localConfig(join(directory, 'local-db-3')), ALLOWED_USERS: ['a', 'b'] }),
+    ).rejects.toThrow('exactly one ALLOWED_USERS');
   });
 });

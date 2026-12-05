@@ -1,7 +1,7 @@
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
-import type { AccountRepository } from '../repositories/konto';
+import type { AccountRepository } from '../repositories/account';
 import { createAccountsRouter } from './accounts';
 
 const listAccounts = vi.fn<AccountRepository['list']>();
@@ -51,7 +51,19 @@ describe('accounts router GET /', () => {
   });
 
   it('returns 200 with the accounts', async () => {
-    const rows: AccountRow[] = [{ id: 1, bezeichnung: 'Giro' } as AccountRow];
+    const rows: AccountRow[] = [
+      {
+        id: 1,
+        holder_name: 'Alice',
+        label: 'Giro',
+        account_number: '1234567890',
+        iban: 'DE02120300000000202051',
+        bic: 'BYLADEM1001',
+        currency: 'EUR',
+        balance: 1234.56,
+        category: null,
+      },
+    ];
     listAccounts.mockResolvedValueOnce(rows);
 
     const response: Response = await fetch(`${baseUrl}/accounts`);

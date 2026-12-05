@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import type { CategoryCycleError, CategoryRow } from '@malva/shared/contracts/categories';
-import { MissingReferenceError } from '../repositories/repository-errors';
-import type { MissingReference } from '../repositories/repository-errors';
-import type { CategoryRepository, CategoryUpdateResult } from '../repositories/umsatztyp';
+import { MissingReferenceError } from '../repositories/pg-errors';
+import type { MissingReference } from '../repositories/pg-errors';
+import type { CategoryRepository, CategoryUpdateResult } from '../repositories/category';
 import {
   CategoryCreateSchema,
   CategoryIdSchema,

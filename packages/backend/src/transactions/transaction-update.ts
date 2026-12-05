@@ -5,14 +5,14 @@ import type {
   TransactionUpdateRequest,
 } from '@malva/shared/contracts/transactions';
 
-/** `umsatz.kommentar` is `TEXT` (65,535 bytes); at up to 4 bytes per UTF-8 character this many
- *  characters always fit, so a longer comment is a 400 rather than a DB error or truncation. */
-const KOMMENTAR_MAX_LENGTH = 16_383;
+/** `transactions.comment` is `TEXT`; at up to 4 bytes per UTF-8 character this many characters
+ *  always fit, so a longer comment is a 400 rather than a DB error or truncation. */
+const COMMENT_MAX_LENGTH = 16_383;
 
 const TransactionEditableFieldsSchema: z.ZodType<TransactionEditableFields> = z
   .object({
-    kommentar: z.string().max(KOMMENTAR_MAX_LENGTH).nullable(),
-    umsatztyp_id: z.number().int().positive().nullable(),
+    comment: z.string().max(COMMENT_MAX_LENGTH).nullable(),
+    category_id: z.number().int().positive().nullable(),
   })
   .strict();
 
@@ -47,7 +47,7 @@ export const TransactionAssignSchema: z.ZodType<TransactionAssignRequest> = z
           message: 'Duplicate transaction ids',
         },
       ),
-    umsatztyp_id: z.number().int().positive().nullable(),
+    category_id: z.number().int().positive().nullable(),
   })
   .strict();
 

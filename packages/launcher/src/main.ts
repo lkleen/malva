@@ -1,15 +1,13 @@
 import { randomBytes } from 'node:crypto';
-import { homedir } from 'node:os';
 import type { ChildProcess } from 'node:child_process';
 import type { Server } from 'node:http';
 import { defaultAppDir, parseArgs, USAGE, type LauncherArgs, type LauncherMode } from './args';
 import { startBackend, waitForPort } from './backend-process';
-import { buildBackendEnv, type MariadbConnection } from './env';
+import { buildBackendEnv } from './env';
 import { openBrowser } from './open-browser';
 import { findFreePort, listenOnFreePort } from './ports';
-import { Prompter, promptMariadb, promptMode } from './prompts';
+import { Prompter, promptMode } from './prompts';
 import { createProxy } from './proxy';
-import { generateKey, loadOrCreateServerKey } from './server-key';
 
 const BACKEND_START_TIMEOUT_MS = 30_000;
 
@@ -21,18 +19,14 @@ async function main(): Promise<void> {
   }
 
   let mode: LauncherMode | undefined = args.mode;
-  let mariadb: MariadbConnection | undefined;
   const prompter: Prompter = new Prompter();
   try {
-    mode ??= await promptMode(prompter);
-    if (mode === 'mariadb') mariadb = await promptMariadb(prompter);
+    mode ??= await promptMode(prompter, args.dataDir);
   } finally {
     prompter.close();
   }
 
   const proxySecret: string = randomBytes(32).toString('hex');
-  const credentialsKey: string =
-    mode === 'mariadb' ? loadOrCreateServerKey(homedir()) : generateKey();
   const backendPort: number = await findFreePort();
 
   const running: { proxy?: Server; backend?: ChildProcess } = {};
@@ -51,7 +45,7 @@ async function main(): Promise<void> {
 
   running.backend = startBackend({
     appDir: args.appDir,
-    env: buildBackendEnv({ mode, backendPort, proxySecret, credentialsKey, mariadb }, process.env),
+    env: buildBackendEnv({ mode, dataDir: args.dataDir, backendPort, proxySecret }, process.env),
     onExit: (code: number) => {
       if (!stopping) process.stderr.write(`Backend exited with code ${code}\n`);
       shutdown(code);
@@ -67,9 +61,9 @@ async function main(): Promise<void> {
     throw error;
   }
   const url = `http://127.0.0.1:${port}/`;
+  const modeLabel: string = mode === 'demo' ? 'demo data' : `local database in ${args.dataDir}`;
   process.stdout.write(
-    `\nMalva (${mode === 'demo' ? 'demo data' : 'MariaDB'}) is running at ${url}\n` +
-      'Press Ctrl+C to stop.\n\n',
+    `\nMalva (${modeLabel}) is running at ${url}\n` + 'Press Ctrl+C to stop.\n\n',
   );
   if (args.open) openBrowser(url);
 }

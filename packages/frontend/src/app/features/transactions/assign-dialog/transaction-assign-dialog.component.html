@@ -5,9 +5,9 @@
 <div class="app-dialog__body">
   <p class="transaction-assign__summary">
     @if (rows.length === 1) {
-      <span>{{ rows[0].valuta }}</span>
-      <app-transaction-amount-cell [amount]="rows[0].betrag" />
-      <span class="transaction-assign__recipient">{{ rows[0].empfaenger_name ?? '—' }}</span>
+      <span>{{ rows[0].value_date }}</span>
+      <app-transaction-amount-cell [amount]="rows[0].amount" />
+      <span class="transaction-assign__recipient">{{ rows[0].counterparty_name ?? '—' }}</span>
     } @else {
       <span>{{ i18n.t('transactions.assign.summaryMany', { count: rows.length }) }}</span>
     }

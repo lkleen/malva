@@ -1,7 +1,6 @@
 import { createInterface, type Interface } from 'node:readline';
 import { Writable } from 'node:stream';
-import { parsePort, type LauncherMode } from './args';
-import type { MariadbConnection } from './env';
+import type { LauncherMode } from './args';
 
 class MutableOutput extends Writable {
   muted = false;
@@ -57,45 +56,16 @@ export class Prompter {
     return new Promise<string>((resolve, reject) => this.waiting.push({ resolve, reject }));
   }
 
-  async askHidden(question: string): Promise<string> {
-    const pending: Promise<string> = this.ask(question);
-    this.output.muted = true;
-    try {
-      return await pending;
-    } finally {
-      this.output.muted = false;
-      process.stdout.write('\n');
-    }
-  }
-
   close(): void {
     this.rl.close();
   }
 }
 
-async function askRequired(prompter: Prompter, label: string, fallback?: string): Promise<string> {
-  const suffix: string = fallback !== undefined ? ` [${fallback}]` : '';
-  const answer: string = (await prompter.ask(`${label}${suffix}: `)).trim();
-  const value: string = answer === '' && fallback !== undefined ? fallback : answer;
-  if (value === '') throw new Error(`${label} is required`);
-  return value;
-}
-
-export async function promptMode(prompter: Prompter): Promise<LauncherMode> {
+export async function promptMode(prompter: Prompter, dataDir: string): Promise<LauncherMode> {
   const answer: string = (
-    await prompter.ask('[1] Demo data  [2] Connect to an existing MariaDB\nChoose (1/2): ')
+    await prompter.ask(`[1] Demo data  [2] Local database (stored in ${dataDir})\nChoose (1/2): `)
   ).trim();
   if (answer === '1') return 'demo';
-  if (answer === '2') return 'mariadb';
+  if (answer === '2') return 'local';
   throw new Error(`Invalid choice "${answer}", expected 1 or 2`);
-}
-
-export async function promptMariadb(prompter: Prompter): Promise<MariadbConnection> {
-  const host: string = await askRequired(prompter, 'Host', '127.0.0.1');
-  const port: number = parsePort(await askRequired(prompter, 'Port', '3306'), 'Port');
-  const database: string = await askRequired(prompter, 'Database name');
-  const user: string = await askRequired(prompter, 'User');
-  const password: string = await prompter.askHidden('Password: ');
-  if (password === '') throw new Error('Password is required');
-  return { host, port, database, user, password };
 }

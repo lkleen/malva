@@ -5,7 +5,7 @@ import { ApiService } from './api.service';
 
 /**
  * The signed-in user (`GET /api/me`), loaded once and shared app-wide: the route guards, the user
- * menu and the setup flow all read it. `database` and `key` flip to `configured` through `refresh()`
+ * menu and the setup flow all read it. `database` flips to `configured` through `refresh()`
  * after the setup, and to `unconfigured` through `markUnconfigured()` when the backend answers `409`
  * `database-not-configured`.
  */
@@ -20,10 +20,8 @@ export class MeService {
   readonly user: Signal<string | null> = computed(() => this.state()?.user ?? null);
   /** The app runs on built-in sample data: nothing is saved and the database cannot be changed. */
   readonly isDemo: Signal<boolean> = computed(() => this.state()?.dataSource === 'demo');
-  /** The step the setup opens at: the database first, then the key (mode and key). */
-  readonly firstOpenStep: Signal<'database' | 'mode'> = computed(() =>
-    this.state()?.database === 'configured' ? 'mode' : 'database',
-  );
+  /** The app runs on a local database: the database cannot be changed. */
+  readonly isLocal: Signal<boolean> = computed(() => this.state()?.dataSource === 'local');
   /** The last load failed; `user` stays `null`. */
   readonly error = signal(false);
 

@@ -79,11 +79,11 @@ write_readme() {
 Malva $VERSION - local test build
 =================================
 
-Malva is a self-hosted personal-finance web app that reads a Hibiscus home-banking database.
-This archive contains everything it needs (including Node.js); no Docker and no Node install required.
+Malva is a self-hosted personal-finance web app. This archive contains everything it needs
+(including Node.js); no Docker and no Node install required.
 
 Start:   run $start
-         It asks whether to use the demo data or your own MariaDB (Hibiscus) database.
+         It asks whether to use the demo data or a local database stored in ~/.malva/data.
 Open:    http://127.0.0.1:8080 (opened automatically)
 Stop:    Ctrl+C in the terminal window.
 Options: $start --help

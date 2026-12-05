@@ -5,16 +5,12 @@ import { Observable, of } from 'rxjs';
 import { MeService } from '../services/me.service';
 import { databaseConfiguredGuard, setupGuard } from './database-configured.guard';
 
-function run(
-  guard: typeof setupGuard,
-  database: Me['database'],
-  key: Me['key'] = 'configured',
-): Observable<boolean | UrlTree> {
+function run(guard: typeof setupGuard, database: Me['database']): Observable<boolean | UrlTree> {
   TestBed.configureTestingModule({
     providers: [
       {
         provide: MeService,
-        useValue: { load: () => of({ user: 'lars', database, key, dataSource: 'mariadb' }) },
+        useValue: { load: () => of({ user: 'lars', database, dataSource: 'mariadb' }) },
       },
       { provide: Router, useValue: { createUrlTree: (commands: string[]) => commands.join('/') } },
     ],
@@ -39,10 +35,6 @@ describe('databaseConfiguredGuard', () => {
   it('sends an unconfigured user to the setup of the same locale', () => {
     expect(result(run(databaseConfiguredGuard, 'unconfigured'))).toBe('de/setup');
   });
-
-  it('sends a user without a key to the setup', () => {
-    expect(result(run(databaseConfiguredGuard, 'configured', 'unconfigured'))).toBe('de/setup');
-  });
 });
 
 describe('setupGuard', () => {
@@ -52,9 +44,5 @@ describe('setupGuard', () => {
 
   it('sends a configured user to the app', () => {
     expect(result(run(setupGuard, 'configured'))).toBe('de/accounts');
-  });
-
-  it('stays open while only the key is missing', () => {
-    expect(result(run(setupGuard, 'configured', 'unconfigured'))).toBe(true);
   });
 });

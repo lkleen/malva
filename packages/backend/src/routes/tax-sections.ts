@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import type { TaxSection, TaxSectionError } from '@malva/shared/contracts/tax-tags';
-import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';
+import { DuplicateKeyError, StillReferencedError } from '../repositories/pg-errors';
 import type { TaxSectionRepository, TaxSectionUpdateResult } from '../repositories/tax-section';
 import {
   TaxSectionCodeSchema,
@@ -42,9 +42,11 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
       respondWithValidationError(res, bodyResult.error);
       return;
     }
+    const section: TaxSection = bodyResult.data;
     deps.taxSections
-      .create(bodyResult.data)
-      .then((created: TaxSection) => res.status(201).json(created))
+      .create(section)
+      // Stored exactly as validated, so the stored section is the parsed body.
+      .then(() => res.status(201).json(section))
       .catch((error: unknown) => {
         if (!respondWithConflictError(error, res)) next(error);
       });
@@ -52,8 +54,8 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
 
   /**
    * PUT /:code: change one section, possibly its code. 204 on success, 400 invalid body or `:code`
-   * not `expected.code`, 409 `conflict` (it no longer holds `expected`) or `duplicate` (the new
-   * code is taken).
+   * not `expected.code`, 409 `conflict` (it no longer holds `expected`, or is gone) or `duplicate`
+   * (the new code is taken).
    */
   router.put('/:code', (req: Request, res: Response, next: NextFunction): void => {
     const codeResult = TaxSectionCodeSchema.safeParse(req.params['code']);
@@ -71,14 +73,14 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
       return;
     }
     deps.taxSections
-      .update(bodyResult.data.expected, bodyResult.data.next)
+      .update(codeResult.data, bodyResult.data)
       .then((result: TaxSectionUpdateResult) => {
         if (result === 'updated') {
           res.status(204).send();
           return;
         }
-        const conflict: TaxSectionError = { error: 'conflict' };
-        res.status(409).json(conflict);
+        const body: TaxSectionError = { error: result === 'duplicate' ? 'duplicate' : 'conflict' };
+        res.status(409).json(body);
       })
       .catch((error: unknown) => {
         if (!respondWithConflictError(error, res)) next(error);
@@ -94,8 +96,8 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
     }
     deps.taxSections
       .delete(codeResult.data)
-      .then((deleted: boolean) => {
-        if (deleted) {
+      .then((result: 'deleted' | 'not-found') => {
+        if (result === 'deleted') {
           res.status(204).send();
           return;
         }

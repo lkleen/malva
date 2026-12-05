@@ -18,21 +18,21 @@ const columns: readonly DataTableColDef<CategoryReportRow>[] = [
     headerKey: 'transactions.byCategory.colName',
     valueGetter: (row: CategoryReportRow): string | null =>
       row.kind === 'transaction'
-        ? row.transaction.empfaenger_name
+        ? row.transaction.counterparty_name
         : (row.category?.name ?? 'Unassigned'),
   }),
   colDef<CategoryReportRow, string | null>({
     colId: 'datum',
     headerKey: 'transactions.colDate',
     valueGetter: (row: CategoryReportRow): string | null =>
-      row.kind === 'transaction' ? row.transaction.datum : 'ignored',
+      row.kind === 'transaction' ? row.transaction.booking_date : 'ignored',
   }),
   colDef<CategoryReportRow, number | null>({
     colId: 'betrag',
     headerKey: 'transactions.byCategory.colAmount',
     aggFunc: 'sum',
     valueGetter: (row: CategoryReportRow): number | null =>
-      row.kind === 'category' ? 0 : row.transaction.betrag,
+      row.kind === 'category' ? 0 : row.transaction.amount,
   }),
   colDef<CategoryReportRow, CategoryReportRow>({
     colId: 'order',
@@ -43,12 +43,12 @@ const columns: readonly DataTableColDef<CategoryReportRow>[] = [
 
 function rowsOf(categories: CategoryRow[], amounts: Record<number, number[]>): CategoryReportRow[] {
   const txs = Object.entries(amounts).flatMap(([categoryId, list]: [string, number[]]) =>
-    list.map((betrag: number, index: number) => ({
+    list.map((amount: number, index: number) => ({
       categoryId: Number(categoryId),
       tx: transaction({
         id: Number(categoryId) * 100 + index,
-        betrag,
-        empfaenger_name: `tx${categoryId}-${index}`,
+        amount,
+        counterparty_name: `tx${categoryId}-${index}`,
       }),
     })),
   );

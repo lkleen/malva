@@ -1,6 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import type { UserError } from '@malva/shared/contracts/user';
-import { runWithUserContext } from '../db/pool';
+import { runWithUserContext } from '../db/database';
 import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
 
 /** `/api/me` and `/api/user/*` work without a database: they are how a user sets one up. */
@@ -10,12 +10,14 @@ function runsWithoutDatabase(path: string): boolean {
 
 /**
  * Runs after `auth` on the `/api` router. Resolves `res.locals.user` to their own database and
- * runs the rest of the request inside `runWithUserContext`, so `getPool()` in every repository
- * returns that user's pool. `next()` is called inside the context, so every handler after this
+ * runs the rest of the request inside `runWithUserContext`, so `getDb()` in every repository
+ * returns that user's database. `next()` is called inside the context, so every handler after this
  * one — and everything they await — sees it.
  *
- * Data routes of a user without a database answer `409 database-not-configured`; a database
- * whose host left `ALLOWED_DB_HOSTS` answers `400 host-not-allowed`.
+ * `/api/me` and `/api/user/*` run in the user context without a database and never open one, so a
+ * user can always set up or repair their settings. Data routes of a user without a database answer
+ * `409 database-not-configured`; a database whose host left `ALLOWED_DB_HOSTS` answers
+ * `400 host-not-allowed`; one with a newer Malva schema answers `409 schema-too-new`.
  */
 export function createUserDbMiddleware(databases: Pick<UserDatabases, 'acquire'>): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
@@ -30,18 +32,23 @@ export function createUserDbMiddleware(databases: Pick<UserDatabases, 'acquire'>
     databases
       .acquire(user)
       .then((lookup: UserDatabaseLookup): void => {
-        if (lookup.status === 'unconfigured') {
-          const body: UserError = { error: 'database-not-configured' };
-          res.status(409).json(body);
+        if (lookup.status === 'configured') {
+          runWithUserContext({ user, database: lookup.database.db }, next);
           return;
         }
-        if (lookup.status === 'host-not-allowed') {
-          const body: UserError = { error: 'host-not-allowed' };
-          res.status(400).json(body);
-          return;
-        }
-        runWithUserContext({ user, database: lookup.database }, next);
+        res.status(lookup.status === 'host-not-allowed' ? 400 : 409).json(errorOf(lookup.status));
       })
       .catch(next);
   };
+}
+
+function errorOf(status: Exclude<UserDatabaseLookup['status'], 'configured'>): UserError {
+  switch (status) {
+    case 'unconfigured':
+      return { error: 'database-not-configured' };
+    case 'host-not-allowed':
+      return { error: 'host-not-allowed' };
+    case 'schema-too-new':
+      return { error: 'schema-too-new' };
+  }
 }

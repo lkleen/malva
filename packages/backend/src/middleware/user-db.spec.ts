@@ -1,10 +1,10 @@
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
-import type { Pool } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { currentUser, getPool } from '../db/pool';
-import type { UserDatabaseHandle } from '../db/pool';
+import { currentUser, DatabaseNotConfiguredError, getDb } from '../db/database';
+import type { Db } from '../db/database';
+import type { UserDatabaseHandle } from '../db/user-databases';
 import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
 import { createUserDbMiddleware } from './user-db';
 
@@ -18,9 +18,17 @@ let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
 function databaseOf(user: string): UserDatabaseHandle {
+  const mockDb: Db = {
+    owner: user,
+    query: vi.fn(),
+    queryArrays: vi.fn(),
+    execute: vi.fn(),
+    transaction: vi.fn(),
+    close: vi.fn(),
+  } as unknown as Db;
   return {
-    pool: { owner: user } as unknown as Pool,
-    settings: { host: 'hibiscus-db', port: 3306, name: user, user },
+    db: mockDb,
+    settings: { host: 'localhost', port: 5432, name: user, user },
   };
 }
 
@@ -43,19 +51,22 @@ beforeAll(
       });
       api.use(createUserDbMiddleware({ acquire: (user: string) => acquire(user) }));
       api.get('/me', (_req: Request, res: Response): void => {
-        res.json({ user: currentUser().user, database: currentUser().database });
+        expect(() => getDb()).toThrow(DatabaseNotConfiguredError);
+        res.json({ user: currentUser() });
       });
       api.get('/user/database', (_req: Request, res: Response): void => {
-        res.json({ user: currentUser().user });
+        res.json({ user: currentUser() });
       });
       // An async handler: the context must survive its awaits.
       api.get('/accounts', (_req: Request, res: Response, next: NextFunction): void => {
         const run = async (): Promise<void> => {
           await new Promise<void>((done: () => void) => setTimeout(done, 10));
           await Promise.resolve();
+          const user: string = currentUser();
+          const db: Db = getDb();
           res.json({
-            user: currentUser().user,
-            pool: (getPool() as unknown as { owner: string }).owner,
+            user,
+            pool: (db as unknown as { owner: string }).owner,
           });
         };
         run().catch(next);
@@ -120,12 +131,19 @@ describe('user-db middleware', () => {
     });
   });
 
-  it('runs /api/me and /api/user/* without a database, in the user’s context', async () => {
-    acquire.mockResolvedValue({ status: 'unconfigured' });
+  it('answers 409 schema-too-new when the database has a newer Malva schema', async () => {
+    acquire.mockResolvedValue({ status: 'schema-too-new' });
 
+    expect(await get('/api/accounts', 'alice')).toEqual({
+      status: 409,
+      body: { error: 'schema-too-new' },
+    });
+  });
+
+  it('runs /api/me and /api/user/* without a database, in the user context', async () => {
     expect(await get('/api/me', 'alice')).toEqual({
       status: 200,
-      body: { user: 'alice', database: null },
+      body: { user: 'alice' },
     });
     expect(await get('/api/user/database', 'alice')).toEqual({
       status: 200,

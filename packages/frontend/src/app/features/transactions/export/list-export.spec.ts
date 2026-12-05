@@ -13,9 +13,9 @@ import type { ExportDocument, ExportScope } from './export.model';
 const SCOPE: ExportScope = { period: '2026', accounts: 'All', search: 'x' };
 
 const columns: DataTableVisibleColDef<TransactionRow, unknown>[] = [
-  { colId: 'zweck', headerKey: 'transactions.colPurpose1' },
-  { colId: 'betrag', headerKey: 'transactions.colAmount' },
-  { colId: 'saldo', headerKey: 'transactions.colBalance' },
+  { colId: 'purpose', headerKey: 'transactions.colPurpose' },
+  { colId: 'amount', headerKey: 'transactions.colAmount' },
+  { colId: 'balance', headerKey: 'transactions.colBalance' },
 ];
 
 function snapshot(
@@ -28,7 +28,7 @@ function snapshot(
     cell: (column: DataTableColDef<TransactionRow, unknown>, row: TransactionRow) => {
       const value: unknown = row[column.colId as keyof TransactionRow];
       const cell: DataTableExportCell = { value, formatted: dashFormatter(value) };
-      return column.colId === 'betrag' ? { value, formatted: `€${String(value)}` } : cell;
+      return column.colId === 'amount' ? { value, formatted: `€${String(value)}` } : cell;
     },
   };
 }
@@ -48,16 +48,16 @@ function build(snap: DataTableExportSnapshot<TransactionRow>): ExportDocument {
 describe('buildListExport', () => {
   const doc: ExportDocument = build(
     snapshot([
-      transaction({ id: 1, zweck: 'Rent', betrag: -500, saldo: 100 }),
-      transaction({ id: 2, zweck: null, betrag: 3, saldo: null }),
+      transaction({ id: 1, purpose: 'Rent', amount: -500, balance: 100 }),
+      transaction({ id: 2, purpose: null, amount: 3, balance: null }),
     ]),
   );
 
   it('keeps the snapshot column order with kinds and headers', () => {
     expect(doc.columns).toEqual([
-      { id: 'zweck', header: 'h:zweck', kind: 'text' },
-      { id: 'betrag', header: 'h:betrag', kind: 'amount' },
-      { id: 'saldo', header: 'h:saldo', kind: 'amount' },
+      { id: 'purpose', header: 'h:purpose', kind: 'text' },
+      { id: 'amount', header: 'h:amount', kind: 'amount' },
+      { id: 'balance', header: 'h:balance', kind: 'amount' },
     ]);
     expect(doc.title).toBe('List');
     expect(doc.scope).toBe(SCOPE);

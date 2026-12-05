@@ -1,55 +1,111 @@
-import type { UserDatabaseTestResponse } from '@malva/shared/contracts/user';
-import type { AllowedDbHost, Config, DemoConfig, MariadbConfig } from './config/config';
-import { initAppPool, testDatabaseConnection } from './db/pool';
-import type { DatabaseTarget } from './db/pool';
+import { randomBytes } from 'node:crypto';
+import { Pool } from 'pg';
+import type { UserDatabaseSettings, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
+import type {
+  AllowedDbHost,
+  Config,
+  DemoConfig,
+  LocalConfig,
+  PostgresConfig,
+} from './config/config';
+import { testDatabaseConnection } from './db/connection';
+import type { DatabaseConnectionTarget } from './db/connection';
+import { CredentialCrypto } from './db/credential-crypto';
+import { PG_TYPES, PgDb } from './db/database';
+import type { Db } from './db/database';
+import { LocalUserDatabases } from './db/local-user-databases';
+import { appMigrations } from './db/migrations/app';
+import { applyMigrations } from './db/migrations/migration';
 import type { UserDatabases } from './db/user-databases';
 import { UserPools } from './db/user-pools';
-import { createDemoRepositories } from './demo/create-demo-repositories';
-import type { DemoRepositories } from './demo/create-demo-repositories';
-import { demoDatePresets } from './demo/demo-date-presets';
-import { loadDemoDataset } from './demo/demo-dataset';
-import type { DemoDataset } from './demo/demo-dataset';
-import { DemoSyncDatabase } from './demo/demo-sync-database';
+import { createDemoDatabase } from './demo/demo-database';
 import { DemoUserDatabases } from './demo/demo-user-databases';
-import { ensureAppUserTable } from './repositories/app-user';
-import { createMysqlRepositories } from './repositories/create-mysql-repositories';
-import { DATE_PRESETS_SETTING_KEY } from './settings/date-presets';
+import { PostgresAppUserRepository } from './repositories/app-user';
+import type { AppUserDatabaseRecord, AppUserRepository } from './repositories/app-user';
+import { createRepositories } from './repositories/create-repositories';
 import type { Repositories } from './repositories/repositories';
-import type { CredentialCrypto } from './sync/credential-crypto';
-import { MysqlSyncDatabase } from './sync/mysql-sync-database';
-import type { SyncDatabase } from './sync/sync-database';
-import type { UserKeys } from './sync/user-keys';
 
-/** Everything that differs between `DATA_SOURCE=mariadb` and `DATA_SOURCE=demo`. */
+/** Everything that differs between the three data sources. */
 export interface DataSourceParts {
   readonly repositories: Repositories;
   readonly databases: UserDatabases;
-  readonly syncDatabase: SyncDatabase;
-  /** For `/api/user/database`: the hosts users may name; none with the demo data. */
+  /**
+   * The server key instance (`CREDENTIALS_KEY`) that encrypts the users' database passwords. With
+   * local/demo data nothing is ever encrypted (the settings cannot be saved), so it holds a random
+   * key that lives only as long as the process.
+   */
+  readonly crypto: CredentialCrypto;
+  /** For `/api/user/database`: the hosts users may name; none with local/demo data. */
   readonly allowedDbHosts: readonly AllowedDbHost[];
-  /** For `/api/user/database`; with the demo data the router answers `409` before calling it. */
-  readonly testDatabase: (target: DatabaseTarget) => Promise<UserDatabaseTestResponse>;
+  /** For `/api/user/database`; with local/demo data the router answers `409` before calling it. */
+  readonly testDatabase: (target: DatabaseConnectionTarget) => Promise<UserDatabaseTestResponse>;
 }
 
 export interface DataSourceParams {
   readonly config: Config;
-  /** The server key instance; `UserPools` decrypts the users' database passwords with it. */
-  readonly crypto: CredentialCrypto;
   /** The demo data file; read only with `DATA_SOURCE=demo` (`demoDataFilePath()` in the server). */
   readonly demoDataPath: string;
 }
 
 const LOG_PREFIX = '[malva-backend]';
 
-async function createMariadbParts(
-  config: MariadbConfig,
-  crypto: CredentialCrypto,
-): Promise<DataSourceParts> {
-  initAppPool(config);
-  // The app database holds only `hf_app_user`; each user's `hf_*` tables are created on their
-  // own database when its pool is first used (see `db/user-pools.ts`).
-  await ensureAppUserTable();
-  const repositories: Repositories = createMysqlRepositories();
+/**
+ * The app users of local/demo mode: there is no app database, and no user can save settings
+ * (`/api/user/database` answers `409 local-mode`/`demo-mode` before saving).
+ */
+class NoAppUserRepository implements AppUserRepository {
+  constructor(private readonly dataSource: 'local' | 'demo') {}
+
+  async getDatabase(): Promise<AppUserDatabaseRecord | null> {
+    return null;
+  }
+
+  async isDatabaseUsedByOther(): Promise<boolean> {
+    return false;
+  }
+
+  async saveDatabase(): Promise<void> {
+    throw new Error(`No database settings can be saved with DATA_SOURCE=${this.dataSource}`);
+  }
+
+  async listUsersWithDatabase(): Promise<string[]> {
+    return [];
+  }
+}
+
+/** The process-lifetime key of local/demo mode, where nothing is encrypted. */
+function throwawayCrypto(): CredentialCrypto {
+  return new CredentialCrypto(randomBytes(32));
+}
+
+function refuseTest(what: string): (target: UserDatabaseSettings) => Promise<never> {
+  return async (): Promise<never> => {
+    throw new Error(`No database connection can be tested ${what}`);
+  };
+}
+
+async function createPostgresParts(config: PostgresConfig): Promise<DataSourceParts> {
+  const appPool: Pool = new Pool({
+    host: config.DB_HOST,
+    port: config.DB_PORT,
+    database: config.DB_NAME,
+    user: config.DB_USER,
+    password: config.DB_PASSWORD,
+    max: 10,
+    connectionTimeoutMillis: 5000,
+    types: PG_TYPES,
+  });
+  // An idle client's connection error is emitted on the pool; unhandled it would end the process.
+  appPool.on('error', (error: Error): void => {
+    console.error(`${LOG_PREFIX} The app database pool reported:`, error.message);
+  });
+  const appDb: Db = new PgDb(appPool);
+  // The app database holds only `app_users`; each user's tables are created on their own
+  // database when its pool is first used (see `db/user-pools.ts`).
+  await applyMigrations(appDb, appMigrations, 'app_schema_migrations');
+
+  const crypto: CredentialCrypto = new CredentialCrypto(config.CREDENTIALS_KEY);
+  const repositories: Repositories = createRepositories(new PostgresAppUserRepository(appDb));
   return {
     repositories,
     databases: new UserPools({
@@ -57,40 +113,40 @@ async function createMariadbParts(
       allowedHosts: config.ALLOWED_DB_HOSTS,
       appUsers: repositories.appUsers,
     }),
-    syncDatabase: new MysqlSyncDatabase(),
+    crypto,
     allowedDbHosts: config.ALLOWED_DB_HOSTS,
     testDatabase: testDatabaseConnection,
   };
 }
 
+async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
+  const [allowedUser] = config.ALLOWED_USERS;
+  if (allowedUser === undefined || config.ALLOWED_USERS.length !== 1) {
+    throw new Error('DATA_SOURCE=local requires exactly one ALLOWED_USERS entry');
+  }
+  console.log(`${LOG_PREFIX} Local database in ${config.LOCAL_DB_DIR}`);
+  return {
+    repositories: createRepositories(new NoAppUserRepository('local')),
+    databases: await LocalUserDatabases.open(config.LOCAL_DB_DIR, allowedUser),
+    crypto: throwawayCrypto(),
+    allowedDbHosts: [],
+    testDatabase: refuseTest('in local mode'),
+  };
+}
+
 /**
- * The demo data in memory: no pool, no database reached, nothing written back to the file. Each
- * allowed user starts on date presets whose first range holds data (see `demoDatePresets`).
+ * The demo data in an in-memory PGlite: no database server reached, nothing written back to the
+ * file (see `demo/demo-database.ts`).
  */
 async function createDemoParts(config: DemoConfig, demoDataPath: string): Promise<DataSourceParts> {
-  const dataset: DemoDataset = loadDemoDataset(demoDataPath);
-  console.log(
-    `${LOG_PREFIX} Demo data from ${demoDataPath} (up to ${dataset.generatedAt}): ` +
-      `${dataset.accounts.length} accounts, ${dataset.transactions.length} transactions, ` +
-      `${dataset.categories.length} categories, ${dataset.taxTags.length} tax tags`,
-  );
+  const demoDb: Db = await createDemoDatabase(demoDataPath);
   console.log(`${LOG_PREFIX} Demo data: changes stay in memory and are lost on restart`);
-  const demo: DemoRepositories = createDemoRepositories(dataset);
-  for (const user of config.ALLOWED_USERS) {
-    await demo.repositories.userSettings.put({
-      user,
-      key: DATE_PRESETS_SETTING_KEY,
-      value: demoDatePresets(dataset.generatedAt),
-    });
-  }
   return {
-    repositories: demo.repositories,
-    databases: new DemoUserDatabases(demo.store),
-    syncDatabase: new DemoSyncDatabase(),
+    repositories: createRepositories(new NoAppUserRepository('demo')),
+    databases: new DemoUserDatabases(demoDb, config.ALLOWED_USERS),
+    crypto: throwawayCrypto(),
     allowedDbHosts: [],
-    testDatabase: async (): Promise<UserDatabaseTestResponse> => {
-      throw new Error('No database connection can be tested with the demo data');
-    },
+    testDatabase: refuseTest('with the demo data'),
   };
 }
 
@@ -98,24 +154,11 @@ async function createDemoParts(config: DemoConfig, demoDataPath: string): Promis
 export async function createDataSource(params: DataSourceParams): Promise<DataSourceParts> {
   const { config } = params;
   switch (config.DATA_SOURCE) {
-    case 'mariadb':
-      return createMariadbParts(config, params.crypto);
+    case 'postgres':
+      return createPostgresParts(config);
+    case 'local':
+      return createLocalParts(config);
     case 'demo':
       return createDemoParts(config, params.demoDataPath);
-  }
-}
-
-/**
- * With the demo data every allowed user opens straight into the app: each gets a fresh random
- * key in `stored` mode (so unattended work could run), created through `UserKeys` like any other.
- * Runs once at startup, on the fresh in-memory store, before the server listens.
- */
-export async function createDemoUserKeys(
-  keys: Pick<UserKeys, 'create'>,
-  users: readonly string[],
-): Promise<void> {
-  for (const user of users) {
-    // The returned key is not needed: in `stored` mode the server keeps it wrapped.
-    await keys.create(user, { mode: 'stored' });
   }
 }

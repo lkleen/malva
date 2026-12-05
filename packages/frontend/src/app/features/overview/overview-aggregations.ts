@@ -5,9 +5,9 @@ import type { CategoryAssignment } from '../../core/utils/category-matching';
 import { isSkippedInReports } from '../../core/utils/category-report-flags';
 import { toIsoDate } from '../../core/utils/date-range';
 
-/** Total balance per currency. Null saldo means excluded and is not included in the total. */
+/** Total balance per currency. Null balance means excluded and is not included in the total. */
 export interface CurrencyBalance {
-  readonly waehrung: string;
+  readonly currency: string;
   readonly total: number;
 }
 
@@ -33,19 +33,19 @@ export interface UncategorisedExpense {
 export type ExpenseEntry = CategoryExpense | UncategorisedExpense;
 
 /**
- * Aggregates account balances by currency. Accounts with `null` saldo are excluded (not counted
+ * Aggregates account balances by currency. Accounts with `null` balance are excluded (not counted
  * toward any total).
  */
 export function totalBalancesByCurrency(accounts: readonly AccountRow[]): CurrencyBalance[] {
   const totals = new Map<string, number>();
   for (const account of accounts) {
-    if (account.saldo === null) continue;
-    const current: number = totals.get(account.waehrung) ?? 0;
-    totals.set(account.waehrung, current + account.saldo);
+    if (account.balance === null) continue;
+    const current: number = totals.get(account.currency) ?? 0;
+    totals.set(account.currency, current + account.balance);
   }
   return Array.from(totals.entries())
-    .map(([waehrung, total]): CurrencyBalance => ({ waehrung, total }))
-    .sort((a: CurrencyBalance, b: CurrencyBalance): number => a.waehrung.localeCompare(b.waehrung));
+    .map(([currency, total]): CurrencyBalance => ({ currency, total }))
+    .sort((a: CurrencyBalance, b: CurrencyBalance): number => a.currency.localeCompare(b.currency));
 }
 
 /**
@@ -67,8 +67,8 @@ export interface PeriodSummaryOptions {
 }
 
 /**
- * Sums income and expenses for transactions whose `valuta` falls within the given date range
- * (inclusive on both ends). Positive `betrag` = income, negative = expense. Transactions whose
+ * Sums income and expenses for transactions whose `value_date` falls within the given date range
+ * (inclusive on both ends). Positive `amount` = income, negative = expense. Transactions whose
  * assigned category (or any ancestor) is flagged "skip in reports" are excluded; uncategorised
  * transactions are included.
  */
@@ -80,12 +80,12 @@ export function periodIncomeAndExpenses(
   let income = 0;
   let expenses = 0;
   for (const t of transactions) {
-    if (t.valuta < range.from || t.valuta > range.to) continue;
+    if (t.value_date < range.from || t.value_date > range.to) continue;
     const category: CategoryRow | null | undefined = assignment.byTransactionId.get(t.id);
     if (category !== null && category !== undefined && isSkippedInReports(category, categoriesById))
       continue;
-    if (t.betrag > 0) income += t.betrag;
-    else if (t.betrag < 0) expenses += Math.abs(t.betrag);
+    if (t.amount > 0) income += t.amount;
+    else if (t.amount < 0) expenses += Math.abs(t.amount);
   }
   return { income, expenses };
 }
@@ -97,7 +97,7 @@ export interface TopCategoriesOptions {
 }
 
 /**
- * Returns the top N expense categories by total amount (absolute value of negative `betrag`),
+ * Returns the top N expense categories by total amount (absolute value of negative `amount`),
  * sorted descending by amount. Only transactions within the given date range are included.
  * Transactions whose assigned category (or any ancestor) is flagged "skip in reports" are excluded.
  * Includes an "uncategorised" synthetic entry if any uncategorised transaction in the range has
@@ -113,9 +113,9 @@ export function topExpenseCategories(
   let uncategorisedTotal = 0;
 
   for (const t of transactions) {
-    if (t.valuta < range.from || t.valuta > range.to) continue;
-    if (t.betrag >= 0) continue; // Only expenses
-    const amount: number = Math.abs(t.betrag);
+    if (t.value_date < range.from || t.value_date > range.to) continue;
+    if (t.amount >= 0) continue; // Only expenses
+    const amount: number = Math.abs(t.amount);
     const category: CategoryRow | null | undefined = assignment.byTransactionId.get(t.id);
     if (category === null || category === undefined) {
       uncategorisedTotal += amount;
@@ -142,7 +142,7 @@ export function topExpenseCategories(
 }
 
 /**
- * Returns the N most recent transactions, sorted by `valuta` descending (most recent first), ties
+ * Returns the N most recent transactions, sorted by `value_date` descending (most recent first), ties
  * broken by `id` descending. Only returns non-empty arrays; when there are no transactions at all,
  * returns an empty array.
  */
@@ -152,7 +152,7 @@ export function recentTransactions(
 ): readonly TransactionRow[] {
   return [...transactions]
     .sort((a: TransactionRow, b: TransactionRow): number => {
-      const byDate: number = b.valuta.localeCompare(a.valuta);
+      const byDate: number = b.value_date.localeCompare(a.value_date);
       return byDate !== 0 ? byDate : b.id - a.id;
     })
     .slice(0, count);

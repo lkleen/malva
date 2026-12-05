@@ -28,7 +28,7 @@ import {
 } from './database-form.model';
 
 /**
- * The user's Hibiscus database connection: host (from the operator's allowlist), port, name, user
+ * The user's PostgreSQL database connection: host (from the operator's allowlist), port, name, user
  * and password, with a connection test. Used by the first-run setup and by Settings → Database.
  * An empty password keeps the stored one.
  */
@@ -113,16 +113,24 @@ export class DatabaseFormComponent {
       error: (failure: unknown): void => {
         this.testing.set(false);
         const testCode = userErrorOf(failure);
-        if (testCode === 'host-not-allowed' || testCode === 'demo-mode') {
+        if (
+          testCode === 'host-not-allowed' ||
+          testCode === 'demo-mode' ||
+          testCode === 'local-mode'
+        ) {
           this.saveError.set(
-            testCode === 'demo-mode' ? 'database.error.demo' : 'database.error.host',
+            testCode === 'demo-mode'
+              ? 'database.error.demo'
+              : testCode === 'local-mode'
+                ? 'database.error.local'
+                : 'database.error.host',
           );
           return;
         }
         this.testResult.set(
           testResultOf(failure) ?? {
             ok: false,
-            hibiscusSchema: false,
+            schema: null,
             error: this.describe(failure),
           },
         );
@@ -167,13 +175,17 @@ export class DatabaseFormComponent {
         this.saveError.set(
           code === 'demo-mode'
             ? 'database.error.demo'
-            : code === 'host-not-allowed'
-              ? 'database.error.host'
-              : code === 'busy'
-                ? 'database.error.busy'
-                : code === 'database-in-use'
-                  ? 'database.error.inUse'
-                  : 'database.error.failed',
+            : code === 'local-mode'
+              ? 'database.error.local'
+              : code === 'host-not-allowed'
+                ? 'database.error.host'
+                : code === 'busy'
+                  ? 'database.error.busy'
+                  : code === 'database-in-use'
+                    ? 'database.error.inUse'
+                    : code === 'schema-too-new'
+                      ? 'database.error.schemaTooNew'
+                      : 'database.error.failed',
         );
       },
     });

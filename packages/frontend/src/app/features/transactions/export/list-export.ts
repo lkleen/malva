@@ -7,7 +7,7 @@ import type {
 import { dashFormatter } from '../../../shared/components/data-table/data-table.defaults';
 import type { ExportCell, ExportColumn, ExportDocument, ExportScope } from './export.model';
 
-const AMOUNT_COLUMNS: ReadonlySet<string> = new Set<string>(['betrag', 'saldo']);
+const AMOUNT_COLUMNS: ReadonlySet<string> = new Set<string>(['amount', 'balance']);
 
 export interface ListExportLabels {
   readonly title: string;

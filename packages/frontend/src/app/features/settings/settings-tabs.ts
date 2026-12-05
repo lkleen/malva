@@ -15,23 +15,9 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       import('./date-presets/date-presets.component').then((m) => m.DatePresetsComponent),
   },
   {
-    path: 'bank-connections',
-    labelKey: 'settings.tab.bankConnections',
-    loadComponent: () =>
-      import('../bank-connections/bank-connections.component').then(
-        (m) => m.BankConnectionsComponent,
-      ),
-  },
-  {
     path: 'database',
     labelKey: 'settings.tab.database',
     loadComponent: () =>
       import('./database/database-tab.component').then((m) => m.DatabaseTabComponent),
-  },
-  {
-    path: 'encryption-key',
-    labelKey: 'settings.tab.encryptionKey',
-    loadComponent: () =>
-      import('./encryption-key/encryption-key.component').then((m) => m.EncryptionKeyComponent),
   },
 ];
