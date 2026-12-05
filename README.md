@@ -5,8 +5,9 @@ accounts and transactions in the browser. It keeps its data in its own PostgreSQ
 one machine, in an embedded one).
 
 > **Status: no bank sync yet.** Malva does not fetch statements from the bank yet; that comes
-> later, on CAMT. Importing an existing [Hibiscus](https://www.willuhn.de/products/hibiscus/)
-> database is the next step.
+> later, on CAMT. An existing [Hibiscus](https://www.willuhn.de/products/hibiscus/) database on
+> MariaDB/MySQL can be imported (see [Importing from Hibiscus](#importing-from-hibiscus)); Hibiscus's
+> built-in H2 database follows later, through Jameica's export.
 
 > **This app is not safe to expose without an authenticating proxy in front of it.** It has no
 > login of its own — it trusts identity asserted by an upstream forward-auth proxy (Authentik,
@@ -154,8 +155,22 @@ the connection works and whether the database is empty (Malva creates its tables
 already a Malva database (used as it is) or holds other tables (refused). Save. Every database can
 belong to **one user only**: saving a database another user already uses is refused.
 
+Next, setup offers to import an existing Hibiscus database (see below), or to start empty.
 Afterwards Settings → **Database** changes the connection (an empty password keeps the stored
 one).
+
+### Importing from Hibiscus
+
+Settings → **Import** (and the second setup step) copies the accounts, transactions and categories
+of a Hibiscus database on MariaDB/MySQL into your Malva database, together with the tax sections,
+tax tags and settings an earlier version of this app stored there. Malva only reads the Hibiscus
+database; it changes nothing in it and does not store its password. The import is available only
+while your Malva database is empty, and lands completely or not at all.
+
+Enter host, port (usually 3306), database name, user and password, press "Test connection" to see
+what will be imported, then "Import". On a server (`DATA_SOURCE=postgres`) the host must be on
+`ALLOWED_DB_HOSTS`, so the operator allows the Hibiscus database's host there too; the launcher's
+local database accepts any host. The Hibiscus database user needs only `SELECT`.
 
 ## Local development
 
@@ -186,7 +201,8 @@ host `127.0.0.1`, port `5432`, database `malva` and the `DB_USER`/`DB_PASSWORD` 
 **Coming from the MariaDB setup?** An older `.env.dev.local` is migrated once (a backup
 `.env.dev.local.bak-<timestamp>` is written first): its MariaDB values move to `HIBISCUS_DB_*`,
 and new PostgreSQL values are generated. Your old Hibiscus MariaDB then keeps running on its
-existing volume, under the compose profile `hibiscus` (port 3306), ready for the Hibiscus import.
+existing volume, under the compose profile `hibiscus` (port 3306): import it in setup with host
+`127.0.0.1`, port `3306` and the `HIBISCUS_DB_*` values.
 
 Press <kbd>Ctrl+C</kbd> to stop the frontend/backend; you'll be asked whether to also stop the
 database containers (their data persists in named volumes either way).

@@ -12,10 +12,13 @@ import { demoDataFilePath } from './demo/demo-dataset';
 import { createAuthMiddleware } from './middleware/auth';
 import { createUserDbMiddleware } from './middleware/user-db';
 import type { UserDatabases } from './db/user-databases';
+import { MysqlHibiscusReader } from './import/hibiscus-reader';
+import { ImportService } from './import/import-service';
 import type { AppUserRepository } from './repositories/app-user';
 import type { Repositories } from './repositories/repositories';
 import { createAccountsRouter } from './routes/accounts';
 import { createCategoriesRouter } from './routes/categories';
+import { createImportRouter } from './routes/import';
 import { createMeRouter } from './routes/me';
 import { createSettingsRouter } from './routes/settings';
 import { createTaxSectionsRouter } from './routes/tax-sections';
@@ -73,6 +76,16 @@ async function main(): Promise<void> {
   api.use('/settings', createSettingsRouter(repositories));
   api.use('/tax-sections', createTaxSectionsRouter(repositories));
   api.use('/tax-tags', createTaxTagsRouter(repositories));
+  api.use(
+    '/import',
+    createImportRouter({
+      imports: new ImportService({
+        dataSource: config.DATA_SOURCE,
+        allowedHosts: dataSource.allowedDbHosts,
+        reader: new MysqlHibiscusReader(),
+      }),
+    }),
+  );
   app.use('/api', api);
 
   // A path under /api that didn't match any route above is a real 404 — it must not fall

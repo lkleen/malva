@@ -1,8 +1,16 @@
 <h1 class="setup__title">{{ i18n.t('setup.title') }}</h1>
 <p class="setup__intro">{{ i18n.t('setup.intro') }}</p>
 
-<section class="setup__panel" [attr.aria-labelledby]="'setup-heading'">
-  <h2 class="setup__heading" id="setup-heading">{{ i18n.t('setup.database.title') }}</h2>
-  <p class="setup__hint">{{ i18n.t('setup.database.hint') }}</p>
-  <app-database-form (saved)="finish()" />
-</section>
+@if (step() === 'database') {
+  <section class="setup__panel" aria-labelledby="setup-heading">
+    <h2 class="setup__heading" id="setup-heading">{{ i18n.t('setup.database.title') }}</h2>
+    <p class="setup__hint">{{ i18n.t('setup.database.hint') }}</p>
+    <app-database-form (saved)="onDatabaseSaved()" />
+  </section>
+} @else {
+  <section class="setup__panel" aria-labelledby="setup-import-heading">
+    <h2 class="setup__heading" id="setup-import-heading">{{ i18n.t('setup.import.title') }}</h2>
+    <p class="setup__hint">{{ i18n.t('setup.import.hint') }}</p>
+    <app-hibiscus-import [skippable]="true" (done)="finish()" (skipped)="finish()" />
+  </section>
+}

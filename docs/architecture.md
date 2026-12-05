@@ -162,6 +162,9 @@ other route answers `409` `{ error: 'database-not-configured' }` until the user 
 | `POST /api/tax-sections`                 | Create a section (`TaxSection`, zod-validated); `201` with the section as stored; `400` invalid body or code; `409` `{ error: 'duplicate' }` when the code is taken                                                                                                                                                                                                                                                     |
 | `PUT /api/tax-sections/:code`            | Change a section (`TaxSectionUpdateRequest`: `expected`, `next`; a new code carries its tags along); `204`; `400` invalid body or `:code` ≠ `expected.code`; `409` `conflict` (changed or gone) or `duplicate`                                                                                                                                                                                                          |
 | `DELETE /api/tax-sections/:code`         | Delete a section; `204`; `404` no such section; `409` `{ error: 'in-use' }` while a category is tagged with it                                                                                                                                                                                                                                                                                                          |
+| `GET /api/import/status`                 | Whether a Hibiscus import may start (`ImportStatus`): only while the database holds no accounts, transactions or categories; `reason` `not-empty` or `demo-mode` otherwise                                                                                                                                                                                                                                              |
+| `POST /api/import/hibiscus/test`         | Connect to a Hibiscus MariaDB without importing (`HibiscusSource` → `HibiscusTestResponse`: row counts and which old `hf_*` tables exist); `400` `host-not-allowed`                                                                                                                                                                                                                                                     |
+| `POST /api/import/hibiscus`              | Import it into the empty database in one transaction (`HibiscusImportResult`); `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`                                                                                                                                                                                                                                                    |
 
 ### Shared contracts
 
@@ -196,6 +199,34 @@ plain columns looked up from `/api/accounts`) and `category_id` to the stored ca
 root-to-leaf path (from `/api/categories`; not the pattern-matched category of the by-category
 tab). `comment` is shown as stored and `pending` as yes/no. What the text columns contain differs
 by account and over time (bank formats, imported history), so the table does not interpret them.
+
+### Hibiscus import
+
+`src/import/` imports an existing Hibiscus database on MariaDB/MySQL (`contracts/import.d.ts`).
+It is offered only while the user's database is empty; importing into a database that already
+holds data comes later, and so does H2, which will read Jameica's own export format rather than
+the encrypted H2 file.
+
+- **Reading** (`hibiscus-reader.ts`): one `mysql2` connection, a read-only session and one
+  consistent-snapshot read-only transaction, `SELECT` only; the source is never changed. With
+  `postgres` the host must be on `ALLOWED_DB_HOSTS`; with `local` any host is allowed. The
+  password is used for the one request, masked in every error and never stored.
+- **Mapping** (`hibiscus-mapping.ts`, pure): `konto` → `accounts`, `umsatz` → `transactions`,
+  `umsatztyp` → `categories` under the English names. `purpose` is `zweck`, `zweck2` and `zweck3`
+  joined without a separator (the lines are fixed-width splits; category matching always joined
+  them that way); `pending` is flag bit 2; `kind` comes from `umsatztyp` 0/1; `color` is `#rrggbb`
+  only when `customcolor = 1`; `skip_in_reports` is flag bit 1. Amounts are rounded to cents.
+  References to rows the source no longer has are stored as `NULL` and counted
+  (`skippedReferences`). The tables an earlier version of this app added (`hf_tax_section`,
+  `hf_category_tax_tag`, `hf_user_setting`) are imported when present; of the settings only the
+  keys this app knows, of the current user (or of the only user present).
+- **Writing** (`import-service.ts`): everything is read and mapped first, then written in one
+  transaction that re-checks emptiness under an exclusive lock, inserts in batches of 1,000, keeps
+  the source ids and moves the identity sequences on. The user is marked busy meanwhile, and a
+  second import of the same user answers `409` `busy`.
+- **Frontend** (`features/import/`): setup offers the import as an optional second step after the
+  database (postgres); Settings → Import offers it later (also in `local` mode). Both end with a
+  full page load, so settings services loaded earlier start fresh.
 
 ### User settings
 
@@ -566,8 +597,9 @@ locale data in `app.config.ts`, and add a `locale.<code>` label to every diction
 Per-user settings are accessed via a route-based tab interface at `/:locale/settings/<tab>`,
 with all tabs defined in a single source (`SETTINGS_TABS` in `settings-tabs.ts`). The route
 structure is: root shell component loads the active tab child route lazily. The first tab is
-the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: two tabs. **Database** manages the
-user's own database (see Multi-user). **Date range presets** shows a preset picker on the left; picking one saves it immediately. (The former
+the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: three tabs. **Database** manages the
+user's own database (see Multi-user), **Import** imports a Hibiscus database (see Hibiscus
+import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. (The former
 Table density tab and its demo table were removed; density is chosen in each page's ribbon.)
 
 ## Local development

@@ -1,6 +1,6 @@
 # Own PostgreSQL database, Hibiscus as importer (roadmap steps 3 and 4)
 
-- **Status:** implementing
+- **Status:** done
 - **Plan of record:** this file
 - **Branches:** PR A `own-database` off `redesign`; PR B `hibiscus-import` off `own-database`
   (both re-targeted to `main` once lkleen/malva#2 is merged)
@@ -253,9 +253,9 @@ claude-config copy). Quality gates and the checks below. Open PR A.
 
 ### Phase B1 — Importer backend
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-05 12:10
+- **Ended:** 2026-12-05 12:45
 
 `mysql2` back as dependency; `import/hibiscus-reader.ts` (SELECT-only), `import/hibiscus-mapping.ts`
 (pure, spec'd per rule above), `import/import-service.ts` (empty check, one transaction, batches,
@@ -264,9 +264,9 @@ units; service end-to-end into in-memory PGlite with a faked reader.
 
 ### Phase B2 — Importer frontend
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-05 12:10
+- **Ended:** 2026-12-05 12:45
 
 Setup import step (MariaDB form reusing the database form's fields, test with counts, import,
 skip; H2 "coming later"); Settings tab **Import** with the same component, disabled when not empty;
@@ -274,9 +274,9 @@ i18n en + de.
 
 ### Phase B3 — Docs and verification (main session)
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-05 12:45
+- **Ended:** 2026-12-05 12:55
 
 Architecture _Hibiscus import_ section, README (import from an existing Hibiscus MariaDB; the
 `hibiscus` dev profile), checks below. Open PR B.
@@ -325,6 +325,16 @@ only. The main session reviews each wave's diff and runs the quality gates betwe
   templates the specs never render still used old field names (`ng build` caught them).
 - Phase A10: CLAUDE.md gained the rule that schema changes are new migrations; the README's GPL
   note went with the two removed Hibiscus ports (no ported code is left).
+
+- Phase B1/B2 (execution start): the import contract (`contracts/import.d.ts`) was written first
+  by the main session so backend and frontend run in parallel. Import works in `local` mode too
+  (any host: the server runs on the user's machine); demo answers `409 demo-mode`.
+- Phase B3 verification: the developer's real Hibiscus database (6 accounts, 9,965 transactions,
+  304 categories) was imported into the dev database; per-account counts and sums, pending and
+  stored-category counts match, and every transaction's purpose (by hash), dates, amount and
+  category match the source row for row; a second import answers `409 not-empty`. Not done: the
+  by-category totals against the old app on `main` (the matching code was only renamed; its
+  specs cover it).
 
 ## Verification
 

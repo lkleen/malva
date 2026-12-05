@@ -15,6 +15,7 @@ import type {
   CategoryUpdateRequest,
 } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxSectionUpdateRequest } from '@malva/shared/contracts/tax-tags';
+import type { HibiscusSource } from '@malva/shared/contracts/import';
 import { categoryRow } from '../utils/testing/category-row-fixture';
 import {
   transaction,
@@ -257,5 +258,38 @@ describe('ApiService', () => {
     const req = httpMock.expectOne('/api/settings/date-presets');
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  describe('import', () => {
+    const source: HibiscusSource = {
+      host: 'db',
+      port: 3306,
+      name: 'hibiscus',
+      user: 'u',
+      password: 'p',
+    };
+
+    it('requests /api/import/status', () => {
+      service.getImportStatus().subscribe();
+      const req = httpMock.expectOne('/api/import/status');
+      expect(req.request.method).toBe('GET');
+      req.flush({ available: true, reason: null });
+    });
+
+    it('posts the source to the test route', () => {
+      service.testHibiscusImport(source).subscribe();
+      const req = httpMock.expectOne('/api/import/hibiscus/test');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(source);
+      req.flush({ ok: false, contents: null, error: 'x' });
+    });
+
+    it('posts the source to the import route', () => {
+      service.importHibiscus(source).subscribe();
+      const req = httpMock.expectOne('/api/import/hibiscus');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(source);
+      req.flush({});
+    });
   });
 });
