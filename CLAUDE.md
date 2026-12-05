@@ -72,8 +72,9 @@ In addition to `@../claude-config/checklist.md`:
 - **Never publish the app's port in a Compose file.** Only a fronting proxy service may publish a
   port; the app itself stays on an internal Docker network in every shipped Compose file.
 - Keep `docs/architecture.md` in sync when the data model, routes, or auth contract change.
-- **Theming**: five named theme identities — `default`, `greenbar`, `vault`, `private`, `telex` —
-  selected via a `theme-[name]` class on `<html>`, plus an independent light/dark axis via a
+- **Theming**: six named theme identities — `malva` (the default for new visitors), `default`
+  (labelled "Classic"), `greenbar`, `vault`, `private`, `telex` — selected via a `theme-[name]` class
+  on `<html>`, plus an independent light/dark axis via a
   `.dark-mode` class that coexists with the identity class. See `ThemeService`
   (`packages/frontend/src/app/core/services/theme.service.ts`): `setTheme(name)` changes identity,
   `setDarkMode(bool)` / `toggleDarkMode()` change the axis. `dark` is NOT a theme identity — every

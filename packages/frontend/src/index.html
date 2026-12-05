@@ -11,7 +11,7 @@
       // light/dark migration algorithm and MUST be changed together.
       (function () {
         var ONE_HOUR_MS = 60 * 60 * 1000;
-        var SUPPORTED_THEMES = ['default', 'greenbar', 'vault', 'private', 'telex'];
+        var SUPPORTED_THEMES = ['malva', 'default', 'greenbar', 'vault', 'private', 'telex'];
         var theme = null;
         var darkMode = null;
         try {
@@ -36,7 +36,7 @@
           // localStorage unavailable — fall through to defaults below.
         }
         if (!theme) {
-          theme = 'default';
+          theme = 'malva';
           darkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         }
         document.documentElement.classList.add('theme-' + theme);
@@ -48,12 +48,8 @@
     <title>Malva</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
   </head>
   <body>
     <app-root></app-root>

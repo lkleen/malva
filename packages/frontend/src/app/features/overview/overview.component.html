@@ -1,0 +1,141 @@
+<h1 class="visually-hidden">{{ i18n.t('overview.title') }}</h1>
+
+@if (loading()) {
+  <p class="status-text">{{ i18n.t('overview.loading') }}</p>
+} @else if (error()) {
+  <p class="status-text status-text--error">{{ i18n.t('overview.error') }}</p>
+} @else {
+  <div class="overview">
+    <!-- Total balances -->
+    <section class="overview__section">
+      <h2 class="overview__heading">{{ i18n.t('overview.totalBalance') }}</h2>
+      @if (balancesByCurrency().length === 0) {
+        <p class="overview__empty">{{ i18n.t('overview.noBalances') }}</p>
+      } @else {
+        <ul class="balance-list">
+          @for (balance of balancesByCurrency(); track balance.waehrung) {
+            <li class="balance-list__item">
+              <span class="balance-list__currency">{{ balance.waehrung }}</span>
+              <span
+                class="amount amount--xl"
+                [class.amount--negative]="isNegative(balance.total)"
+                [class.amount--positive]="isPositive(balance.total)"
+              >
+                {{ balance.total | number: '1.2-2' : locale() }}
+              </span>
+            </li>
+          }
+        </ul>
+        @if (excludedAccountsCount() > 0) {
+          <p class="balance-list__note">
+            @if (excludedAccountsCount() === 1) {
+              {{ i18n.t('overview.excludedAccountsOne') }}
+            } @else {
+              {{ i18n.t('overview.excludedAccountsMany', { count: excludedAccountsCount() }) }}
+            }
+          </p>
+        }
+      }
+    </section>
+
+    <!-- Accounts -->
+    <section class="overview__section">
+      <h2 class="overview__heading">{{ i18n.t('overview.accounts') }}</h2>
+      @if (accounts().length === 0) {
+        <p class="overview__empty">{{ i18n.t('overview.noAccounts') }}</p>
+      } @else {
+        <ul class="account-grid">
+          @for (account of accounts(); track account.id) {
+            <li class="account-card">
+              <a [routerLink]="['/', locale(), 'accounts']" class="account-card__link">
+                <span class="account-card__label">{{ accountLabel(account) }}</span>
+                @if (account.iban) {
+                  <span class="account-card__number">{{ account.iban }}</span>
+                }
+                @if (account.saldo !== null) {
+                  <span
+                    class="account-card__balance amount"
+                    [class.amount--negative]="isNegative(account.saldo)"
+                    [class.amount--positive]="isPositive(account.saldo)"
+                  >
+                    {{ account.saldo | number: '1.2-2' : locale() }}
+                    {{ account.waehrung }}
+                  </span>
+                } @else {
+                  <span class="account-card__balance account-card__balance--empty">—</span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- This month's income and expenses -->
+    <section class="overview__section">
+      <h2 class="overview__heading">{{ i18n.t('overview.thisMonth') }}</h2>
+      <div class="month-summary">
+        <div class="month-summary__item">
+          <span class="month-summary__label">{{ i18n.t('overview.income') }}</span>
+          <span class="month-summary__amount amount amount--2xl amount--positive">
+            {{ currentMonthSummary().income | number: '1.2-2' : locale() }}
+          </span>
+        </div>
+        <div class="month-summary__item">
+          <span class="month-summary__label">{{ i18n.t('overview.expenses') }}</span>
+          <span class="month-summary__amount amount amount--2xl amount--negative">
+            {{ currentMonthSummary().expenses | number: '1.2-2' : locale() }}
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top expense categories -->
+    <section class="overview__section">
+      <h2 class="overview__heading">{{ i18n.t('overview.topCategories') }}</h2>
+      @if (topCategories().length === 0) {
+        <p class="overview__empty">{{ i18n.t('overview.noExpenses') }}</p>
+      } @else {
+        <ul class="category-list">
+          @for (item of topCategories(); track $index) {
+            <li class="category-list__item">
+              <span class="category-list__name">{{ categoryNameFor(item) }}</span>
+              <span class="amount">
+                {{ item.amount | number: '1.2-2' : locale() }}
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Recent transactions -->
+    <section class="overview__section">
+      <h2 class="overview__heading">{{ i18n.t('overview.recentTransactions') }}</h2>
+      @if (recentRows().length === 0) {
+        <p class="overview__empty">{{ i18n.t('overview.noTransactions') }}</p>
+      } @else {
+        <div class="transaction-list">
+          @for (transaction of recentRows(); track transaction.id) {
+            <a [routerLink]="['/', locale(), 'transactions']" class="transaction-list__item">
+              <span class="transaction-list__date">{{ transaction.valuta }}</span>
+              <span class="transaction-list__counterparty">
+                {{ counterpartyOrPurpose(transaction) }}
+              </span>
+              <span
+                class="transaction-list__amount amount"
+                [class.amount--negative]="isNegative(transaction.betrag)"
+                [class.amount--positive]="isPositive(transaction.betrag)"
+              >
+                {{ transaction.betrag | number: '1.2-2' : locale() }}
+              </span>
+            </a>
+          }
+        </div>
+        <a [routerLink]="['/', locale(), 'transactions']" class="overview__link">
+          {{ i18n.t('overview.viewAll') }}
+        </a>
+      }
+    </section>
+  </div>
+}

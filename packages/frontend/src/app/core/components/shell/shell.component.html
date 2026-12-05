@@ -1,0 +1,139 @@
+<div class="shell" #shellContainer>
+  @if (mode(); as currentMode) {
+    @switch (currentMode) {
+      @case ('expanded') {
+        <aside class="shell__sidebar shell__sidebar--expanded">
+          <div class="shell__sidebar-header">
+            <a
+              class="shell__home"
+              [routerLink]="['/', locale()]"
+              [attr.aria-label]="i18n.t('shell.home')"
+            >
+              <app-logo [size]="'md'" [wordmark]="true" />
+            </a>
+          </div>
+
+          <nav class="shell__nav" [attr.aria-label]="i18n.t('nav.main')">
+            @for (link of navLinks; track link.path) {
+              <a
+                class="shell__nav-link shell__nav-link--expanded"
+                [routerLink]="['/', locale(), link.path]"
+                routerLinkActive="shell__nav-link--active"
+                ariaCurrentWhenActive="page"
+              >
+                <app-nav-icon [name]="link.icon" />
+                <span class="shell__nav-label">{{ i18n.t(link.labelKey) }}</span>
+              </a>
+            }
+          </nav>
+
+          <div class="shell__sidebar-footer">
+            @if (me.isDemo()) {
+              <div class="shell__demo" role="status">{{ i18n.t('demo.badge') }}</div>
+            }
+            <div class="shell__actions">
+              <app-dark-mode-toggle />
+              <app-user-menu />
+            </div>
+          </div>
+        </aside>
+      }
+      @case ('rail') {
+        <aside class="shell__sidebar shell__sidebar--rail">
+          <div class="shell__sidebar-header">
+            <a
+              class="shell__home"
+              [routerLink]="['/', locale()]"
+              [attr.aria-label]="i18n.t('shell.home')"
+            >
+              <app-logo [size]="'sm'" [wordmark]="false" />
+            </a>
+          </div>
+
+          <nav class="shell__nav" [attr.aria-label]="i18n.t('nav.main')">
+            @for (link of navLinks; track link.path) {
+              <a
+                class="shell__nav-link shell__nav-link--rail"
+                [routerLink]="['/', locale(), link.path]"
+                routerLinkActive="shell__nav-link--active"
+                ariaCurrentWhenActive="page"
+                [attr.aria-label]="i18n.t(link.labelKey)"
+              >
+                <app-nav-icon [name]="link.icon" />
+                <span class="visually-hidden">{{ i18n.t(link.labelKey) }}</span>
+              </a>
+            }
+          </nav>
+
+          <div class="shell__sidebar-footer">
+            <div class="shell__actions">
+              <app-dark-mode-toggle />
+              <app-user-menu />
+            </div>
+          </div>
+        </aside>
+      }
+      @case ('mobile') {
+        <header class="shell__topbar">
+          <a
+            class="shell__home"
+            [routerLink]="['/', locale()]"
+            [attr.aria-label]="i18n.t('shell.home')"
+          >
+            <app-logo [size]="'sm'" [wordmark]="false" />
+          </a>
+
+          <div class="shell__actions">
+            <app-dark-mode-toggle />
+            <app-user-menu />
+            <button
+              class="shell__menu-button"
+              type="button"
+              [attr.aria-label]="menuButtonLabel()"
+              [attr.aria-expanded]="drawerOpen()"
+              (click)="toggleDrawer(menuButton)"
+              #menuButton
+            >
+              <span class="shell__menu-icon" [attr.aria-hidden]="true">
+                @if (drawerOpen()) {
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                } @else {
+                  <svg
+                    width="24"
+                    height="24"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <line x1="3" y1="18" x2="21" y2="18" />
+                  </svg>
+                }
+              </span>
+            </button>
+          </div>
+        </header>
+      }
+    }
+
+    <div class="shell__content">
+      <ng-content />
+    </div>
+  }
+</div>

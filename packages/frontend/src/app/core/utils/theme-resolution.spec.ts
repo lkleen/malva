@@ -41,10 +41,10 @@ describe('theme-resolution', () => {
       expect(resolveInitialPreference()).toEqual({ theme: 'default', darkMode: true });
     });
 
-    it('falls back to default + OS preference when nothing is stored', () => {
+    it('falls back to malva + OS preference when nothing is stored', () => {
       mockMatchMedia(true);
 
-      expect(resolveInitialPreference()).toEqual({ theme: 'default', darkMode: true });
+      expect(resolveInitialPreference()).toEqual({ theme: 'malva', darkMode: true });
     });
 
     it('falls back to OS preference when the stored entry is older than the TTL', () => {
@@ -58,13 +58,13 @@ describe('theme-resolution', () => {
       );
       mockMatchMedia(false);
 
-      expect(resolveInitialPreference()).toEqual({ theme: 'default', darkMode: false });
+      expect(resolveInitialPreference()).toEqual({ theme: 'malva', darkMode: false });
     });
 
     it('falls back to OS preference when the stored value is corrupt JSON', () => {
       window.localStorage.setItem(THEME_STORAGE_KEY, '{not json');
 
-      expect(resolveInitialPreference()).toEqual({ theme: 'default', darkMode: false });
+      expect(resolveInitialPreference()).toEqual({ theme: 'malva', darkMode: false });
     });
 
     it('falls back to OS preference when the stored theme name is invalid', () => {
@@ -73,7 +73,7 @@ describe('theme-resolution', () => {
         JSON.stringify({ theme: 'sepia', darkMode: false, savedAt: Date.now() }),
       );
 
-      expect(resolveInitialPreference()).toEqual({ theme: 'default', darkMode: false });
+      expect(resolveInitialPreference()).toEqual({ theme: 'malva', darkMode: false });
     });
   });
 

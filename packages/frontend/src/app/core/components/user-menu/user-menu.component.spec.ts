@@ -63,7 +63,7 @@ describe('UserMenuComponent', () => {
 
     const trigger = document.querySelector<HTMLButtonElement>('.user-menu__theme-trigger');
     expect(trigger?.textContent).toContain('Theme');
-    expect(trigger?.textContent).toContain('Default');
+    expect(trigger?.textContent).toContain('Classic');
     expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
     expect(themeOptions().length).toBe(0);
   });
@@ -73,7 +73,8 @@ describe('UserMenuComponent', () => {
 
     const options = themeOptions();
     expect(options.map((o) => o.textContent?.trim())).toEqual([
-      'Default',
+      'Malva',
+      'Classic',
       'Greenbar',
       'Vault',
       'Private Ledger',
@@ -81,6 +82,7 @@ describe('UserMenuComponent', () => {
     ]);
     expect(options.every((o) => o.getAttribute('role') === 'menuitemradio')).toBe(true);
     expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual([
+      'false',
       'true',
       'false',
       'false',

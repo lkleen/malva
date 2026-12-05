@@ -1,0 +1,72 @@
+<div class="logo" [class.logo--sm]="size() === 'sm'" [class.logo--md]="size() === 'md'">
+  <svg
+    class="logo__mark"
+    viewBox="0 0 48 48"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <!-- Five-petal mallow flower -->
+    <!-- Center circle -->
+    <circle cx="24" cy="24" r="4" fill="var(--color-accent)" />
+
+    <!-- Top petal (0° rotation) -->
+    <ellipse
+      cx="24"
+      cy="13"
+      rx="5"
+      ry="8"
+      fill="var(--color-accent)"
+      opacity="0.9"
+      transform="rotate(0 24 24)"
+    />
+
+    <!-- Top-right petal (72° rotation) -->
+    <ellipse
+      cx="24"
+      cy="13"
+      rx="5"
+      ry="8"
+      fill="var(--color-accent)"
+      opacity="0.85"
+      transform="rotate(72 24 24)"
+    />
+
+    <!-- Bottom-right petal (144° rotation) -->
+    <ellipse
+      cx="24"
+      cy="13"
+      rx="5"
+      ry="8"
+      fill="var(--color-accent)"
+      opacity="0.8"
+      transform="rotate(144 24 24)"
+    />
+
+    <!-- Bottom-left petal (216° rotation) -->
+    <ellipse
+      cx="24"
+      cy="13"
+      rx="5"
+      ry="8"
+      fill="var(--color-accent)"
+      opacity="0.8"
+      transform="rotate(216 24 24)"
+    />
+
+    <!-- Top-left petal (288° rotation) -->
+    <ellipse
+      cx="24"
+      cy="13"
+      rx="5"
+      ry="8"
+      fill="var(--color-accent)"
+      opacity="0.85"
+      transform="rotate(288 24 24)"
+    />
+  </svg>
+
+  @if (wordmark()) {
+    <span class="logo__wordmark">Malva</span>
+  }
+</div>

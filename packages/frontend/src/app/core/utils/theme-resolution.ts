@@ -46,12 +46,12 @@ function osPreferredDarkMode(): boolean {
 
 /**
  * Resolves the theme identity + dark-mode axis that should be active: a fresh (<1h old) stored
- * preference, else the 'default' identity with OS-preferred dark mode. This algorithm is
+ * preference, else the 'malva' identity with OS-preferred dark mode. This algorithm is
  * duplicated as plain JS in the inline FOUC-prevention script in index.html's <head> — that copy
  * runs before Angular bootstraps and cannot import this module. Both copies must change together.
  */
 export function resolveInitialPreference(): ThemePreference {
-  return readStoredPreference() ?? { theme: 'default', darkMode: osPreferredDarkMode() };
+  return readStoredPreference() ?? { theme: 'malva', darkMode: osPreferredDarkMode() };
 }
 
 export function persistTheme(pref: ThemePreference): void {
