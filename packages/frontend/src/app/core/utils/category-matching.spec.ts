@@ -14,7 +14,7 @@ import { categoryRow } from './testing/category-row-fixture';
 function run(
   transactions: TransactionRow[],
   categories: CategoryRow[],
-  accounts: AccountRow[] = [account({ id: 1, kategorie: 'Giro' })],
+  accounts: AccountRow[] = [account({ id: 1, category: 'Giro' })],
 ): CategoryAssignment {
   return assignCategories({
     transactions,
@@ -30,9 +30,9 @@ function assignedId(result: CategoryAssignment, transactionId: number): number |
 }
 
 describe('assignCategories', () => {
-  it('lets a stored umsatztyp_id win over patterns', () => {
+  it('lets a stored category_id win over patterns', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'rewe', umsatztyp_id: 2 })],
+      [transaction({ purpose: 'rewe', category_id: 2 })],
       [
         categoryRow({ id: 1, name: 'A', pattern: 'rewe' }),
         categoryRow({ id: 2, name: 'B', pattern: 'x' }),
@@ -43,24 +43,24 @@ describe('assignCategories', () => {
 
   it('treats an unknown stored id as unassigned without matching', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'rewe', umsatztyp_id: 99 })],
+      [transaction({ purpose: 'rewe', category_id: 99 })],
       [categoryRow({ id: 1, pattern: 'rewe' })],
     );
     expect(assignedId(result, 1)).toBeNull();
   });
 
-  it('respects the category type against the sign, and accepts both for betrag 0', () => {
+  it('respects the category kind against the sign, and accepts both for amount 0', () => {
     const categories: CategoryRow[] = [
-      categoryRow({ id: 1, name: 'income', pattern: 'x', umsatztyp: 1 }),
-      categoryRow({ id: 2, name: 'expense', pattern: 'x', umsatztyp: 0 }),
-      categoryRow({ id: 3, name: 'zany', pattern: 'x', umsatztyp: 2 }),
-      categoryRow({ id: 4, name: 'znull', pattern: 'x', umsatztyp: null }),
+      categoryRow({ id: 1, name: 'income', pattern: 'x', kind: 'income' }),
+      categoryRow({ id: 2, name: 'expense', pattern: 'x', kind: 'expense' }),
+      categoryRow({ id: 3, name: 'zany', pattern: 'x', kind: null }),
+      categoryRow({ id: 4, name: 'znull', pattern: 'x', kind: null }),
     ];
     const result: CategoryAssignment = run(
       [
-        transaction({ id: 1, zweck: 'x', betrag: 5 }),
-        transaction({ id: 2, zweck: 'x', betrag: -5 }),
-        transaction({ id: 3, zweck: 'x', betrag: 0 }),
+        transaction({ id: 1, purpose: 'x', amount: 5 }),
+        transaction({ id: 2, purpose: 'x', amount: -5 }),
+        transaction({ id: 3, purpose: 'x', amount: 0 }),
       ],
       categories,
     );
@@ -68,50 +68,50 @@ describe('assignCategories', () => {
     expect(assignedId(result, 2)).toBe(2);
     expect(assignedId(result, 3)).toBe(2);
     const anyOnly: CategoryAssignment = run(
-      [transaction({ id: 1, zweck: 'x', betrag: 5 })],
+      [transaction({ id: 1, purpose: 'x', amount: 5 })],
       categories.slice(2),
     );
     expect(assignedId(anyOnly, 1)).toBe(3);
   });
 
-  it('restricts by konto_id', () => {
+  it('restricts by account_id', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'x', konto_id: 1 })],
+      [transaction({ purpose: 'x', account_id: 1 })],
       [
-        categoryRow({ id: 1, name: 'A', pattern: 'x', konto_id: 2 }),
-        categoryRow({ id: 2, name: 'B', pattern: 'x', konto_id: 1 }),
+        categoryRow({ id: 1, name: 'A', pattern: 'x', account_id: 2 }),
+        categoryRow({ id: 2, name: 'B', pattern: 'x', account_id: 1 }),
       ],
     );
     expect(assignedId(result, 1)).toBe(2);
   });
 
-  it('restricts by konto_kategorie when non-empty', () => {
+  it('restricts by account_category when non-empty', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'x' })],
+      [transaction({ purpose: 'x' })],
       [
-        categoryRow({ id: 1, name: 'A', pattern: 'x', konto_kategorie: 'Other' }),
-        categoryRow({ id: 2, name: 'B', pattern: 'x', konto_kategorie: '' }),
+        categoryRow({ id: 1, name: 'A', pattern: 'x', account_category: 'Other' }),
+        categoryRow({ id: 2, name: 'B', pattern: 'x', account_category: '' }),
       ],
     );
     expect(assignedId(result, 1)).toBe(2);
     const match: CategoryAssignment = run(
-      [transaction({ zweck: 'x' })],
-      [categoryRow({ id: 1, pattern: 'x', konto_kategorie: 'Giro' })],
+      [transaction({ purpose: 'x' })],
+      [categoryRow({ id: 1, pattern: 'x', account_category: 'Giro' })],
     );
     expect(assignedId(match, 1)).toBe(1);
   });
 
   it('throws when the transaction account is not loaded', () => {
-    expect(() => run([transaction({ konto_id: 7 })], [categoryRow()], [])).toThrow();
+    expect(() => run([transaction({ account_id: 7 })], [categoryRow()], [])).toThrow();
   });
 
   it('splits terms on unescaped commas only', () => {
     const categories: CategoryRow[] = [categoryRow({ id: 1, pattern: 'foo, bar\\,baz' })];
     const result: CategoryAssignment = run(
       [
-        transaction({ id: 1, zweck: 'a BAR b' }),
-        transaction({ id: 2, zweck: 'bar,baz' }),
-        transaction({ id: 3, zweck: 'baz' }),
+        transaction({ id: 1, purpose: 'a BAR b' }),
+        transaction({ id: 2, purpose: 'bar,baz' }),
+        transaction({ id: 3, purpose: 'baz' }),
       ],
       categories,
     );
@@ -122,17 +122,17 @@ describe('assignCategories', () => {
 
   it('never matches a blank pattern', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'x' })],
+      [transaction({ purpose: 'x' })],
       [categoryRow({ id: 1, pattern: '  ' }), categoryRow({ id: 2, pattern: null })],
     );
     expect(assignedId(result, 1)).toBeNull();
   });
 
-  it('strips whitespace from zweck, name and name2 and from terms', () => {
+  it('strips whitespace from purpose and counterparty names and from terms', () => {
     const result: CategoryAssignment = run(
       [
-        transaction({ id: 1, zweck: 'Bahn', zweck2: ' Card\n', zweck3: 'x' }),
-        transaction({ id: 2, empfaenger_name: 'Deutsche  Bahn' }),
+        transaction({ id: 1, purpose: ' Bahn Card\n' }),
+        transaction({ id: 2, counterparty_name: 'Deutsche  Bahn' }),
       ],
       [categoryRow({ id: 1, pattern: 'bahn card, deutsche bahn' })],
     );
@@ -141,11 +141,11 @@ describe('assignCategories', () => {
   });
 
   it('matches regex as a case-insensitive full match', () => {
-    const categories: CategoryRow[] = [categoryRow({ id: 1, pattern: 'rew.', isregex: 1 })];
+    const categories: CategoryRow[] = [categoryRow({ id: 1, pattern: 'rew.', is_regex: true })];
     const result: CategoryAssignment = run(
       [
-        transaction({ id: 1, empfaenger_name: 'REWE' }),
-        transaction({ id: 2, empfaenger_name: 'REWE Markt' }),
+        transaction({ id: 1, counterparty_name: 'REWE' }),
+        transaction({ id: 2, counterparty_name: 'REWE Markt' }),
       ],
       categories,
     );
@@ -155,26 +155,26 @@ describe('assignCategories', () => {
 
   it('tests regex against the space-joined combination as well', () => {
     const result: CategoryAssignment = run(
-      [transaction({ empfaenger_name: 'Foo', empfaenger_name2: 'Bar' })],
-      [categoryRow({ id: 1, pattern: 'foo bar.*', isregex: 1 })],
+      [transaction({ counterparty_name: 'Foo', counterparty_name2: 'Bar' })],
+      [categoryRow({ id: 1, pattern: 'foo bar.*', is_regex: true })],
     );
     expect(assignedId(result, 1)).toBe(1);
   });
 
   it('reports an invalid regex and never matches it', () => {
-    const bad: CategoryRow = categoryRow({ id: 1, pattern: '(', isregex: 1 });
-    const result: CategoryAssignment = run([transaction({ zweck: '(' })], [bad]);
+    const bad: CategoryRow = categoryRow({ id: 1, pattern: '(', is_regex: true });
+    const result: CategoryAssignment = run([transaction({ purpose: '(' })], [bad]);
     expect(result.invalidPatterns).toEqual([bad]);
     expect(assignedId(result, 1)).toBeNull();
   });
 
-  it('orders candidates by nummer then name, case-insensitively, first match wins', () => {
+  it('orders candidates by number then name, case-insensitively, first match wins', () => {
     const result: CategoryAssignment = run(
-      [transaction({ zweck: 'x' })],
+      [transaction({ purpose: 'x' })],
       [
-        categoryRow({ id: 1, name: 'b', nummer: null, pattern: 'x' }),
-        categoryRow({ id: 2, name: 'A', nummer: null, pattern: 'x' }),
-        categoryRow({ id: 3, name: 'Z', nummer: '1', pattern: 'x' }),
+        categoryRow({ id: 1, name: 'b', number: null, pattern: 'x' }),
+        categoryRow({ id: 2, name: 'A', number: null, pattern: 'x' }),
+        categoryRow({ id: 3, name: 'Z', number: '1', pattern: 'x' }),
       ],
     );
     expect(assignedId(result, 1)).toBe(2);
@@ -198,13 +198,13 @@ function compiled(category: CategoryRow): CompiledCategory {
 
 describe('compileCategory', () => {
   it('flags a regex that does not compile', () => {
-    const category: CategoryRow = categoryRow({ id: 1, pattern: '(', isregex: 1 });
+    const category: CategoryRow = categoryRow({ id: 1, pattern: '(', is_regex: true });
     expect(compileCategory(category)).toEqual({ invalid: true, category });
   });
 
   it('compiles a valid regex and non-regex terms', () => {
-    expect(compiled(categoryRow({ id: 1, pattern: 'a.*', isregex: 1 })).regex).not.toBeNull();
-    expect(compiled(categoryRow({ id: 1, pattern: 'Foo, bar', isregex: 0 })).terms).toEqual([
+    expect(compiled(categoryRow({ id: 1, pattern: 'a.*', is_regex: true })).regex).not.toBeNull();
+    expect(compiled(categoryRow({ id: 1, pattern: 'Foo, bar', is_regex: false })).terms).toEqual([
       'foo',
       'bar',
     ]);
@@ -212,39 +212,43 @@ describe('compileCategory', () => {
 });
 
 describe('matchesCategory', () => {
-  const giro: AccountRow = account({ id: 1, kategorie: 'Giro' });
+  const giro: AccountRow = account({ id: 1, category: 'Giro' });
 
-  it('respects the category type', () => {
+  it('respects the category kind', () => {
     const income: CompiledCategory = compiled(
-      categoryRow({ id: 1, pattern: 'rewe', umsatztyp: 1 }),
+      categoryRow({ id: 1, pattern: 'rewe', kind: 'income' }),
     );
-    expect(matchesCategory(income, transaction({ zweck: 'rewe', betrag: -5 }), giro)).toBe(false);
-    expect(matchesCategory(income, transaction({ zweck: 'rewe', betrag: 5 }), giro)).toBe(true);
+    expect(matchesCategory(income, transaction({ purpose: 'rewe', amount: -5 }), giro)).toBe(false);
+    expect(matchesCategory(income, transaction({ purpose: 'rewe', amount: 5 }), giro)).toBe(true);
   });
 
   it('respects the account scope', () => {
-    const scoped: CompiledCategory = compiled(categoryRow({ id: 1, pattern: 'rewe', konto_id: 2 }));
-    expect(matchesCategory(scoped, transaction({ zweck: 'rewe', konto_id: 1 }), giro)).toBe(false);
-    const byKind: CompiledCategory = compiled(
-      categoryRow({ id: 1, pattern: 'rewe', konto_kategorie: 'Tagesgeld' }),
+    const scoped: CompiledCategory = compiled(
+      categoryRow({ id: 1, pattern: 'rewe', account_id: 2 }),
     );
-    expect(matchesCategory(byKind, transaction({ zweck: 'rewe' }), giro)).toBe(false);
+    expect(matchesCategory(scoped, transaction({ purpose: 'rewe', account_id: 1 }), giro)).toBe(
+      false,
+    );
+    const byKind: CompiledCategory = compiled(
+      categoryRow({ id: 1, pattern: 'rewe', account_category: 'Tagesgeld' }),
+    );
+    expect(matchesCategory(byKind, transaction({ purpose: 'rewe' }), giro)).toBe(false);
   });
 
   it('matches non-regex terms as substrings, case-insensitively', () => {
     const c: CompiledCategory = compiled(categoryRow({ id: 1, pattern: 'xyz, REWE' }));
-    expect(matchesCategory(c, transaction({ zweck: 'Einkauf Rewe Markt' }), giro)).toBe(true);
-    expect(matchesCategory(c, transaction({ zweck: 'Aldi' }), giro)).toBe(false);
+    expect(matchesCategory(c, transaction({ purpose: 'Einkauf Rewe Markt' }), giro)).toBe(true);
+    expect(matchesCategory(c, transaction({ purpose: 'Aldi' }), giro)).toBe(false);
   });
 
   it('matches a regex against the whole value', () => {
-    const c: CompiledCategory = compiled(categoryRow({ id: 1, pattern: 'rewe', isregex: 1 }));
-    expect(matchesCategory(c, transaction({ zweck: 'rewe' }), giro)).toBe(true);
-    expect(matchesCategory(c, transaction({ zweck: 'rewe markt' }), giro)).toBe(false);
+    const c: CompiledCategory = compiled(categoryRow({ id: 1, pattern: 'rewe', is_regex: true }));
+    expect(matchesCategory(c, transaction({ purpose: 'rewe' }), giro)).toBe(true);
+    expect(matchesCategory(c, transaction({ purpose: 'rewe markt' }), giro)).toBe(false);
   });
 
   it('never matches an empty pattern', () => {
     const c: CompiledCategory = compiled(categoryRow({ id: 1, pattern: '  ' }));
-    expect(matchesCategory(c, transaction({ zweck: 'anything' }), giro)).toBe(false);
+    expect(matchesCategory(c, transaction({ purpose: 'anything' }), giro)).toBe(false);
   });
 });

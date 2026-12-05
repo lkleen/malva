@@ -8,10 +8,9 @@ describe('buildBackendEnv', () => {
     const env: Record<string, string> = buildBackendEnv(
       {
         mode: 'demo',
+        dataDir: '/data',
         backendPort: 4000,
         proxySecret: 's',
-        credentialsKey: 'k',
-        mariadb: undefined,
       },
       base,
     );
@@ -23,44 +22,26 @@ describe('buildBackendEnv', () => {
       AUTH_HEADER_USER: 'X-Forwarded-User',
       ALLOWED_USERS: 'local@localhost',
       INTERNAL_PROXY_SECRET: 's',
-      BANK_CREDENTIALS_KEY: 'k',
     });
   });
 
-  it('adds the DB vars in mariadb mode', () => {
+  it('adds LOCAL_DB_DIR in local mode', () => {
     const env: Record<string, string> = buildBackendEnv(
       {
-        mode: 'mariadb',
+        mode: 'local',
+        dataDir: '/my/data',
         backendPort: 4000,
         proxySecret: 's',
-        credentialsKey: 'k',
-        mariadb: { host: 'db', port: 3307, database: 'h', user: 'u', password: 'p' },
       },
       {},
     );
     expect(env).toMatchObject({
-      DATA_SOURCE: 'mariadb',
-      DB_HOST: 'db',
-      DB_PORT: '3307',
-      DB_NAME: 'h',
-      DB_USER: 'u',
-      DB_PASSWORD: 'p',
-      ALLOWED_DB_HOSTS: 'db:3307',
+      DATA_SOURCE: 'local',
+      LOCAL_DB_DIR: '/my/data',
+      PORT: '4000',
+      AUTH_HEADER_USER: 'X-Forwarded-User',
+      ALLOWED_USERS: 'local@localhost',
+      INTERNAL_PROXY_SECRET: 's',
     });
-  });
-
-  it('throws without connection details in mariadb mode', () => {
-    expect(() =>
-      buildBackendEnv(
-        {
-          mode: 'mariadb',
-          backendPort: 1,
-          proxySecret: 's',
-          credentialsKey: 'k',
-          mariadb: undefined,
-        },
-        {},
-      ),
-    ).toThrow();
   });
 });

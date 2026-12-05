@@ -7,10 +7,10 @@ function failure(status: number, error: unknown): HttpErrorResponse {
 
 describe('userErrorOf', () => {
   it('reads a known error code', () => {
-    expect(userErrorOf(failure(400, { error: 'key-invalid' }))).toBe('key-invalid');
     expect(userErrorOf(failure(409, { error: 'database-not-configured' }))).toBe(
       'database-not-configured',
     );
+    expect(userErrorOf(failure(409, { error: 'busy' }))).toBe('busy');
   });
 
   it('ignores unknown codes and other failures', () => {
@@ -22,15 +22,25 @@ describe('userErrorOf', () => {
 
 describe('testResultOf', () => {
   it('reads the test result of a 400', () => {
-    expect(
-      testResultOf(failure(400, { ok: false, hibiscusSchema: false, error: 'refused' })),
-    ).toEqual({ ok: false, hibiscusSchema: false, error: 'refused' });
+    expect(testResultOf(failure(400, { ok: false, schema: 'other', error: 'refused' }))).toEqual({
+      ok: false,
+      schema: 'other',
+      error: 'refused',
+    });
+    expect(testResultOf(failure(400, { ok: true, schema: 'empty', error: null }))).toEqual({
+      ok: true,
+      schema: 'empty',
+      error: null,
+    });
+    expect(testResultOf(failure(400, { ok: true, schema: 'malva', error: null }))).toEqual({
+      ok: true,
+      schema: 'malva',
+      error: null,
+    });
   });
 
   it('is null for error codes and other statuses', () => {
     expect(testResultOf(failure(400, { error: 'host-not-allowed' }))).toBeNull();
-    expect(
-      testResultOf(failure(500, { ok: false, hibiscusSchema: false, error: null })),
-    ).toBeNull();
+    expect(testResultOf(failure(500, { ok: false, schema: 'empty', error: null }))).toBeNull();
   });
 });

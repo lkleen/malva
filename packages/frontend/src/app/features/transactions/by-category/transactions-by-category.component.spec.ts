@@ -134,9 +134,9 @@ describe('TransactionsByCategoryComponent', () => {
     await load({
       categories: [categoryRow({ id: 1, name: 'Housing', pattern: 'rent' })],
       items: [
-        transaction({ id: 1, zweck: 'rent', betrag: -100 }),
-        transaction({ id: 2, zweck: 'rent', betrag: -50 }),
-        transaction({ id: 3, zweck: 'other', betrag: 20 }),
+        transaction({ id: 1, purpose: 'rent', amount: -100 }),
+        transaction({ id: 2, purpose: 'rent', amount: -50 }),
+        transaction({ id: 3, purpose: 'other', amount: 20 }),
       ],
     });
 
@@ -148,15 +148,25 @@ describe('TransactionsByCategoryComponent', () => {
     expect(unassigned).toContain('20.00');
   });
 
-  it('shows a swatch in the custom colour of a category, and none elsewhere', async () => {
+  it('shows a swatch for a category with a color, and none for null', async () => {
     await load({
       categories: [
-        categoryRow({ id: 1, name: 'Housing', pattern: 'rent', color: '10,20,30', customcolor: 1 }),
-        categoryRow({ id: 2, name: 'Food', pattern: 'shop', color: '10,20,30', customcolor: 0 }),
+        categoryRow({
+          id: 1,
+          name: 'Housing',
+          pattern: 'rent',
+          color: '#0a141e',
+        }),
+        categoryRow({
+          id: 2,
+          name: 'Food',
+          pattern: 'shop',
+          color: null,
+        }),
       ],
       items: [
-        transaction({ id: 1, zweck: 'rent', betrag: -100 }),
-        transaction({ id: 2, zweck: 'shop', betrag: -5 }),
+        transaction({ id: 1, purpose: 'rent', amount: -100 }),
+        transaction({ id: 2, purpose: 'shop', amount: -5 }),
       ],
     });
 
@@ -165,7 +175,7 @@ describe('TransactionsByCategoryComponent', () => {
     );
     expect(swatches.length).toBe(1);
     expect(swatches[0].closest('tr')?.textContent).toContain('Housing');
-    expect(swatches[0].style.backgroundColor).toBe('rgb(10 20 30)');
+    expect(swatches[0].style.backgroundColor).toBe('#0a141e');
   });
 
   it('shows the unassigned node with 0 when nothing is unassigned', async () => {
@@ -179,7 +189,7 @@ describe('TransactionsByCategoryComponent', () => {
 
   it('warns about invalid regex patterns, naming the categories', async () => {
     await load({
-      categories: [categoryRow({ id: 1, name: 'Broken', pattern: '(', isregex: 1 })],
+      categories: [categoryRow({ id: 1, name: 'Broken', pattern: '(', is_regex: true })],
       items: [transaction({ id: 1 })],
     });
 
@@ -188,7 +198,7 @@ describe('TransactionsByCategoryComponent', () => {
   });
 
   it('opens View with the full transaction details on a transaction, no menu on a category', async () => {
-    await load({ items: [transaction({ id: 1, zweck: 'Bakery', kommentar: 'Noted' })] });
+    await load({ items: [transaction({ id: 1, purpose: 'Bakery', comment: 'Noted' })] });
 
     function rightClick(cell: Element): MouseEvent {
       const event: MouseEvent = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
@@ -238,7 +248,7 @@ describe('TransactionsByCategoryComponent', () => {
     const values: string[] = overlay('.data-table-details__value').map(
       (el: HTMLElement) => el.textContent?.trim() ?? '',
     );
-    expect(labels.length).toBe(20);
+    expect(labels.length).toBe(18);
     expect(values).toContain('Bakery');
     expect(values).toContain('Noted');
     overlay('.data-table-details__close')[0].click();
@@ -249,8 +259,8 @@ describe('TransactionsByCategoryComponent', () => {
     await load({
       categories: [housing],
       items: [
-        transaction({ id: 1, zweck: 'rent', betrag: -100 }),
-        transaction({ id: 2, zweck: 'other', betrag: 20 }),
+        transaction({ id: 1, purpose: 'rent', amount: -100 }),
+        transaction({ id: 2, purpose: 'other', amount: 20 }),
       ],
     });
     const dialogs: CategoryDialogs = TestBed.inject(CategoryDialogs);
@@ -307,11 +317,11 @@ describe('TransactionsByCategoryComponent', () => {
           { category_id: 2, code: 'St-B' },
         ],
         items: [
-          transaction({ id: 1, empfaenger_name: 'tx-work', zweck: 'work', betrag: -10 }),
-          transaction({ id: 2, empfaenger_name: 'tx-doc', zweck: 'doctor', betrag: -20 }),
-          transaction({ id: 3, empfaenger_name: 'tx-pharm', zweck: 'pharmacy', betrag: -30 }),
-          transaction({ id: 4, empfaenger_name: 'tx-fun', zweck: 'cinema', betrag: -40 }),
-          transaction({ id: 5, empfaenger_name: 'tx-none', zweck: 'other', betrag: -50 }),
+          transaction({ id: 1, counterparty_name: 'tx-work', purpose: 'work', amount: -10 }),
+          transaction({ id: 2, counterparty_name: 'tx-doc', purpose: 'doctor', amount: -20 }),
+          transaction({ id: 3, counterparty_name: 'tx-pharm', purpose: 'pharmacy', amount: -30 }),
+          transaction({ id: 4, counterparty_name: 'tx-fun', purpose: 'cinema', amount: -40 }),
+          transaction({ id: 5, counterparty_name: 'tx-none', purpose: 'other', amount: -50 }),
         ],
       });
     }
@@ -369,7 +379,7 @@ describe('TransactionsByCategoryComponent', () => {
 
   describe('bulk assign', () => {
     const tx = (id: number): TransactionRow =>
-      transaction({ id, zweck: `Tx ${id}`, umsatztyp_id: null, kommentar: `N${id}` });
+      transaction({ id, purpose: `Tx ${id}`, category_id: null, comment: `N${id}` });
 
     function ribbonEl(): HTMLElement {
       return ribbon.nativeElement as HTMLElement;

@@ -27,9 +27,9 @@ function main(): void {
   const counts: string = dataset.accounts
     .map((account: AccountRow): string => {
       const rows: number = dataset.transactions.filter(
-        (row: TransactionRow) => row.konto_id === account.id,
+        (row: TransactionRow) => row.account_id === account.id,
       ).length;
-      return `${account.bezeichnung}: ${rows}`;
+      return `${account.label}: ${rows}`;
     })
     .join(', ');
   console.log(

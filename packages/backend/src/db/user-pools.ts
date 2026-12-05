@@ -1,13 +1,20 @@
-import type { Pool } from 'mysql2/promise';
+import { Pool } from 'pg';
 import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost } from '../config/config';
 import type { AppUserDatabaseRecord, AppUserRepository } from '../repositories/app-user';
-import { ensureTaxTagTables } from '../repositories/tax-tag';
-import { ensureUserSettingTable } from '../repositories/user-setting';
-import type { CredentialCrypto } from '../sync/credential-crypto';
-import { ensureSyncTables } from '../sync/sync-tables';
-import { createUserDatabasePool, runWithUserContext } from './pool';
+import type { DatabaseConnectionTarget } from './connection';
+import type { CredentialCrypto } from './credential-crypto';
+import { PG_TYPES, PgDb, runWithUserContext } from './database';
+import type { Db } from './database';
+import {
+  SchemaTooNewError,
+  applyMigrations,
+  assertSchemaNotTooNew,
+  inspectSchema,
+} from './migrations/migration';
+import type { SchemaInspection } from './migrations/migration';
+import { userMigrations } from './migrations/user';
 import type { UserDatabaseLookup, UserDatabases } from './user-databases';
 
 export interface UserPoolsOptions {
@@ -16,30 +23,60 @@ export interface UserPoolsOptions {
   readonly allowedHosts: readonly AllowedDbHost[];
   /** Where each user's database settings are stored. */
   readonly appUsers: Pick<AppUserRepository, 'getDatabase' | 'listUsersWithDatabase'>;
+  /** Opens the user's database; `openUserDatabasePool` unless a spec injects a fake. */
+  readonly openDatabase?: (target: DatabaseConnectionTarget, username: string) => Db;
+}
+
+/** A `pg` pool on the user's database, with the app's type parsers. */
+export function openUserDatabasePool(target: DatabaseConnectionTarget, username: string): Db {
+  const pool: Pool = new Pool({
+    host: target.host,
+    port: target.port,
+    database: target.name,
+    user: target.user,
+    password: target.password,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+    types: PG_TYPES,
+  });
+  // An idle client's connection error is emitted on the pool; unhandled it would end the process.
+  pool.on('error', (error: Error): void => {
+    console.error(`[malva-backend] The database pool of ${username} reported:`, error.message);
+  });
+  return new PgDb(pool);
 }
 
 interface PoolEntry {
-  readonly pool: Pool;
+  readonly db: Db;
   readonly settings: UserDatabaseSettings;
   readonly version: number;
-  /** The memoised table setup; reset to `null` when it fails, so the next request retries. */
+  /** The memoised migrations; reset to `null` when it fails, so the next request retries. */
   ensured: Promise<void> | null;
 }
 
-/** Creates the app-owned tables on a user's database; Hibiscus's own tables are never altered. */
-async function ensureUserDatabaseTables(): Promise<void> {
-  await ensureUserSettingTable();
-  await ensureTaxTagTables();
-  await ensureSyncTables();
+/**
+ * Refuses a database that holds other tables or a newer Malva schema, then applies the user
+ * migrations.
+ *
+ * @throws SchemaTooNewError for a newer Malva schema.
+ */
+async function ensureUserDatabaseMigrations(db: Db): Promise<void> {
+  const inspection: SchemaInspection = await inspectSchema(db);
+  if (inspection.state === 'other') {
+    throw new Error('The database holds other tables and is not a Malva database');
+  }
+  assertSchemaNotTooNew(inspection, userMigrations);
+  await applyMigrations(db, userMigrations);
 }
 
 /**
- * One lazily created pool per user, on that user's Hibiscus database.
+ * One lazily created pool per user, on that user's PostgreSQL database.
  *
- * The cache key is the username, the entry carries `hf_app_user.db_version`: a save raises the
+ * The cache key is the username, the entry carries `app_users.db_version`: a save raises the
  * version, so the next lookup replaces the pool (and ends the old one). The entry is chosen and
  * stored synchronously after the row is read, so two concurrent first requests share one pool and
- * one table setup. A lookup that read an older row than the cached entry keeps the newer entry.
+ * one migration run. A lookup that read an older row than the cached entry keeps the newer entry.
  */
 export class UserPools implements UserDatabases {
   private readonly entries: Map<string, PoolEntry> = new Map<string, PoolEntry>();
@@ -58,8 +95,16 @@ export class UserPools implements UserDatabases {
       return { status: 'host-not-allowed' };
     }
     const entry: PoolEntry = this.entryFor(username, record);
-    await this.ensure(username, entry);
-    return { status: 'configured', database: { pool: entry.pool, settings: entry.settings } };
+    try {
+      await this.ensure(username, entry);
+    } catch (error: unknown) {
+      if (error instanceof SchemaTooNewError) {
+        console.warn(`[malva-backend] The database of ${username} is refused: ${error.message}`);
+        return { status: 'schema-too-new' };
+      }
+      throw error;
+    }
+    return { status: 'configured', database: { db: entry.db, settings: entry.settings } };
   }
 
   /** Whether the user has a usable database set up; opens no pool. */
@@ -87,11 +132,15 @@ export class UserPools implements UserDatabases {
     const cached: PoolEntry | undefined = this.entries.get(username);
     if (cached !== undefined && cached.version >= record.version) return cached;
     if (cached !== undefined) this.end(username, cached);
+
+    const open: (target: DatabaseConnectionTarget, username: string) => Db =
+      this.options.openDatabase ?? openUserDatabasePool;
+    const db: Db = open(
+      { ...record.settings, password: this.options.crypto.decrypt(record.password) },
+      username,
+    );
     const entry: PoolEntry = {
-      pool: createUserDatabasePool({
-        ...record.settings,
-        password: this.options.crypto.decrypt(record.password),
-      }),
+      db,
       settings: record.settings,
       version: record.version,
       ensured: null,
@@ -103,8 +152,8 @@ export class UserPools implements UserDatabases {
   private ensure(username: string, entry: PoolEntry): Promise<void> {
     if (entry.ensured !== null) return entry.ensured;
     const ensured: Promise<void> = runWithUserContext(
-      { user: username, database: { pool: entry.pool, settings: entry.settings } },
-      ensureUserDatabaseTables,
+      { user: username, database: entry.db },
+      (): Promise<void> => ensureUserDatabaseMigrations(entry.db),
     );
     entry.ensured = ensured;
     // The caller gets the rejection; this only forgets it so the next lookup tries again.
@@ -116,7 +165,7 @@ export class UserPools implements UserDatabases {
 
   /** Ends a replaced pool in the background; this is the top level of that work, so it logs. */
   private end(username: string, entry: PoolEntry): void {
-    entry.pool.end().catch((error: unknown): void => {
+    entry.db.close().catch((error: unknown): void => {
       console.error(`[malva-backend] Ending the old database pool of ${username} failed:`, error);
     });
   }

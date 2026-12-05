@@ -83,61 +83,64 @@ export class TransactionsStore implements CategoryEditSource {
   // only the closures do, lazily, when the table calls them — so it's a plain field, built once,
   // not a `computed` that would never re-run.
   readonly transactionColumns: readonly DataTableColDef<TransactionRow>[] = [
-    { colId: 'valuta', headerKey: 'transactions.colValuta', filter: 'date' },
+    { colId: 'value_date', headerKey: 'transactions.colValuta', filter: 'date' },
     {
-      colId: 'betrag',
+      colId: 'amount',
       headerKey: 'transactions.colAmount',
       cellRenderer: 'amount',
       align: 'end',
       filter: 'numeric',
     },
     {
-      colId: 'saldo',
+      colId: 'balance',
       headerKey: 'transactions.colBalance',
       cellRenderer: 'amount',
       align: 'end',
       filter: 'numeric',
     },
-    { colId: 'zweck', headerKey: 'transactions.colPurpose1' },
-    { colId: 'zweck2', headerKey: 'transactions.colPurpose2' },
-    { colId: 'zweck3', headerKey: 'transactions.colPurpose3' },
-    { colId: 'datum', headerKey: 'transactions.colDate', filter: 'date' },
+    { colId: 'purpose', headerKey: 'transactions.colPurpose' },
+    { colId: 'booking_date', headerKey: 'transactions.colDate', filter: 'date' },
     colDef<TransactionRow, string | null>({
-      colId: 'konto_name',
+      colId: 'konto_holder_name',
       headerKey: 'transactions.colAccountHolder',
-      valueGetter: (row) => this.accountsById().get(row.konto_id)?.name ?? null,
+      valueGetter: (row) => this.accountsById().get(row.account_id)?.holder_name ?? null,
     }),
     colDef<TransactionRow, string | null>({
       colId: 'konto_bic',
       headerKey: 'transactions.colAccountBic',
-      valueGetter: (row) => this.accountsById().get(row.konto_id)?.bic ?? null,
+      valueGetter: (row) => this.accountsById().get(row.account_id)?.bic ?? null,
     }),
     colDef<TransactionRow, string | null>({
-      colId: 'konto_kontonummer',
+      colId: 'konto_account_number',
       headerKey: 'transactions.colAccountNumber',
-      valueGetter: (row) => this.accountsById().get(row.konto_id)?.kontonummer ?? null,
+      valueGetter: (row) => this.accountsById().get(row.account_id)?.account_number ?? null,
     }),
     colDef<TransactionRow, string | null>({
-      colId: 'konto_bezeichnung',
+      colId: 'konto_label',
       headerKey: 'transactions.colAccountLabel',
-      valueGetter: (row) => this.accountsById().get(row.konto_id)?.bezeichnung ?? null,
+      valueGetter: (row) => this.accountsById().get(row.account_id)?.label ?? null,
     }),
-    { colId: 'empfaenger_name', headerKey: 'transactions.colRecipient' },
-    { colId: 'empfaenger_konto', headerKey: 'transactions.colRecipientAccount' },
-    { colId: 'empfaenger_blz', headerKey: 'transactions.colRecipientBank' },
-    { colId: 'art', headerKey: 'transactions.colBookingType' },
-    { colId: 'gvcode', headerKey: 'transactions.colTransactionCode' },
-    { colId: 'endtoendid', headerKey: 'transactions.colEndToEndId' },
-    // The *stored* category only, resolved like `konto_id` above — not the pattern-matched one
+    { colId: 'counterparty_name', headerKey: 'transactions.colRecipient' },
+    { colId: 'counterparty_account', headerKey: 'transactions.colRecipientAccount' },
+    { colId: 'counterparty_bank_code', headerKey: 'transactions.colRecipientBank' },
+    { colId: 'booking_text', headerKey: 'transactions.colBookingType' },
+    { colId: 'transaction_code', headerKey: 'transactions.colTransactionCode' },
+    { colId: 'end_to_end_id', headerKey: 'transactions.colEndToEndId' },
+    // The *stored* category only, resolved like `account_id` above — not the pattern-matched one
     // the by-category tab groups by (skill §2.5).
     colDef<TransactionRow, string | null>({
-      colId: 'umsatztyp_path',
+      colId: 'category_path',
       headerKey: 'transactions.colCategory',
       valueGetter: (row) =>
-        row.umsatztyp_id === null ? null : (this.categoryPathsById().get(row.umsatztyp_id) ?? null),
+        row.category_id === null ? null : (this.categoryPathsById().get(row.category_id) ?? null),
     }),
-    { colId: 'kommentar', headerKey: 'transactions.colComment' },
-    { colId: 'flags', headerKey: 'transactions.colFlags', filter: 'numeric' },
+    { colId: 'comment', headerKey: 'transactions.colComment' },
+    colDef<TransactionRow, string>({
+      colId: 'pending',
+      headerKey: 'transactions.colPending',
+      valueGetter: (row) => (row.pending ? 'yes' : 'no'),
+      valueFormatter: (value) => this.i18n.t(value === 'yes' ? 'booleans.yes' : 'booleans.no'),
+    }),
     {
       // The column exists only to carry the id tie-break for `listOptions.defaultSort` below.
       colId: 'id',
@@ -152,7 +155,7 @@ export class TransactionsStore implements CategoryEditSource {
   readonly listOptions: DataTableOptions<TransactionRow> = {
     getRowId: (row) => row.id,
     defaultSort: [
-      { colId: 'valuta', order: 1 },
+      { colId: 'value_date', order: 1 },
       { colId: 'id', order: 1 },
     ],
     autoSizeStrategy: { type: 'fitCellContents' },
@@ -172,8 +175,8 @@ export class TransactionsStore implements CategoryEditSource {
     const search: string = this.search();
     if (range === null && excluded.size === 0 && search.trim() === '') return null;
     return (row: TransactionRow): boolean =>
-      !excluded.has(row.konto_id) &&
-      (range === null || isInRange(row.datum, range)) &&
+      !excluded.has(row.account_id) &&
+      (range === null || isInRange(row.booking_date, range)) &&
       quickFilterMatches(row, this.transactionColumns, search);
   });
 
@@ -226,13 +229,13 @@ export class TransactionsStore implements CategoryEditSource {
    */
   saveTransaction(row: TransactionRow, next: TransactionEditableFields): Observable<void> {
     const request: TransactionUpdateRequest = {
-      expected: { kommentar: row.kommentar, umsatztyp_id: row.umsatztyp_id },
+      expected: { comment: row.comment, category_id: row.category_id },
       next,
     };
     return this.api.updateTransaction(row.id, request).pipe(
       tap((): void => {
-        row.kommentar = next.kommentar;
-        row.umsatztyp_id = next.umsatztyp_id;
+        row.comment = next.comment;
+        row.category_id = next.category_id;
         this.revision.update((value: number) => value + 1);
       }),
     );
@@ -249,24 +252,24 @@ export class TransactionsStore implements CategoryEditSource {
   }
 
   /**
-   * Assigns one category (or none, when `umsatztypId` is null) to several stored transactions in a
-   * single request. Each item carries the row's current `kommentar` and `umsatztyp_id` as
+   * Assigns one category (or none, when `categoryId` is null) to several stored transactions in a
+   * single request. Each item carries the row's current `comment` and `category_id` as
    * `expected`, so a stale row makes the backend answer `409`. On success every row is mutated in
    * place and `revision` is bumped once, like `saveTransaction`. Errors propagate, and the rows
    * stay untouched.
    */
-  assignCategory(rows: readonly TransactionRow[], umsatztypId: number | null): Observable<void> {
+  assignCategory(rows: readonly TransactionRow[], categoryId: number | null): Observable<void> {
     if (rows.length === 0) throw new Error('assignCategory needs at least one transaction');
     const items: TransactionAssignItem[] = rows.map(
       (row: TransactionRow): TransactionAssignItem => ({
         id: row.id,
-        expected: { kommentar: row.kommentar, umsatztyp_id: row.umsatztyp_id },
+        expected: { comment: row.comment, category_id: row.category_id },
       }),
     );
-    const request: TransactionAssignRequest = { items, umsatztyp_id: umsatztypId };
+    const request: TransactionAssignRequest = { items, category_id: categoryId };
     return this.api.assignCategory(request).pipe(
       tap((): void => {
-        for (const row of rows) row.umsatztyp_id = umsatztypId;
+        for (const row of rows) row.category_id = categoryId;
         this.revision.update((value: number) => value + 1);
       }),
     );

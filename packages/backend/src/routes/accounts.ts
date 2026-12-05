@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import type { NextFunction, Request, Response } from 'express';
-import type { AccountRepository } from '../repositories/konto';
+import type { AccountRepository } from '../repositories/account';
 
 export interface AccountsRouterDeps {
   readonly accounts: AccountRepository;

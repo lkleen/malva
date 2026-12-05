@@ -26,7 +26,6 @@ import {
   type TaxDescription,
 } from '../../../core/tax/tax-i18n';
 import { TaxDescriptionComponent } from '../../../core/tax/tax-description/tax-description.component';
-import { toHexColor, toStoredColor } from '../../../core/utils/category-color';
 import {
   assignCategories,
   compileCategory,
@@ -57,11 +56,6 @@ export const CATEGORY_EDIT_TITLE_ID = 'category-edit-title';
 /** The name input; the opener focuses it when the dialog opens. */
 export const CATEGORY_EDIT_NAME_ID = 'category-edit-name';
 
-/** Hibiscus `umsatztyp.flags` bit 1 (`FLAG_SKIP_REPORTS`). */
-const FLAG_SKIP_REPORTS = 1;
-const TYPE_EXPENSE = 0;
-const TYPE_INCOME = 1;
-const TYPE_ANY = 2;
 /** The id of a category that is not stored yet. */
 const NEW_CATEGORY_ID = -1;
 const DEBOUNCE_MS = 300;
@@ -95,9 +89,9 @@ function nullIfEmpty(value: string | null): string | null {
   return value === null || value.trim() === '' ? null : value;
 }
 
-function typeChoiceOf(umsatztyp: number | null): TypeChoice {
-  if (umsatztyp === TYPE_EXPENSE) return 'expense';
-  if (umsatztyp === TYPE_INCOME) return 'income';
+function typeChoiceOf(kind: 'expense' | 'income' | null): TypeChoice {
+  if (kind === 'expense') return 'expense';
+  if (kind === 'income') return 'income';
   return 'any';
 }
 
@@ -106,10 +100,10 @@ function normalizeFields(fields: CategoryEditableFields): CategoryEditableFields
   return {
     ...fields,
     name: fields.name.trim(),
-    nummer: nullIfEmpty(fields.nummer),
+    number: nullIfEmpty(fields.number),
     pattern: nullIfEmpty(fields.pattern),
-    kommentar: nullIfEmpty(fields.kommentar),
-    konto_kategorie: nullIfEmpty(fields.konto_kategorie),
+    comment: nullIfEmpty(fields.comment),
+    account_category: nullIfEmpty(fields.account_category),
   };
 }
 
@@ -135,7 +129,7 @@ function descendantIds(categories: readonly CategoryRow[], rootId: number): Set<
 }
 
 /**
- * Creates or edits a category (Hibiscus `umsatztyp`), with a live preview of the transactions its
+ * Creates or edits a category (a `categories` row), with a live preview of the transactions its
  * pattern matches. Nothing is saved until Create / Apply. The preview recomputes 300 ms after the
  * last keystroke; the validity of the pattern is checked immediately.
  */
@@ -173,7 +167,6 @@ export class CategoryEditDialogComponent {
     return editableFieldsOf(this.data.category);
   })();
   private readonly baseline: CategoryEditableFields = normalizeFields(this.initial);
-  private readonly initialHex: string | null = toHexColor(this.initial.color);
 
   protected readonly titleId: string = CATEGORY_EDIT_TITLE_ID;
   protected readonly nameId: string = CATEGORY_EDIT_NAME_ID;
@@ -186,17 +179,15 @@ export class CategoryEditDialogComponent {
   protected readonly name = signal<string>(this.initial.name);
   protected readonly parentId = signal<number | null>(this.initial.parent_id);
   protected readonly pattern = signal<string>(this.initial.pattern ?? '');
-  protected readonly isRegex = signal<boolean>(this.initial.isregex === 1);
-  protected readonly typeChoice = signal<TypeChoice>(typeChoiceOf(this.initial.umsatztyp));
-  protected readonly accountId = signal<number | null>(this.initial.konto_id);
-  protected readonly accountCategory = signal<string>(this.initial.konto_kategorie ?? '');
-  protected readonly number = signal<string>(this.initial.nummer ?? '');
-  protected readonly customColor = signal<boolean>(this.initial.customcolor === 1);
-  protected readonly colorHex = signal<string>(this.initialHex ?? FALLBACK_COLOR);
-  protected readonly comment = signal<string>(this.initial.kommentar ?? '');
-  protected readonly skipReports = signal<boolean>(
-    ((this.initial.flags ?? 0) & FLAG_SKIP_REPORTS) !== 0,
-  );
+  protected readonly isRegex = signal<boolean>(this.initial.is_regex);
+  protected readonly typeChoice = signal<TypeChoice>(typeChoiceOf(this.initial.kind));
+  protected readonly accountId = signal<number | null>(this.initial.account_id);
+  protected readonly accountCategory = signal<string>(this.initial.account_category ?? '');
+  protected readonly number = signal<string>(this.initial.number ?? '');
+  protected readonly customColor = signal<boolean>(this.initial.color !== null);
+  protected readonly colorHex = signal<string>(this.initial.color ?? FALLBACK_COLOR);
+  protected readonly comment = signal<string>(this.initial.comment ?? '');
+  protected readonly skipReports = signal<boolean>(this.initial.skip_in_reports);
 
   /**
    * The tag stored when the dialog opened, captured once as soon as the tags are known (`undefined`
@@ -306,41 +297,20 @@ export class CategoryEditDialogComponent {
   /** The form as the fields that would be saved. */
   protected readonly draft = computed<CategoryEditableFields>(() => {
     const hex: string = this.colorHex();
-    const regex: boolean = this.isRegex();
     const customColor: boolean = this.customColor();
-    const skip: boolean = this.skipReports();
     const type: TypeChoice = this.typeChoice();
-    const initial: CategoryEditableFields = this.initial;
     return {
       name: this.name().trim(),
-      nummer: nullIfEmpty(this.number()),
+      number: nullIfEmpty(this.number()),
       pattern: nullIfEmpty(this.pattern()),
-      // A flag or colour the user did not touch keeps its stored value (NULL stays NULL).
-      isregex: regex === (initial.isregex === 1) ? initial.isregex : regex ? 1 : 0,
-      umsatztyp:
-        type === typeChoiceOf(initial.umsatztyp)
-          ? initial.umsatztyp
-          : type === 'expense'
-            ? TYPE_EXPENSE
-            : type === 'income'
-              ? TYPE_INCOME
-              : TYPE_ANY,
+      is_regex: this.isRegex(),
+      kind: type === 'expense' ? 'expense' : type === 'income' ? 'income' : null,
       parent_id: this.parentId(),
-      color:
-        hex === (this.initialHex ?? FALLBACK_COLOR) && (initial.color !== null || !customColor)
-          ? initial.color
-          : toStoredColor(hex),
-      customcolor:
-        customColor === (initial.customcolor === 1) ? initial.customcolor : customColor ? 1 : 0,
-      kommentar: nullIfEmpty(this.comment()),
-      konto_id: this.accountId(),
-      konto_kategorie: nullIfEmpty(this.accountCategory()),
-      flags:
-        skip === (((initial.flags ?? 0) & FLAG_SKIP_REPORTS) !== 0)
-          ? initial.flags
-          : skip
-            ? (initial.flags ?? 0) | FLAG_SKIP_REPORTS
-            : (initial.flags ?? 0) & ~FLAG_SKIP_REPORTS,
+      color: customColor ? hex : null,
+      comment: nullIfEmpty(this.comment()),
+      account_id: this.accountId(),
+      account_category: nullIfEmpty(this.accountCategory()),
+      skip_in_reports: this.skipReports(),
     };
   });
 
@@ -391,28 +361,28 @@ export class CategoryEditDialogComponent {
       valueGetter: (row: PreviewRow) => this.statusLabel(row),
     }),
     colDef<PreviewRow, string>({
-      colId: 'valuta',
+      colId: 'value_date',
       headerKey: 'transactions.colValuta',
       filter: 'date',
-      valueGetter: (row: PreviewRow) => row.transaction.valuta,
+      valueGetter: (row: PreviewRow) => row.transaction.value_date,
     }),
     colDef<PreviewRow, number>({
-      colId: 'betrag',
+      colId: 'amount',
       headerKey: 'transactions.colAmount',
       cellRenderer: 'amount',
       align: 'end',
       filter: 'numeric',
-      valueGetter: (row: PreviewRow) => row.transaction.betrag,
+      valueGetter: (row: PreviewRow) => row.transaction.amount,
     }),
     colDef<PreviewRow, string | null>({
-      colId: 'empfaenger_name',
+      colId: 'counterparty_name',
       headerKey: 'transactions.colRecipient',
-      valueGetter: (row: PreviewRow) => row.transaction.empfaenger_name,
+      valueGetter: (row: PreviewRow) => row.transaction.counterparty_name,
     }),
     colDef<PreviewRow, string | null>({
-      colId: 'zweck',
-      headerKey: 'transactions.colPurpose1',
-      valueGetter: (row: PreviewRow) => row.transaction.zweck,
+      colId: 'purpose',
+      headerKey: 'transactions.colPurpose',
+      valueGetter: (row: PreviewRow) => row.transaction.purpose,
     }),
     colDef<PreviewRow, string>({
       colId: 'account',
@@ -423,9 +393,9 @@ export class CategoryEditDialogComponent {
       colId: 'stored',
       headerKey: 'transactions.colCategory',
       valueGetter: (row: PreviewRow) =>
-        row.transaction.umsatztyp_id === null
+        row.transaction.category_id === null
           ? null
-          : (this.source.categoryPathsById().get(row.transaction.umsatztyp_id) ?? null),
+          : (this.source.categoryPathsById().get(row.transaction.category_id) ?? null),
     }),
     {
       colId: 'id',
@@ -438,7 +408,7 @@ export class CategoryEditDialogComponent {
   protected readonly options: DataTableOptions<PreviewRow> = {
     getRowId: (row: PreviewRow) => row.transaction.id,
     defaultSort: [
-      { colId: 'valuta', order: -1 },
+      { colId: 'value_date', order: -1 },
       { colId: 'id', order: -1 },
     ],
     autoSizeStrategy: { type: 'fitCellContents' },
@@ -532,7 +502,7 @@ export class CategoryEditDialogComponent {
   }
 
   // `DataTableCellContext` hands values and rows as `unknown`/`Row`; the renderers are only wired
-  // to the `betrag` column (number) and the `status` column.
+  // to the `amount` column (number) and the `status` column.
   protected asAmount(value: unknown): number | null {
     if (value === null || typeof value === 'number') return value;
     throw new Error(`amount cell expects number | null, got ${typeof value}`);
@@ -595,8 +565,8 @@ export class CategoryEditDialogComponent {
   }
 
   private accountLabelOf(transaction: TransactionRow): string {
-    const account: AccountRow | undefined = this.source.accountsById().get(transaction.konto_id);
-    if (!account) throw new Error(`account ${transaction.konto_id} is not loaded`);
+    const account: AccountRow | undefined = this.source.accountsById().get(transaction.account_id);
+    if (!account) throw new Error(`account ${transaction.account_id} is not loaded`);
     return accountLabel(account);
   }
 
@@ -607,8 +577,8 @@ export class CategoryEditDialogComponent {
     if (fields.pattern === null) return { kind: 'noPattern' };
     const accountsById: ReadonlyMap<number, AccountRow> = this.source.accountsById();
     const hits: TransactionRow[] = this.source.transactions().filter((t: TransactionRow) => {
-      const account: AccountRow | undefined = accountsById.get(t.konto_id);
-      if (!account) throw new Error(`account ${t.konto_id} of transaction ${t.id} is not loaded`);
+      const account: AccountRow | undefined = accountsById.get(t.account_id);
+      if (!account) throw new Error(`account ${t.account_id} of transaction ${t.id} is not loaded`);
       return matchesCategory(compiled, t, account);
     });
     const categories: CategoryRow[] = [
@@ -623,13 +593,13 @@ export class CategoryEditDialogComponent {
     const paths: ReadonlyMap<number, string> = this.source.categoryPathsById();
     const pathOf = (id: number): string => paths.get(id) ?? String(id);
     const rows: PreviewRow[] = hits.map((transaction: TransactionRow): PreviewRow => {
-      if (transaction.umsatztyp_id !== null) {
-        return transaction.umsatztyp_id === draft.id
+      if (transaction.category_id !== null) {
+        return transaction.category_id === draft.id
           ? { transaction, status: 'storedHere', otherPath: null }
           : {
               transaction,
               status: 'storedElsewhere',
-              otherPath: pathOf(transaction.umsatztyp_id),
+              otherPath: pathOf(transaction.category_id),
             };
       }
       const assigned: CategoryRow | null | undefined = assignment.byTransactionId.get(

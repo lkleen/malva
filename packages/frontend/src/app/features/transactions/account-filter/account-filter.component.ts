@@ -62,7 +62,7 @@ export class AccountFilterComponent {
       return this.accounts().map((account: AccountRow): AccountFilterItem => ({
         id: account.id,
         label: accountLabel(account),
-        number: account.iban ?? account.kontonummer,
+        number: account.iban ?? account.account_number,
         checked: !excluded.has(account.id),
       }));
     },

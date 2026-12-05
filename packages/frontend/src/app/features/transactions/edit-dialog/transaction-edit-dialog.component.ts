@@ -57,19 +57,19 @@ export class TransactionEditDialogComponent {
 
   // The values the dialog started from; "unchanged" is measured against these.
   private readonly initial: TransactionEditableFields = {
-    kommentar: normalizeComment(this.row.kommentar),
-    umsatztyp_id: this.row.umsatztyp_id,
+    comment: normalizeComment(this.row.comment),
+    category_id: this.row.category_id,
   };
 
-  protected readonly comment = signal<string>(this.row.kommentar ?? '');
-  protected readonly categoryId = signal<number | null>(this.row.umsatztyp_id);
+  protected readonly comment = signal<string>(this.row.comment ?? '');
+  protected readonly categoryId = signal<number | null>(this.row.category_id);
   protected readonly saving = signal<boolean>(false);
   protected readonly error = signal<SaveError | null>(null);
 
   protected readonly changed = computed<boolean>(
     () =>
-      normalizeComment(this.comment()) !== this.initial.kommentar ||
-      this.categoryId() !== this.initial.umsatztyp_id,
+      normalizeComment(this.comment()) !== this.initial.comment ||
+      this.categoryId() !== this.initial.category_id,
   );
   protected readonly canSave = computed<boolean>(
     () => this.changed() && !this.saving() && this.error() !== 'conflict',
@@ -107,8 +107,8 @@ export class TransactionEditDialogComponent {
     if (this.saving()) return;
     if (!this.canSave()) throw new Error('nothing to save');
     const next: TransactionEditableFields = {
-      kommentar: normalizeComment(this.comment()),
-      umsatztyp_id: this.categoryId(),
+      comment: normalizeComment(this.comment()),
+      category_id: this.categoryId(),
     };
     this.saving.set(true);
     this.error.set(null);

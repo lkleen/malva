@@ -1,43 +1,41 @@
 import type { TaxTagCode, TaxTagUpdate } from './tax-tags';
 
 /**
- * One row of Hibiscus's `umsatztyp` table exactly as `GET /api/categories` serves it: the selected
- * columns under their DB names, unmodified.
+ * One row of the `categories` table exactly as `GET /api/categories` serves it: the columns under
+ * their DB names, unmodified.
  *
- * The DB layout is fixed for compatibility with the desktop client and this type mirrors it
- * one-to-one — the API neither renames nor derives anything. The UI never shows a column name,
- * every visible label comes from the translations.
+ * This type mirrors the table one-to-one — the API neither renames nor derives anything. The UI
+ * never shows a column name, every visible label comes from the translations.
  *
  * Declared here once and imported by both packages; never re-declare it on either side.
  */
 export interface CategoryRow {
   id: number;
   name: string;
-  /** Foreign key to category account (nullable). */
-  nummer: string | null;
-  /** Pattern for automatic categorization (nullable). */
-  pattern: string | null;
-  /** Non-zero (true) only when `pattern` is a regular expression; otherwise null or 0. */
-  isregex: number | null;
-  /** 0 = expense, 1 = income, 2 or null = any. */
-  umsatztyp: number | null;
   /** Self-reference forming the category tree; null if root. */
   parent_id: number | null;
-  /** Color stored as "r,g,b" (three integers) or "#rrggbb" (older format); only shown when `customcolor === 1`. */
+  /** Optional number; the first key of the matching and report order (`number`, then `name`). */
+  number: string | null;
+  /** Pattern for automatic categorization (nullable). */
+  pattern: string | null;
+  /** `true` when `pattern` is a regular expression (full match); otherwise a comma-separated list. */
+  is_regex: boolean;
+  /** Which transactions the category takes: expenses, income, or `null` = any. */
+  kind: CategoryKind | null;
+  /** The category's own colour as `#rrggbb`; `null` = none. */
   color: string | null;
-  /** Non-zero (true, 1) only when a custom color is set; otherwise null or 0. */
-  customcolor: number | null;
-  /** Category note or comment (nullable). */
-  kommentar: string | null;
-  /** Foreign key to account (nullable). */
-  konto_id: number | null;
-  /** Account-specific category label (nullable). */
-  konto_kategorie: string | null;
-  /** Bitfield: bit 1 set means skip in reports. */
-  flags: number | null;
+  comment: string | null;
+  /** Limits the category to one account (nullable). */
+  account_id: number | null;
+  /** Limits the category to accounts of this account category (nullable). */
+  account_category: string | null;
+  /** The category, its descendants and their transactions are left out of reports. */
+  skip_in_reports: boolean;
 }
 
-/** Every `umsatztyp` column except the id: what `POST`/`PUT /api/categories` write. */
+export type CategoryKind = 'expense' | 'income';
+
+/** Every category column except the id: what `POST`/`PUT /api/categories` write. */
 export type CategoryEditableFields = Omit<CategoryRow, 'id'>;
 
 /**

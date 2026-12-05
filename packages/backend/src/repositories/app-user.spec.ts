@@ -1,226 +1,324 @@
-import type { Pool } from 'mysql2/promise';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('../db/pool', () => ({ getAppPool: vi.fn() }));
-
-import { getAppPool } from '../db/pool';
-import { ensureAppUserTable, MysqlAppUserRepository } from './app-user';
-import type { AppUserDatabaseRecord, AppUserKeyRecord } from './app-user';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createTestAppDb } from '../db/test-db';
+import type { Db } from '../db/database';
+import { PostgresAppUserRepository } from './app-user';
 import { DuplicateKeyError } from './repository-errors';
 
-const repo: MysqlAppUserRepository = new MysqlAppUserRepository();
+describe('PostgresAppUserRepository', () => {
+  let appDb: Db;
+  let repo: PostgresAppUserRepository;
 
-let pool: { query: ReturnType<typeof vi.fn> };
+  const secret = {
+    ciphertext: Buffer.from('ciphertext'),
+    iv: Buffer.from('iv12345678901234'),
+    tag: Buffer.from('tag1234567890123'),
+  };
 
-const secret = { ciphertext: Buffer.from('c'), iv: Buffer.from('i'), tag: Buffer.from('t') };
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  pool = { query: vi.fn().mockResolvedValue([[]]) };
-  vi.mocked(getAppPool).mockReturnValue(pool as unknown as Pool);
-});
-
-describe('app-user repository', () => {
-  it('creates hf_app_user with the database and the key columns on the app pool', async () => {
-    await ensureAppUserTable();
-
-    const sql: string = pool.query.mock.calls[0]![0];
-    expect(sql).toContain('CREATE TABLE IF NOT EXISTS hf_app_user');
-    for (const column of [
-      'username VARCHAR(255) NOT NULL',
-      'db_password_ciphertext',
-      'db_version INT NOT NULL DEFAULT 0',
-      "key_mode ENUM('manual', 'memory', 'stored') NULL",
-      'key_check VARBINARY(32) NULL',
-      'key_wrapped_ciphertext',
-      'PRIMARY KEY (username)',
-      'UNIQUE KEY uq_hf_app_user_database (db_host, db_port, db_name)',
-    ]) {
-      expect(sql).toContain(column);
-    }
+  beforeEach(async () => {
+    appDb = await createTestAppDb();
+    repo = new PostgresAppUserRepository(appDb);
   });
 
-  it('adds the unique key to an existing table only when it is missing', async () => {
-    await ensureAppUserTable();
-    expect(pool.query.mock.calls[1]![0]).toContain('information_schema.STATISTICS');
-    expect(pool.query.mock.calls[2]![0]).toContain('ALTER TABLE hf_app_user ADD UNIQUE KEY');
-
-    pool.query.mockReset();
-    pool.query
-      .mockResolvedValueOnce([{}])
-      .mockResolvedValueOnce([[{ INDEX_NAME: 'uq_hf_app_user_database' }]]);
-    await ensureAppUserTable();
-    expect(pool.query).toHaveBeenCalledTimes(2);
+  afterEach(async () => {
+    await appDb.close();
   });
 
-  it('finds another user on the same database, host lower-cased', async () => {
-    pool.query.mockResolvedValueOnce([[{ username: 'bob' }]]);
-    const settings = { host: 'Hibiscus-DB', port: 3306, name: 'x', user: 'u' };
+  describe('getDatabase', () => {
+    it('returns null when the user has no database configured', async () => {
+      const record = await repo.getDatabase('alice');
 
-    expect(await repo.isDatabaseUsedByOther('alice', settings)).toBe(true);
-    expect(pool.query.mock.calls[0]![1]).toEqual(['alice', 'hibiscus-db', 3306, 'x']);
-    expect(await repo.isDatabaseUsedByOther('alice', settings)).toBe(false);
-  });
-
-  it('maps a stored row to the settings, encrypted password and version', async () => {
-    pool.query.mockResolvedValue([
-      [
-        {
-          db_host: 'hibiscus-db',
-          db_port: 3306,
-          db_name: 'alice',
-          db_user: 'alice',
-          db_password_ciphertext: secret.ciphertext,
-          db_password_iv: secret.iv,
-          db_password_tag: secret.tag,
-          db_version: 4,
-        },
-      ],
-    ]);
-
-    const record: AppUserDatabaseRecord | null = await repo.getDatabase('alice');
-
-    expect(record).toEqual({
-      settings: { host: 'hibiscus-db', port: 3306, name: 'alice', user: 'alice' },
-      password: secret,
-      version: 4,
-    });
-    expect(pool.query.mock.calls[0]![0]).toContain('db_host IS NOT NULL');
-    expect(pool.query.mock.calls[0]![1]).toEqual(['alice']);
-  });
-
-  it('answers null for a user without a database', async () => {
-    expect(await repo.getDatabase('carol')).toBeNull();
-  });
-
-  it('creates the row, then updates it and raises the version', async () => {
-    await repo.saveDatabase({
-      username: 'alice',
-      settings: { host: 'hibiscus-db', port: 3306, name: 'alice', user: 'alice' },
-      password: secret,
+      expect(record).toBeNull();
     });
 
-    expect(pool.query.mock.calls[0]![0]).toContain('INSERT IGNORE INTO hf_app_user');
-    const sql: string = pool.query.mock.calls[1]![0];
-    expect(sql).not.toContain('ON DUPLICATE KEY');
-    expect(sql).toContain('db_version = db_version + 1');
-    expect(pool.query.mock.calls[1]![1]).toEqual([
-      'hibiscus-db',
-      3306,
-      'alice',
-      'alice',
-      secret.ciphertext,
-      secret.iv,
-      secret.tag,
-      'alice',
-    ]);
-  });
+    it('returns the user database settings with encrypted password', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        [
+          'alice',
+          'hibiscus-db',
+          3306,
+          'alice_db',
+          'alice',
+          secret.ciphertext,
+          secret.iv,
+          secret.tag,
+          5,
+        ],
+      );
 
-  it('throws DuplicateKeyError when another user saved the same database', async () => {
-    const duplicate: Error & { code?: string } = Object.assign(new Error('Duplicate entry'), {
-      code: 'ER_DUP_ENTRY',
+      const record = await repo.getDatabase('alice');
+
+      expect(record).toEqual({
+        settings: {
+          host: 'hibiscus-db',
+          port: 3306,
+          name: 'alice_db',
+          user: 'alice',
+        },
+        password: {
+          // PGlite returns Uint8Array instead of Buffer
+          ciphertext: expect.any(Uint8Array),
+          iv: expect.any(Uint8Array),
+          tag: expect.any(Uint8Array),
+        },
+        version: 5,
+      });
+      // Verify the binary data matches
+      expect(Buffer.from(record!.password.ciphertext)).toEqual(secret.ciphertext);
+      expect(Buffer.from(record!.password.iv)).toEqual(secret.iv);
+      expect(Buffer.from(record!.password.tag)).toEqual(secret.tag);
     });
-    pool.query.mockResolvedValueOnce([{}]).mockRejectedValueOnce(duplicate);
-    const settings = { host: 'hibiscus-db', port: 3306, name: 'alice', user: 'alice' };
-
-    const error: unknown = await repo
-      .saveDatabase({ username: 'alice', settings, password: secret })
-      .catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(DuplicateKeyError);
-    expect((error as DuplicateKeyError).cause).toBe(duplicate);
   });
 
-  it('lists the users with a database', async () => {
-    pool.query.mockResolvedValue([[{ username: 'alice' }, { username: 'bob' }]]);
+  describe('isDatabaseUsedByOther', () => {
+    it('returns false when no other user has the same database', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
 
-    expect(await repo.listUsersWithDatabase()).toEqual(['alice', 'bob']);
+      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+        host: 'host-b',
+        port: 5432,
+        name: 'db-b',
+        user: 'bob',
+      });
+
+      expect(isUsed).toBe(false);
+    });
+
+    it('returns true when another user has the same database', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        [
+          'alice',
+          'shared-host',
+          5432,
+          'shared-db',
+          'alice',
+          secret.ciphertext,
+          secret.iv,
+          secret.tag,
+          0,
+        ],
+      );
+
+      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+        host: 'shared-host',
+        port: 5432,
+        name: 'shared-db',
+        user: 'bob',
+      });
+
+      expect(isUsed).toBe(true);
+    });
+
+    it('compares host case-insensitively', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'Hibiscus-DB', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
+
+      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+        host: 'hibiscus-db',
+        port: 5432,
+        name: 'db',
+        user: 'bob',
+      });
+
+      expect(isUsed).toBe(true);
+    });
+
+    it('returns false when the same user has the database', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
+
+      const isUsed = await repo.isDatabaseUsedByOther('alice', {
+        host: 'host',
+        port: 5432,
+        name: 'db',
+        user: 'alice',
+      });
+
+      expect(isUsed).toBe(false);
+    });
   });
 
-  it('maps the key columns, with the wrapped key only when stored', async () => {
-    const check: Buffer = Buffer.alloc(32, 1);
-    pool.query.mockResolvedValueOnce([
-      [
-        {
-          key_mode: 'stored',
-          key_check: check,
-          key_wrapped_ciphertext: secret.ciphertext,
-          key_wrapped_iv: secret.iv,
-          key_wrapped_tag: secret.tag,
+  describe('saveDatabase', () => {
+    it('creates a new user database row with version 0', async () => {
+      await repo.saveDatabase({
+        username: 'alice',
+        settings: {
+          host: 'localhost',
+          port: 5432,
+          name: 'alice_db',
+          user: 'alice',
         },
-      ],
-    ]);
-    pool.query.mockResolvedValueOnce([
-      [
-        {
-          key_mode: 'manual',
-          key_check: check,
-          key_wrapped_ciphertext: null,
-          key_wrapped_iv: null,
-          key_wrapped_tag: null,
+        password: secret,
+      });
+
+      const rows = await appDb.query<{ username: string; db_host: string; db_version: number }>(
+        'SELECT username, db_host, db_version FROM app_users WHERE username = $1',
+        ['alice'],
+      );
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toEqual({
+        username: 'alice',
+        db_host: 'localhost',
+        db_version: 0,
+      });
+    });
+
+    it('updates an existing user database row and increments version', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'old-host', 5432, 'old-db', 'alice', secret.ciphertext, secret.iv, secret.tag, 3],
+      );
+
+      await repo.saveDatabase({
+        username: 'alice',
+        settings: {
+          host: 'new-host',
+          port: 5433,
+          name: 'new-db',
+          user: 'alice',
         },
-      ],
-    ]);
+        password: secret,
+      });
 
-    expect(await repo.getKey('alice')).toEqual({ mode: 'stored', check, wrapped: secret });
-    expect(await repo.getKey('alice')).toEqual({ mode: 'manual', check, wrapped: null });
+      const rows = await appDb.query<{ db_host: string; db_port: number; db_version: number }>(
+        'SELECT db_host, db_port, db_version FROM app_users WHERE username = $1',
+        ['alice'],
+      );
+
+      expect(rows[0]).toEqual({
+        db_host: 'new-host',
+        db_port: 5433,
+        db_version: 4,
+      });
+    });
+
+    it('stores the encrypted password fields', async () => {
+      await repo.saveDatabase({
+        username: 'alice',
+        settings: {
+          host: 'localhost',
+          port: 5432,
+          name: 'alice_db',
+          user: 'alice',
+        },
+        password: secret,
+      });
+
+      const rows = await appDb.query<{
+        db_password_ciphertext: Uint8Array;
+        db_password_iv: Uint8Array;
+        db_password_tag: Uint8Array;
+      }>(
+        'SELECT db_password_ciphertext, db_password_iv, db_password_tag FROM app_users WHERE username = $1',
+        ['alice'],
+      );
+
+      // PGlite returns Uint8Array; verify content matches
+      expect(Buffer.from(rows[0]!.db_password_ciphertext)).toEqual(secret.ciphertext);
+      expect(Buffer.from(rows[0]!.db_password_iv)).toEqual(secret.iv);
+      expect(Buffer.from(rows[0]!.db_password_tag)).toEqual(secret.tag);
+    });
+
+    it('throws DuplicateKeyError when another user has the same database', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        [
+          'alice',
+          'shared-host',
+          5432,
+          'shared-db',
+          'alice',
+          secret.ciphertext,
+          secret.iv,
+          secret.tag,
+          0,
+        ],
+      );
+
+      const promise = repo.saveDatabase({
+        username: 'bob',
+        settings: {
+          host: 'shared-host',
+          port: 5432,
+          name: 'shared-db',
+          user: 'bob',
+        },
+        password: secret,
+      });
+
+      await expect(promise).rejects.toThrow(DuplicateKeyError);
+    });
+
+    it('enforces case-insensitive uniqueness on host via the unique index', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'Shared-Host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
+
+      const promise = repo.saveDatabase({
+        username: 'bob',
+        settings: {
+          host: 'shared-host',
+          port: 5432,
+          name: 'db',
+          user: 'bob',
+        },
+        password: secret,
+      });
+
+      await expect(promise).rejects.toThrow(DuplicateKeyError);
+    });
   });
 
-  it('answers null without a key or without a row', async () => {
-    pool.query.mockResolvedValueOnce([[{ key_mode: null, key_check: null }]]);
+  describe('listUsersWithDatabase', () => {
+    it('returns every user with a database set up, ordered by username', async () => {
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['charlie', 'host-c', 5432, 'db-c', 'charlie', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
+      await appDb.execute(
+        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
+           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
+        ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
+      );
 
-    expect(await repo.getKey('alice')).toBeNull();
-    expect(await repo.getKey('carol')).toBeNull();
-  });
+      const users = await repo.listUsersWithDatabase();
 
-  const record: AppUserKeyRecord = { mode: 'memory', check: Buffer.alloc(32, 2), wrapped: null };
+      expect(users).toEqual(['alice', 'charlie']);
+    });
 
-  it('creates the first key only while none is configured', async () => {
-    pool.query
-      .mockResolvedValueOnce([{}])
-      .mockResolvedValueOnce([{ affectedRows: 1 }])
-      .mockResolvedValueOnce([{}])
-      .mockResolvedValueOnce([{ affectedRows: 0 }]);
+    it('returns an empty array when no users have a database', async () => {
+      const users = await repo.listUsersWithDatabase();
 
-    expect(await repo.createKey('alice', record)).toBe(true);
-    expect(await repo.createKey('alice', record)).toBe(false);
-    expect(pool.query.mock.calls[0]![0]).toContain('INSERT IGNORE INTO hf_app_user');
-    expect(pool.query.mock.calls[1]![0]).toContain('key_mode IS NULL');
-    expect(pool.query.mock.calls[1]![1]).toEqual([
-      'memory',
-      record.check,
-      null,
-      null,
-      null,
-      'alice',
-    ]);
-  });
-
-  it('updates the key only while it holds the expected check value', async () => {
-    const expectedCheck: Buffer = Buffer.alloc(32, 3);
-    pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
-    await repo.updateKey('alice', { expectedCheck, next: record });
-    expect(pool.query.mock.calls[0]![0]).toContain('key_check = ?');
-    expect(pool.query.mock.calls[0]![1]).toEqual([
-      'memory',
-      record.check,
-      null,
-      null,
-      null,
-      'alice',
-      expectedCheck,
-    ]);
-
-    pool.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
-    await expect(repo.updateKey('alice', { expectedCheck, next: record })).rejects.toThrow(
-      'changed',
-    );
-  });
-
-  it('deletes the key columns', async () => {
-    await repo.deleteKey('alice');
-
-    const sql: string = pool.query.mock.calls[0]![0];
-    expect(sql).toContain('key_mode = NULL');
-    expect(sql).toContain('key_wrapped_ciphertext = NULL');
+      expect(users).toEqual([]);
+    });
   });
 });

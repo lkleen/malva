@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatAllowedDbHost, isDbHostAllowed, loadConfig } from './config';
-import type { AllowedDbHost, Config, MariadbConfig } from './config';
+import type { AllowedDbHost, Config, LocalConfig, PostgresConfig } from './config';
 
 const BASE_ENV: Record<string, string> = {
   DB_HOST: 'localhost',
-  DB_PORT: '3306',
-  DB_NAME: 'hibiscus',
-  DB_USER: 'hibiscus',
+  DB_PORT: '5432',
+  DB_NAME: 'malva',
+  DB_USER: 'malva',
   DB_PASSWORD: 'password',
   PORT: '3000',
   AUTH_HEADER_USER: 'X-Forwarded-User',
   ALLOWED_USERS: 'alice@example.com',
   INTERNAL_PROXY_SECRET: 'secret',
-  BANK_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString('base64'),
-  ALLOWED_DB_HOSTS: 'hibiscus-db',
-  DATA_SOURCE: 'mariadb',
+  CREDENTIALS_KEY: Buffer.alloc(32, 7).toString('base64'),
+  ALLOWED_DB_HOSTS: 'user-db',
+  DATA_SOURCE: 'postgres',
 };
 
 const originalEnv: NodeJS.ProcessEnv = process.env;
@@ -26,28 +26,47 @@ function withEnv(overrides: Record<string, string | undefined>): void {
   );
 }
 
-function loadMariadbConfig(): MariadbConfig {
+function loadPostgresConfig(): PostgresConfig {
   const config: Config = loadConfig();
-  if (config.DATA_SOURCE !== 'mariadb') throw new Error(`Loaded ${config.DATA_SOURCE} config`);
+  if (config.DATA_SOURCE !== 'postgres') throw new Error(`Loaded ${config.DATA_SOURCE} config`);
   return config;
 }
+
+/** The environment of `DATA_SOURCE=local`: none of the postgres values. */
+const LOCAL_ENV: Record<string, string | undefined> = {
+  DATA_SOURCE: 'local',
+  LOCAL_DB_DIR: '/var/lib/malva',
+  DB_HOST: undefined,
+  DB_PORT: undefined,
+  DB_NAME: undefined,
+  DB_USER: undefined,
+  DB_PASSWORD: undefined,
+  ALLOWED_DB_HOSTS: undefined,
+  CREDENTIALS_KEY: undefined,
+};
 
 afterEach(() => {
   process.env = originalEnv;
 });
 
 describe('loadConfig DATA_SOURCE', () => {
-  it('requires the database values for mariadb', () => {
+  it('requires the database values for postgres', () => {
     withEnv({});
 
-    const config: MariadbConfig = loadMariadbConfig();
+    const config: PostgresConfig = loadPostgresConfig();
 
     expect(config.DB_HOST).toBe('localhost');
-    expect(config.DB_PORT).toBe(3306);
+    expect(config.DB_PORT).toBe(5432);
   });
 
-  it.each(['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'ALLOWED_DB_HOSTS'])(
-    'fails startup for mariadb without %s',
+  it('defaults DB_PORT to 5432 for postgres', () => {
+    withEnv({ DB_PORT: undefined });
+
+    expect(loadPostgresConfig().DB_PORT).toBe(5432);
+  });
+
+  it.each(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'ALLOWED_DB_HOSTS', 'CREDENTIALS_KEY'])(
+    'fails startup for postgres without %s',
     (name: string) => {
       withEnv({ [name]: undefined });
 
@@ -70,36 +89,58 @@ describe('loadConfig DATA_SOURCE', () => {
 
     expect(config.DATA_SOURCE).toBe('demo');
     expect(config).not.toHaveProperty('DB_PASSWORD');
+    expect(config).not.toHaveProperty('CREDENTIALS_KEY');
     expect(config.PORT).toBe(3000);
+  });
+
+  it('needs only LOCAL_DB_DIR for local, no database values and no server key', () => {
+    withEnv({ ...LOCAL_ENV, DB_PASSWORD: 'leftover' });
+
+    const config: Config = loadConfig();
+
+    expect(config.DATA_SOURCE).toBe('local');
+    expect((config as LocalConfig).LOCAL_DB_DIR).toBe('/var/lib/malva');
+    expect(config).not.toHaveProperty('DB_PASSWORD');
+  });
+
+  it('fails startup for local without LOCAL_DB_DIR', () => {
+    withEnv({ ...LOCAL_ENV, LOCAL_DB_DIR: undefined });
+
+    expect(() => loadConfig()).toThrow('Invalid environment variables');
+  });
+
+  it('fails startup for local with more than one allowed user', () => {
+    withEnv({ ...LOCAL_ENV, ALLOWED_USERS: 'alice@example.com,bob@example.com' });
+
+    expect(() => loadConfig()).toThrow('DATA_SOURCE=local requires exactly one ALLOWED_USERS');
   });
 
   it.each([
     ['missing', undefined],
     ['empty', ''],
-    ['unknown', 'postgres'],
+    ['unknown', 'mariadb'],
   ])('fails startup with a clear message when it is %s', (_label: string, value?: string) => {
     withEnv({ DATA_SOURCE: value });
 
-    expect(() => loadConfig()).toThrow('DATA_SOURCE is required and must be one of: mariadb, demo');
+    expect(() => loadConfig()).toThrow(
+      'DATA_SOURCE is required and must be one of: postgres, local, demo',
+    );
   });
 });
 
-describe('loadConfig bank sync values', () => {
+describe('loadConfig CREDENTIALS_KEY', () => {
   it('decodes the 32-byte credential key', () => {
     withEnv({});
 
-    const config: Config = loadConfig();
+    const config: PostgresConfig = loadPostgresConfig();
 
-    expect(config.BANK_CREDENTIALS_KEY.equals(Buffer.alloc(32, 7))).toBe(true);
+    expect(config.CREDENTIALS_KEY.equals(Buffer.alloc(32, 7))).toBe(true);
   });
 
   it.each([
-    ['BANK_CREDENTIALS_KEY missing', { BANK_CREDENTIALS_KEY: undefined }],
-    ['BANK_CREDENTIALS_KEY not base64', { BANK_CREDENTIALS_KEY: 'not base64!' }],
-    [
-      'BANK_CREDENTIALS_KEY 16 bytes',
-      { BANK_CREDENTIALS_KEY: Buffer.alloc(16).toString('base64') },
-    ],
+    ['CREDENTIALS_KEY missing', { CREDENTIALS_KEY: undefined }],
+    ['CREDENTIALS_KEY not base64', { CREDENTIALS_KEY: 'not base64!' }],
+    ['CREDENTIALS_KEY 16 bytes', { CREDENTIALS_KEY: Buffer.alloc(16).toString('base64') }],
   ])('fails startup when %s', (_label: string, overrides: Record<string, string | undefined>) => {
     withEnv(overrides);
 
@@ -109,18 +150,15 @@ describe('loadConfig bank sync values', () => {
 
 describe('loadConfig ALLOWED_DB_HOSTS', () => {
   it('parses `host` and `host:port` entries, lower-cased and trimmed', () => {
-    withEnv({ ALLOWED_DB_HOSTS: ' Hibiscus-DB , 10.0.0.5:3307,' });
+    withEnv({ ALLOWED_DB_HOSTS: ' User-DB , 10.0.0.5:5433,' });
 
-    const config: MariadbConfig = loadMariadbConfig();
+    const config: PostgresConfig = loadPostgresConfig();
 
     expect(config.ALLOWED_DB_HOSTS).toEqual([
-      { host: 'hibiscus-db', port: null },
-      { host: '10.0.0.5', port: 3307 },
+      { host: 'user-db', port: null },
+      { host: '10.0.0.5', port: 5433 },
     ]);
-    expect(config.ALLOWED_DB_HOSTS.map(formatAllowedDbHost)).toEqual([
-      'hibiscus-db',
-      '10.0.0.5:3307',
-    ]);
+    expect(config.ALLOWED_DB_HOSTS.map(formatAllowedDbHost)).toEqual(['user-db', '10.0.0.5:5433']);
   });
 
   it.each([

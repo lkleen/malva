@@ -6,9 +6,9 @@ import { account } from '../testing/transaction-fixture';
 import { AccountFilterComponent } from './account-filter.component';
 
 const ACCOUNTS: AccountRow[] = [
-  account({ id: 1, bezeichnung: 'Checking', iban: 'DE02120300000000202051' }),
-  account({ id: 2, bezeichnung: 'Savings', kontonummer: '87654321' }),
-  account({ id: 3, bezeichnung: null, name: 'Jane Doe' }),
+  account({ id: 1, label: 'Checking', iban: 'DE02120300000000202051' }),
+  account({ id: 2, label: 'Savings', account_number: '87654321' }),
+  account({ id: 3, label: null, holder_name: 'Jane Doe' }),
 ];
 
 describe('AccountFilterComponent', () => {

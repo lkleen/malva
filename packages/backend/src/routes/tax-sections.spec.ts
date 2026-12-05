@@ -105,7 +105,7 @@ describe('tax-sections router GET /', () => {
 
 describe('tax-sections router POST /', () => {
   it('returns 201 with the stored section', async () => {
-    vi.mocked(createTaxSection).mockResolvedValueOnce(section);
+    vi.mocked(createTaxSection).mockResolvedValueOnce(undefined);
 
     const response: HttpResponse = await send('POST', '/tax-sections', section);
 
@@ -113,12 +113,16 @@ describe('tax-sections router POST /', () => {
     expect(response.body).toEqual(section);
   });
 
-  it('trims the name', async () => {
-    vi.mocked(createTaxSection).mockResolvedValueOnce(section);
+  it('trims the name and answers the section as stored', async () => {
+    vi.mocked(createTaxSection).mockResolvedValueOnce(undefined);
 
-    await send('POST', '/tax-sections', { ...section, name: '  Werbungskosten ' });
+    const response: HttpResponse = await send('POST', '/tax-sections', {
+      ...section,
+      name: '  Werbungskosten ',
+    });
 
     expect(createTaxSection).toHaveBeenCalledWith(section);
+    expect(response.body).toEqual(section);
   });
 
   it.each([
@@ -154,13 +158,13 @@ describe('tax-sections router POST /', () => {
 });
 
 describe('tax-sections router PUT /:code', () => {
-  it('returns 204 and passes expected and next on', async () => {
+  it('returns 204 and passes the code with expected and next on', async () => {
     vi.mocked(updateTaxSection).mockResolvedValueOnce('updated');
 
     const response: HttpResponse = await send('PUT', '/tax-sections/St-WK', updateBody);
 
     expect(response.status).toBe(204);
-    expect(updateTaxSection).toHaveBeenCalledWith(updateBody.expected, updateBody.next);
+    expect(updateTaxSection).toHaveBeenCalledWith('St-WK', updateBody);
   });
 
   it('returns 400 when :code differs from expected.code', async () => {
@@ -191,7 +195,25 @@ describe('tax-sections router PUT /:code', () => {
     expect(response.body).toEqual({ error: 'conflict' });
   });
 
+  it('returns 409 conflict when the section is gone', async () => {
+    vi.mocked(updateTaxSection).mockResolvedValueOnce('not-found');
+
+    const response: HttpResponse = await send('PUT', '/tax-sections/St-WK', updateBody);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'conflict' });
+  });
+
   it('returns 409 duplicate when the new code is taken', async () => {
+    vi.mocked(updateTaxSection).mockResolvedValueOnce('duplicate');
+
+    const response: HttpResponse = await send('PUT', '/tax-sections/St-WK', updateBody);
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: 'duplicate' });
+  });
+
+  it('returns 409 duplicate when the repository throws DuplicateKeyError', async () => {
     vi.mocked(updateTaxSection).mockRejectedValueOnce(new DuplicateKeyError('Tax section'));
 
     const response: HttpResponse = await send('PUT', '/tax-sections/St-WK', updateBody);
@@ -203,14 +225,14 @@ describe('tax-sections router PUT /:code', () => {
 
 describe('tax-sections router DELETE /:code', () => {
   it('returns 204', async () => {
-    vi.mocked(deleteTaxSection).mockResolvedValueOnce(true);
+    vi.mocked(deleteTaxSection).mockResolvedValueOnce('deleted');
 
     expect((await send('DELETE', '/tax-sections/St-WK')).status).toBe(204);
     expect(deleteTaxSection).toHaveBeenCalledWith('St-WK');
   });
 
   it('returns 404 when missing', async () => {
-    vi.mocked(deleteTaxSection).mockResolvedValueOnce(false);
+    vi.mocked(deleteTaxSection).mockResolvedValueOnce('not-found');
 
     expect((await send('DELETE', '/tax-sections/St-WK')).status).toBe(404);
   });

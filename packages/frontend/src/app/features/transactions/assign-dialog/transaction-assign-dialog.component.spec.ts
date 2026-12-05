@@ -101,7 +101,7 @@ describe('TransactionAssignDialogComponent', () => {
     return httpMock.expectOne({ method: 'POST', url: '/api/transactions/assign-category' });
   }
 
-  const assigned: Partial<TransactionRow> = { id: 7, kommentar: 'Old note', umsatztyp_id: 2 };
+  const assigned: Partial<TransactionRow> = { id: 7, comment: 'Old note', category_id: 2 };
 
   it('shows the current category and focuses the search field', async () => {
     await setup(transaction(assigned));
@@ -120,15 +120,15 @@ describe('TransactionAssignDialogComponent', () => {
     await settle();
     const request: TestRequest = post();
     expect(request.request.body).toEqual({
-      items: [{ id: 7, expected: { kommentar: 'Old note', umsatztyp_id: 2 } }],
-      umsatztyp_id: 3,
+      items: [{ id: 7, expected: { comment: 'Old note', category_id: 2 } }],
+      category_id: 3,
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
 
     expect(document.querySelector('app-transaction-assign-dialog')).toBeNull();
-    expect(storeRow().umsatztyp_id).toBe(3);
-    expect(storeRow().kommentar).toBe('Old note');
+    expect(storeRow().category_id).toBe(3);
+    expect(storeRow().comment).toBe('Old note');
   });
 
   it('picking the current category does nothing', async () => {
@@ -148,16 +148,16 @@ describe('TransactionAssignDialogComponent', () => {
 
     button('No category').click();
     const request: TestRequest = post();
-    expect((request.request.body as { umsatztyp_id: unknown }).umsatztyp_id).toBeNull();
+    expect((request.request.body as { category_id: unknown }).category_id).toBeNull();
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
 
-    expect(storeRow().umsatztyp_id).toBeNull();
+    expect(storeRow().category_id).toBeNull();
     expect(document.querySelector('app-transaction-assign-dialog')).toBeNull();
   });
 
   it('"No category" is disabled when nothing is assigned', async () => {
-    await setup(transaction({ id: 7, umsatztyp_id: null }));
+    await setup(transaction({ id: 7, category_id: null }));
     await open();
 
     expect(dialog().querySelector('[role="status"]')?.textContent?.trim()).toBe('No category');
@@ -174,7 +174,7 @@ describe('TransactionAssignDialogComponent', () => {
 
     post().flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(storeRow().umsatztyp_id).toBe(3);
+    expect(storeRow().category_id).toBe(3);
   });
 
   it('a 409 shows the conflict message and blocks further picks', async () => {
@@ -191,7 +191,7 @@ describe('TransactionAssignDialogComponent', () => {
     treeRow('Living').click();
     await settle();
     httpMock.expectNone('/api/transactions/assign-category');
-    expect(storeRow().umsatztyp_id).toBe(2);
+    expect(storeRow().category_id).toBe(2);
   });
 
   it('another failure shows a generic message and allows a retry', async () => {
@@ -208,12 +208,12 @@ describe('TransactionAssignDialogComponent', () => {
     await settle();
     post().flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(storeRow().umsatztyp_id).toBe(3);
+    expect(storeRow().category_id).toBe(3);
   });
 
   describe('several rows', () => {
-    const rowA: TransactionRow = transaction({ id: 7, umsatztyp_id: 2, kommentar: 'A' });
-    const rowB: TransactionRow = transaction({ id: 8, umsatztyp_id: 3, kommentar: 'B' });
+    const rowA: TransactionRow = transaction({ id: 7, category_id: 2, comment: 'A' });
+    const rowB: TransactionRow = transaction({ id: 8, category_id: 3, comment: 'B' });
 
     it('shows the count and "Mixed categories" without a preselection', async () => {
       await setup(rowA, rowB);
@@ -236,22 +236,22 @@ describe('TransactionAssignDialogComponent', () => {
       const request: TestRequest = post();
       expect(request.request.body).toEqual({
         items: [
-          { id: 7, expected: { kommentar: 'A', umsatztyp_id: 2 } },
-          { id: 8, expected: { kommentar: 'B', umsatztyp_id: 3 } },
+          { id: 7, expected: { comment: 'A', category_id: 2 } },
+          { id: 8, expected: { comment: 'B', category_id: 3 } },
         ],
-        umsatztyp_id: 1,
+        category_id: 1,
       });
       expect(onAssigned).not.toHaveBeenCalled();
       request.flush(null, { status: 204, statusText: 'No Content' });
       await settle();
       expect(onAssigned).toHaveBeenCalledTimes(1);
-      expect(storeRow(0).umsatztyp_id).toBe(1);
-      expect(storeRow(1).umsatztyp_id).toBe(1);
+      expect(storeRow(0).category_id).toBe(1);
+      expect(storeRow(1).category_id).toBe(1);
       expect(document.querySelector('app-transaction-assign-dialog')).toBeNull();
     });
 
     it('picking the category all rows share does nothing', async () => {
-      await setup(transaction({ id: 7, umsatztyp_id: 2 }), transaction({ id: 8, umsatztyp_id: 2 }));
+      await setup(transaction({ id: 7, category_id: 2 }), transaction({ id: 8, category_id: 2 }));
       await open(undefined, 2);
       expect(dialog().querySelector('[role="status"]')?.textContent?.trim()).toBe('Living / Rent');
       treeRow('Rent').click();
@@ -274,7 +274,7 @@ describe('TransactionAssignDialogComponent', () => {
         '1 of the selected transactions were changed elsewhere',
       );
       expect(onAssigned).not.toHaveBeenCalled();
-      expect(storeRow(0).umsatztyp_id).toBe(2);
+      expect(storeRow(0).category_id).toBe(2);
     });
   });
 

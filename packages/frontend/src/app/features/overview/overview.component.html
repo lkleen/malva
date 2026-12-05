@@ -13,9 +13,9 @@
         <p class="overview__empty">{{ i18n.t('overview.noBalances') }}</p>
       } @else {
         <ul class="balance-list">
-          @for (balance of balancesByCurrency(); track balance.waehrung) {
+          @for (balance of balancesByCurrency(); track balance.currency) {
             <li class="balance-list__item">
-              <span class="balance-list__currency">{{ balance.waehrung }}</span>
+              <span class="balance-list__currency">{{ balance.currency }}</span>
               <span
                 class="amount amount--xl"
                 [class.amount--negative]="isNegative(balance.total)"
@@ -52,14 +52,14 @@
                 @if (account.iban) {
                   <span class="account-card__number">{{ account.iban }}</span>
                 }
-                @if (account.saldo !== null) {
+                @if (account.balance !== null) {
                   <span
                     class="account-card__balance amount"
-                    [class.amount--negative]="isNegative(account.saldo)"
-                    [class.amount--positive]="isPositive(account.saldo)"
+                    [class.amount--negative]="isNegative(account.balance)"
+                    [class.amount--positive]="isPositive(account.balance)"
                   >
-                    {{ account.saldo | number: '1.2-2' : locale() }}
-                    {{ account.waehrung }}
+                    {{ account.balance | number: '1.2-2' : locale() }}
+                    {{ account.currency }}
                   </span>
                 } @else {
                   <span class="account-card__balance account-card__balance--empty">—</span>
@@ -118,16 +118,16 @@
         <div class="transaction-list">
           @for (transaction of recentRows(); track transaction.id) {
             <a [routerLink]="['/', locale(), 'transactions']" class="transaction-list__item">
-              <span class="transaction-list__date">{{ transaction.valuta }}</span>
+              <span class="transaction-list__date">{{ transaction.value_date }}</span>
               <span class="transaction-list__counterparty">
                 {{ counterpartyOrPurpose(transaction) }}
               </span>
               <span
                 class="transaction-list__amount amount"
-                [class.amount--negative]="isNegative(transaction.betrag)"
-                [class.amount--positive]="isPositive(transaction.betrag)"
+                [class.amount--negative]="isNegative(transaction.amount)"
+                [class.amount--positive]="isPositive(transaction.amount)"
               >
-                {{ transaction.betrag | number: '1.2-2' : locale() }}
+                {{ transaction.amount | number: '1.2-2' : locale() }}
               </span>
             </a>
           }

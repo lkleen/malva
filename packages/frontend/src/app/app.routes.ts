@@ -16,7 +16,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/setup/setup.component').then((m) => m.SetupComponent),
   },
   {
-    // Everything else needs the user's Hibiscus database: without it the guard redirects to setup.
+    // Everything else needs the user's database: without it the guard redirects to setup.
     path: ':locale',
     canMatch: [supportedLocaleGuard, databaseConfiguredGuard],
     children: [

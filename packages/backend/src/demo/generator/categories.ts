@@ -237,6 +237,21 @@ export function categoryId(key: CategoryKey): number {
   return CATEGORIES[key].id;
 }
 
+/** Map Hibiscus type numbers (0=expense, 1=income, 2=neutral) to CategoryKind. */
+function mapKind(type: number): 'expense' | 'income' | null {
+  if (type === EXPENSE) return 'expense';
+  if (type === INCOME) return 'income';
+  return null; // NEUTRAL
+}
+
+/** Convert Hibiscus "r,g,b" color to #rrggbb hex format. */
+function mapColor(color: string | undefined): string | null {
+  if (color === undefined) return null;
+  const [r, g, b] = color.split(',').map(Number);
+  if (r === undefined || g === undefined || b === undefined) return null;
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
 export function buildCategories(): CategoryRow[] {
   const keys: CategoryKey[] = Object.keys(CATEGORIES) as CategoryKey[];
   return keys.map((key: CategoryKey): CategoryRow => {
@@ -244,17 +259,16 @@ export function buildCategories(): CategoryRow[] {
     return {
       id: def.id,
       name: def.name,
-      nummer: null,
-      pattern: def.pattern ?? null,
-      isregex: def.pattern === undefined ? null : 1,
-      umsatztyp: def.type,
       parent_id: def.parent === null ? null : CATEGORIES[def.parent].id,
-      color: def.color ?? null,
-      customcolor: def.color === undefined ? null : 1,
-      kommentar: def.kommentar ?? null,
-      konto_id: null,
-      konto_kategorie: null,
-      flags: key === 'umbuchung' ? 1 : 0,
+      number: null,
+      pattern: def.pattern ?? null,
+      is_regex: def.pattern !== undefined,
+      kind: mapKind(def.type),
+      color: mapColor(def.color),
+      comment: def.kommentar ?? null,
+      account_id: null,
+      account_category: null,
+      skip_in_reports: key === 'umbuchung',
     };
   });
 }

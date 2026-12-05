@@ -6,63 +6,33 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadConfig } from './config/config';
 import type { Config } from './config/config';
-import { createDataSource, createDemoUserKeys } from './data-source';
+import { createDataSource } from './data-source';
 import type { DataSourceParts } from './data-source';
 import { demoDataFilePath } from './demo/demo-dataset';
 import { createAuthMiddleware } from './middleware/auth';
 import { createUserDbMiddleware } from './middleware/user-db';
 import type { UserDatabases } from './db/user-databases';
 import type { AppUserRepository } from './repositories/app-user';
-import type { BankConnectionRepository } from './repositories/bank-connection';
 import type { Repositories } from './repositories/repositories';
 import { createAccountsRouter } from './routes/accounts';
-import { createBankConnectionsRouter } from './routes/bank-connections';
 import { createCategoriesRouter } from './routes/categories';
 import { createMeRouter } from './routes/me';
 import { createSettingsRouter } from './routes/settings';
-import { createSyncRouter } from './routes/sync';
 import { createTaxSectionsRouter } from './routes/tax-sections';
 import { createTaxTagsRouter } from './routes/tax-tags';
 import { createTransactionsRouter } from './routes/transactions';
 import { createUserDatabaseRouter } from './routes/user-database';
-import { createUserKeyRouter } from './routes/user-key';
-import { CredentialCrypto } from './sync/credential-crypto';
-import { createLibFintsSessionFactory, isBankSyncEnabled } from './sync/fints-session';
-import { PendingTanRegistry, TAN_TIMEOUT_MS } from './sync/pending-tan-registry';
-import { SCHEDULER_TICK_MS, SyncScheduler } from './sync/scheduler';
-import { SyncService } from './sync/sync-service';
-import { UserKeys, UserKeyStore } from './sync/user-keys';
 
 async function main(): Promise<void> {
   const config: Config = loadConfig();
-  // The server key: encrypts the users' database passwords and, in `stored` mode, wraps their
-  // keys. The bank PINs are encrypted with each user's own key (`sync/user-keys.ts`).
-  const crypto: CredentialCrypto = new CredentialCrypto(config.BANK_CREDENTIALS_KEY);
-  // The only place the data sources differ; everything below is the same for both.
+  // The only place the data sources differ; everything below is the same for all three.
   const dataSource: DataSourceParts = await createDataSource({
     config,
-    crypto,
     demoDataPath: demoDataFilePath(),
   });
   const repositories: Repositories = dataSource.repositories;
   const databases: UserDatabases = dataSource.databases;
   const appUsers: AppUserRepository = repositories.appUsers;
-  const bankConnections: BankConnectionRepository = repositories.bankConnections;
-  const keys: UserKeys = new UserKeys({
-    serverCrypto: crypto,
-    store: new UserKeyStore(),
-    appUsers,
-    bankConnections,
-  });
-  if (config.DATA_SOURCE === 'demo') await createDemoUserKeys(keys, config.ALLOWED_USERS);
-  const registry: PendingTanRegistry = new PendingTanRegistry(TAN_TIMEOUT_MS);
-  const syncService: SyncService = new SyncService({
-    sessions: createLibFintsSessionFactory(config.DATA_SOURCE),
-    registry,
-    syncDatabase: dataSource.syncDatabase,
-    bankConnections,
-    syncRuns: repositories.syncRuns,
-  });
 
   const app = express();
 
@@ -85,30 +55,24 @@ async function main(): Promise<void> {
   api.use(requireAuth);
   // Every route below runs in the user's context, on the user's own database.
   api.use(createUserDbMiddleware(databases));
-  api.use('/me', createMeRouter({ databases, appUsers, dataSource: config.DATA_SOURCE }));
+  api.use('/me', createMeRouter({ databases, dataSource: config.DATA_SOURCE }));
   api.use(
     '/user/database',
     createUserDatabaseRouter({
       databases,
       appUsers,
-      crypto,
+      crypto: dataSource.crypto,
       allowedHosts: dataSource.allowedDbHosts,
       test: dataSource.testDatabase,
       dataSource: config.DATA_SOURCE,
     }),
   );
-  api.use('/user/key', createUserKeyRouter({ keys, databases }));
   api.use('/accounts', createAccountsRouter(repositories));
   api.use('/transactions', createTransactionsRouter(repositories));
   api.use('/categories', createCategoriesRouter(repositories));
   api.use('/settings', createSettingsRouter(repositories));
   api.use('/tax-sections', createTaxSectionsRouter(repositories));
   api.use('/tax-tags', createTaxTagsRouter(repositories));
-  api.use(
-    '/bank-connections',
-    createBankConnectionsRouter({ service: syncService, keys, bankConnections }),
-  );
-  api.use('/sync', createSyncRouter({ service: syncService, registry, keys }));
   app.use('/api', api);
 
   // A path under /api that didn't match any route above is a real 404 — it must not fall
@@ -144,24 +108,9 @@ async function main(): Promise<void> {
     console.log(`[malva-backend] Listening on port ${config.PORT}`);
   });
 
-  const scheduler: SyncScheduler = new SyncScheduler(
-    { service: syncService, users: databases, keys, bankConnections },
-    SCHEDULER_TICK_MS,
-  );
-  if (isBankSyncEnabled(config.DATA_SOURCE)) {
-    scheduler.start();
-  } else if (config.DATA_SOURCE === 'demo') {
-    console.log('[malva-backend] Bank sync off: no bank is contacted with the demo data');
-  } else {
-    console.log('[malva-backend] Bank sync off: no FinTS product registration yet');
-  }
-
-  // Graceful stop: no further scheduled runs, no new requests. A run still in progress is cut
-  // off with the process; its row stays `running`/`tan_required` and the MariaDB lock is freed
-  // with the connection.
+  // Graceful stop: no new requests.
   const shutdown = (signal: NodeJS.Signals): void => {
     console.log(`[malva-backend] ${signal} received, shutting down`);
-    scheduler.stop();
     server.close(() => process.exit(0));
     server.closeAllConnections();
   };

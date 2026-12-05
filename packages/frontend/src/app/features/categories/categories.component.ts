@@ -42,14 +42,9 @@ import { CategoryDialogs } from './category-dialogs';
 import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
 
-/** Hibiscus `umsatztyp.flags` bit 1 (`FLAG_SKIP_REPORTS`). */
-const FLAG_SKIP_REPORTS = 1;
-
-const DASH = '—';
-
 /**
- * The read-only category tree (Hibiscus `umsatztyp`), shown with `<app-data-table>` in tree mode.
- * Every column is the stored value, translated the way Hibiscus shows it.
+ * The category tree (`categories`), shown with `<app-data-table>` in tree mode. Every column is
+ * the stored value; `kind` and the booleans are translated.
  */
 @Component({
   selector: 'app-categories',
@@ -148,27 +143,29 @@ export class CategoriesComponent {
   // them), so the array itself is built once.
   protected readonly columns: readonly DataTableColDef<CategoryRow>[] = [
     { colId: 'name', headerKey: 'categories.colName' },
-    { colId: 'nummer', headerKey: 'categories.colNumber' },
+    { colId: 'number', headerKey: 'categories.colNumber' },
     colDef<CategoryRow, string | null>({
       colId: 'taxSection',
       headerKey: 'categories.colTaxSection',
       valueGetter: (row) => this.taxSectionLabel(row),
       cellRenderer: 'taxSection',
     }),
-    colDef<CategoryRow, number | null>({
-      colId: 'umsatztyp',
+    colDef<CategoryRow, string>({
+      colId: 'kind',
       headerKey: 'categories.colType',
-      valueFormatter: (value) => this.typeLabel(value),
-      filterValueGetter: (row) => this.typeLabel(row.umsatztyp),
-      getQuickFilterText: (value) => this.typeLabel(value),
+      valueGetter: (row) => this.typeLabel(row.kind),
+      valueFormatter: (value) => value,
+      filterValueGetter: (row) => this.typeLabel(row.kind),
+      getQuickFilterText: (value) => value,
     }),
     { colId: 'pattern', headerKey: 'categories.colPattern' },
-    colDef<CategoryRow, number | null>({
-      colId: 'isregex',
+    colDef<CategoryRow, string>({
+      colId: 'is_regex',
       headerKey: 'categories.colIsRegex',
-      valueFormatter: (value) => this.yesNo(value),
-      filterValueGetter: (row) => this.yesNo(row.isregex),
-      getQuickFilterText: (value) => this.yesNo(value),
+      valueGetter: (row) => this.yesNo(row.is_regex),
+      valueFormatter: (value) => value,
+      filterValueGetter: (row) => this.yesNo(row.is_regex),
+      getQuickFilterText: (value) => value,
     }),
     colDef<CategoryRow, string | null>({
       colId: 'color',
@@ -177,27 +174,21 @@ export class CategoriesComponent {
       cellRenderer: 'color',
       filter: false,
     }),
-    colDef<CategoryRow, number | null>({
-      colId: 'customcolor',
-      headerKey: 'categories.colCustomColor',
-      valueFormatter: (value) => this.yesNo(value),
-      filterValueGetter: (row) => this.yesNo(row.customcolor),
-      getQuickFilterText: (value) => this.yesNo(value),
-    }),
-    { colId: 'kommentar', headerKey: 'categories.colComment' },
-    colDef<CategoryRow, number | null>({
-      colId: 'flags',
-      headerKey: 'categories.colFlags',
-      valueFormatter: (value) => this.flagsLabel(value),
-      filterValueGetter: (row) => this.flagsLabel(row.flags),
-      getQuickFilterText: (value) => this.flagsLabel(value),
+    { colId: 'comment', headerKey: 'categories.colComment' },
+    colDef<CategoryRow, string>({
+      colId: 'skip_in_reports',
+      headerKey: 'categories.colSkipInReports',
+      valueGetter: (row) => this.yesNo(row.skip_in_reports),
+      valueFormatter: (value) => value,
+      filterValueGetter: (row) => this.yesNo(row.skip_in_reports),
+      getQuickFilterText: (value) => value,
     }),
     colDef<CategoryRow, string | null>({
       colId: 'konto',
       headerKey: 'categories.colAccount',
       valueGetter: (row) => this.rowAccountLabel(row),
     }),
-    { colId: 'konto_kategorie', headerKey: 'categories.colAccountCategory' },
+    { colId: 'account_category', headerKey: 'categories.colAccountCategory' },
     {
       // The column exists only to carry the id tie-break for `options.defaultSort` below.
       colId: 'id',
@@ -257,32 +248,22 @@ export class CategoriesComponent {
     return tax.sourceCategoryId === null ? null : this.i18n.t('tax.section.excluded');
   }
 
-  /** 0 = expense, 1 = income, 2 or NULL = any (as Hibiscus shows it); anything else raw. */
-  private typeLabel(value: number | null): string {
-    if (value === null || value === 2) return this.i18n.t('categories.type.any');
-    if (value === 0) return this.i18n.t('categories.type.expense');
-    if (value === 1) return this.i18n.t('categories.type.income');
+  /** Kind: 'expense', 'income', or null = any. */
+  private typeLabel(value: 'expense' | 'income' | null): string {
+    if (value === null) return this.i18n.t('categories.type.any');
+    if (value === 'expense') return this.i18n.t('categories.type.expense');
+    if (value === 'income') return this.i18n.t('categories.type.income');
     return String(value);
   }
 
-  /** Hibiscus counts a boolean column as true only when it is exactly 1. */
-  private yesNo(value: number | null): string {
-    return this.i18n.t(value === 1 ? 'categories.yes' : 'categories.no');
-  }
-
-  private flagsLabel(value: number | null): string {
-    if (value === null || value === 0) return DASH;
-    const parts: string[] = [];
-    if ((value & FLAG_SKIP_REPORTS) !== 0) parts.push(this.i18n.t('categories.flag.skipReports'));
-    const other: number = value & ~FLAG_SKIP_REPORTS;
-    if (other !== 0) parts.push(String(other));
-    return parts.join(', ');
+  private yesNo(value: boolean): string {
+    return this.i18n.t(value ? 'booleans.yes' : 'booleans.no');
   }
 
   private rowAccountLabel(row: CategoryRow): string | null {
-    if (row.konto_id === null) return null;
-    const account: AccountRow | undefined = this.store.accountsById().get(row.konto_id);
-    if (!account) throw new Error(`category ${row.id}: account ${row.konto_id} is not loaded`);
+    if (row.account_id === null) return null;
+    const account: AccountRow | undefined = this.store.accountsById().get(row.account_id);
+    if (!account) throw new Error(`category ${row.id}: account ${row.account_id} is not loaded`);
     return accountLabel(account);
   }
 }

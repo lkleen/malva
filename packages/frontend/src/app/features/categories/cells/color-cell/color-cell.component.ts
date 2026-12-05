@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
- * A category's colour: a swatch plus the stored value. Hibiscus only shows a colour when
- * `customcolor = 1`, so a row without an active colour shows a dash and no swatch.
+ * A category's colour: a swatch plus the stored `#rrggbb` value; a category without a colour
+ * shows a dash and no swatch.
  */
 @Component({
   selector: 'app-category-color-cell',

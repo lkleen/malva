@@ -104,11 +104,13 @@
 
     @if (testResult(); as result) {
       <div role="status">
-        @if (result.ok && result.hibiscusSchema) {
-          <p class="app-form__notice app-form__notice--ok">{{ i18n.t('database.test.ok') }}</p>
-        } @else if (result.ok) {
+        @if (result.ok && result.schema === 'empty') {
+          <p class="app-form__notice app-form__notice--ok">{{ i18n.t('database.test.empty') }}</p>
+        } @else if (result.ok && result.schema === 'malva') {
+          <p class="app-form__notice app-form__notice--ok">{{ i18n.t('database.test.malva') }}</p>
+        } @else if (result.ok && result.schema === 'other') {
           <p class="app-form__notice app-form__notice--danger">
-            {{ i18n.t('database.test.noSchema') }}
+            {{ i18n.t('database.test.other') }}
           </p>
         } @else {
           <p class="app-form__notice app-form__notice--danger">
@@ -133,7 +135,7 @@
       <button
         type="submit"
         class="app-form__button app-form__button--primary"
-        [disabled]="saving()"
+        [disabled]="saving() || (testResult()?.ok && testResult()?.schema === 'other')"
       >
         {{ i18n.t(saving() ? 'database.saving' : 'database.save') }}
       </button>

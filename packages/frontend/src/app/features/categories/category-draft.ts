@@ -1,36 +1,31 @@
-import type { CategoryEditableFields } from '@malva/shared/contracts/categories';
+import type { CategoryEditableFields, CategoryKind } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
-
-/** Hibiscus `umsatztyp.umsatztyp` values: expense, income, and "any" (null). */
-const UMSATZTYP_EXPENSE = 0;
-const UMSATZTYP_INCOME = 1;
 
 /**
  * A new category's starting values, prefilled from a transaction: its recipient name becomes the
  * name and the escaped pattern, and its sign picks expense or income. Everything else stays empty.
- * Hibiscus splits a non-regex pattern on unescaped commas, so each comma is escaped.
+ * A non-regex pattern splits on unescaped commas, so each comma is escaped.
  */
 export function categoryDraftFrom(transaction: TransactionRow): CategoryEditableFields {
-  const name: string = (transaction.empfaenger_name ?? '').trim();
+  const name: string = (transaction.counterparty_name ?? '').trim();
   return {
     name,
-    nummer: null,
+    number: null,
     pattern: name === '' ? null : name.replaceAll(',', '\\,'),
-    isregex: 0,
-    umsatztyp: umsatztypFor(transaction.betrag),
+    is_regex: false,
+    kind: kindFor(transaction.amount),
     parent_id: null,
     color: null,
-    customcolor: null,
-    kommentar: null,
-    konto_id: null,
-    konto_kategorie: null,
-    flags: null,
+    comment: null,
+    account_id: null,
+    account_category: null,
+    skip_in_reports: false,
   };
 }
 
 /** Negative amounts are expenses, positive ones income; zero matches any type. */
-function umsatztypFor(betrag: number): number | null {
-  if (betrag < 0) return UMSATZTYP_EXPENSE;
-  if (betrag > 0) return UMSATZTYP_INCOME;
+function kindFor(amount: number): CategoryKind | null {
+  if (amount < 0) return 'expense';
+  if (amount > 0) return 'income';
   return null;
 }

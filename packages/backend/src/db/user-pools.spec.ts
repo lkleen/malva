@@ -1,40 +1,45 @@
 import { randomBytes } from 'node:crypto';
-import type { Pool } from 'mysql2/promise';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 
-vi.mock('./pool', async (importOriginal: () => Promise<typeof import('./pool')>) => ({
-  ...(await importOriginal()),
-  createUserDatabasePool: vi.fn(),
-}));
-vi.mock('../repositories/user-setting', () => ({ ensureUserSettingTable: vi.fn() }));
-vi.mock('../repositories/tax-tag', () => ({ ensureTaxTagTables: vi.fn() }));
-vi.mock('../sync/sync-tables', () => ({ ensureSyncTables: vi.fn() }));
+vi.mock('./migrations/migration', async (importOriginal) => {
+  const actual: typeof import('./migrations/migration') = await importOriginal();
+  return { ...actual, applyMigrations: vi.fn(), inspectSchema: vi.fn() };
+});
 
 import type { AppUserDatabaseRecord } from '../repositories/app-user';
-import { ensureTaxTagTables } from '../repositories/tax-tag';
-import { ensureUserSettingTable } from '../repositories/user-setting';
-import { CredentialCrypto } from '../sync/credential-crypto';
-import { ensureSyncTables } from '../sync/sync-tables';
-import { createUserDatabasePool, currentUser, getPool } from './pool';
-import type { DatabaseTarget } from './pool';
+import type { DatabaseConnectionTarget } from './connection';
+import { CredentialCrypto } from './credential-crypto';
+import { currentUser, getDb, PgliteDb } from './database';
+import type { Db } from './database';
+import { applyMigrations, inspectSchema, latestMigrationVersion } from './migrations/migration';
+import { userMigrations } from './migrations/user';
 import { UserPools } from './user-pools';
 import type { UserDatabaseLookup } from './user-databases';
 
-interface FakePool {
+let actualMigration: typeof import('./migrations/migration');
+
+beforeAll(async () => {
+  actualMigration = await vi.importActual('./migrations/migration');
+});
+
+/** A stand-in for a user's pool; `id` tells them apart, `close` is the pool's `end`. */
+interface FakeDb extends Db {
   readonly id: number;
-  readonly end: Mock<() => Promise<void>>;
+  readonly close: Mock<() => Promise<void>>;
 }
 
 const crypto: CredentialCrypto = new CredentialCrypto(randomBytes(32));
 let records: Map<string, AppUserDatabaseRecord>;
-let created: FakePool[];
+let created: FakeDb[];
+let openDatabase: Mock<(target: DatabaseConnectionTarget, username: string) => Db>;
 let pools: UserPools;
 let appUsers: { getDatabase: Mock; listUsersWithDatabase: Mock };
 
-function settingsOf(user: string, host = 'hibiscus-db'): UserDatabaseSettings {
-  return { host, port: 3306, name: user, user };
+function settingsOf(user: string, host = 'user-db'): UserDatabaseSettings {
+  return { host, port: 5432, name: user, user };
 }
 
 function store(user: string, params: { version: number; host?: string }): void {
@@ -45,11 +50,23 @@ function store(user: string, params: { version: number; host?: string }): void {
   });
 }
 
-async function poolOf(user: string): Promise<Pool> {
+function fakeDb(): FakeDb {
+  const db: FakeDb = {
+    id: created.length + 1,
+    query: vi.fn(),
+    queryArrays: vi.fn(),
+    execute: vi.fn(),
+    transaction: vi.fn(),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+  created.push(db);
+  return db;
+}
+
+async function dbOf(user: string): Promise<Db> {
   const lookup: UserDatabaseLookup = await pools.acquire(user);
   if (lookup.status !== 'configured') throw new Error(`${user} is ${lookup.status}`);
-  if (lookup.database.pool === null) throw new Error(`${user} has no pool`);
-  return lookup.database.pool;
+  return lookup.database.db;
 }
 
 beforeEach(() => {
@@ -60,15 +77,14 @@ beforeEach(() => {
     getDatabase: vi.fn(async (user: string) => records.get(user) ?? null),
     listUsersWithDatabase: vi.fn(),
   };
-  vi.mocked(createUserDatabasePool).mockImplementation((): Pool => {
-    const pool: FakePool = { id: created.length + 1, end: vi.fn().mockResolvedValue(undefined) };
-    created.push(pool);
-    return pool as unknown as Pool;
-  });
+  openDatabase = vi.fn((): Db => fakeDb());
+  vi.mocked(inspectSchema).mockResolvedValue({ state: 'malva', version: 1 });
+  vi.mocked(applyMigrations).mockResolvedValue(undefined);
   pools = new UserPools({
     crypto,
-    allowedHosts: [{ host: 'hibiscus-db', port: null }],
+    allowedHosts: [{ host: 'user-db', port: null }],
     appUsers,
+    openDatabase,
   });
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
@@ -78,97 +94,112 @@ afterEach(() => {
 });
 
 describe('UserPools.acquire', () => {
-  it('gives two users two different pools on their own databases', async () => {
+  it('gives two users two different databases with their own settings', async () => {
     store('alice', { version: 1 });
     store('bob', { version: 1 });
 
-    const alice: Pool = await poolOf('alice');
-    const bob: Pool = await poolOf('bob');
+    const alice: Db = await dbOf('alice');
+    const bob: Db = await dbOf('bob');
 
     expect(alice).not.toBe(bob);
-    expect(await poolOf('alice')).toBe(alice);
-    const targets: DatabaseTarget[] = vi
-      .mocked(createUserDatabasePool)
-      .mock.calls.map((call: [DatabaseTarget]) => call[0]);
-    expect(targets).toEqual([
-      { ...settingsOf('alice'), password: 'pw-alice-1' },
-      { ...settingsOf('bob'), password: 'pw-bob-1' },
+    expect(await dbOf('alice')).toBe(alice);
+    expect(openDatabase.mock.calls).toEqual([
+      [{ ...settingsOf('alice'), password: 'pw-alice-1' }, 'alice'],
+      [{ ...settingsOf('bob'), password: 'pw-bob-1' }, 'bob'],
     ]);
   });
 
-  it('creates one pool and ensures the tables once under concurrent first requests', async () => {
+  it('opens one pool and migrates once under concurrent first requests', async () => {
     store('alice', { version: 1 });
     let release: () => void = (): void => undefined;
-    vi.mocked(ensureUserSettingTable).mockReturnValue(
+    vi.mocked(applyMigrations).mockReturnValue(
       new Promise<void>((resolve: () => void) => {
         release = resolve;
       }),
     );
 
-    const lookups: Promise<Pool>[] = [poolOf('alice'), poolOf('alice'), poolOf('alice')];
-    await vi.waitFor(() => expect(ensureUserSettingTable).toHaveBeenCalled());
+    const lookups: Promise<Db>[] = [dbOf('alice'), dbOf('alice'), dbOf('alice')];
+    await vi.waitFor(() => expect(applyMigrations).toHaveBeenCalled());
     release();
-    const result: Pool[] = await Promise.all(lookups);
+    const result: Db[] = await Promise.all(lookups);
 
     expect(new Set(result).size).toBe(1);
-    expect(createUserDatabasePool).toHaveBeenCalledTimes(1);
-    expect(ensureUserSettingTable).toHaveBeenCalledTimes(1);
-    expect(ensureTaxTagTables).toHaveBeenCalledTimes(1);
-    expect(ensureSyncTables).toHaveBeenCalledTimes(1);
+    expect(openDatabase).toHaveBeenCalledTimes(1);
+    expect(applyMigrations).toHaveBeenCalledTimes(1);
+    expect(applyMigrations).toHaveBeenCalledWith(created[0], userMigrations);
   });
 
-  it('ensures the tables inside the user’s context, on the user’s pool', async () => {
+  it('migrates inside the user’s context, on the user’s database', async () => {
     store('alice', { version: 1 });
     const seen: string[] = [];
-    vi.mocked(ensureSyncTables).mockImplementation(async () => {
-      seen.push(`${currentUser().user}:${(getPool() as unknown as FakePool).id}`);
+    vi.mocked(applyMigrations).mockImplementation(async () => {
+      seen.push(`${currentUser()}:${(getDb() as FakeDb).id}`);
     });
 
-    await poolOf('alice');
+    await dbOf('alice');
 
     expect(seen).toEqual(['alice:1']);
   });
 
-  it('retries the table setup on the next request after it failed', async () => {
+  it('retries the migrations on the next request after they failed', async () => {
     store('alice', { version: 1 });
-    vi.mocked(ensureTaxTagTables).mockRejectedValueOnce(new Error('ddl failed'));
+    vi.mocked(applyMigrations).mockRejectedValueOnce(new Error('ddl failed'));
 
     await expect(pools.acquire('alice')).rejects.toThrow('ddl failed');
-    await poolOf('alice');
+    await dbOf('alice');
 
-    expect(ensureTaxTagTables).toHaveBeenCalledTimes(2);
-    expect(createUserDatabasePool).toHaveBeenCalledTimes(1);
+    expect(applyMigrations).toHaveBeenCalledTimes(2);
+    expect(openDatabase).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a database that holds other tables, without migrating it', async () => {
+    store('alice', { version: 1 });
+    vi.mocked(inspectSchema).mockResolvedValue({ state: 'other', version: null });
+
+    await expect(pools.acquire('alice')).rejects.toThrow('not a Malva database');
+    expect(applyMigrations).not.toHaveBeenCalled();
+  });
+
+  it('answers schema-too-new for a newer Malva schema, without migrating it', async () => {
+    store('alice', { version: 1 });
+    vi.mocked(inspectSchema).mockResolvedValue({
+      state: 'malva',
+      version: latestMigrationVersion(userMigrations) + 1,
+    });
+
+    expect(await pools.acquire('alice')).toEqual({ status: 'schema-too-new' });
+    expect(applyMigrations).not.toHaveBeenCalled();
   });
 
   it('replaces the pool when the settings version rises, and ends the old one', async () => {
     store('alice', { version: 1 });
-    const first: Pool = await poolOf('alice');
+    const first: Db = await dbOf('alice');
     store('alice', { version: 2 });
 
-    const second: Pool = await poolOf('alice');
+    const second: Db = await dbOf('alice');
 
     expect(second).not.toBe(first);
-    expect(created[0]?.end).toHaveBeenCalledOnce();
-    expect(vi.mocked(createUserDatabasePool).mock.calls[1]?.[0].password).toBe('pw-alice-2');
+    expect(created[0]?.close).toHaveBeenCalledOnce();
+    expect(openDatabase.mock.calls[1]?.[0].password).toBe('pw-alice-2');
   });
 
   it('keeps the newer pool when a request read an older row', async () => {
     store('alice', { version: 2 });
-    const newer: Pool = await poolOf('alice');
+    const newer: Db = await dbOf('alice');
     store('alice', { version: 1 });
 
-    expect(await poolOf('alice')).toBe(newer);
-    expect(created[0]?.end).not.toHaveBeenCalled();
+    expect(await dbOf('alice')).toBe(newer);
+    expect(created[0]?.close).not.toHaveBeenCalled();
   });
 
   it('ends and drops the pool on invalidate', async () => {
     store('alice', { version: 1 });
-    const first: Pool = await poolOf('alice');
+    const first: Db = await dbOf('alice');
 
     pools.invalidate('alice');
 
-    expect(created[0]?.end).toHaveBeenCalledOnce();
-    expect(await poolOf('alice')).not.toBe(first);
+    expect(created[0]?.close).toHaveBeenCalledOnce();
+    expect(await dbOf('alice')).not.toBe(first);
   });
 
   it('reports a user without a database as unconfigured', async () => {
@@ -176,28 +207,80 @@ describe('UserPools.acquire', () => {
     expect(await pools.databaseStatus('carol')).toBe('unconfigured');
   });
 
-  it('re-checks the allowlist and creates no pool for a host that left it', async () => {
+  it('re-checks the allowlist and opens no pool for a host that left it', async () => {
     store('alice', { version: 1, host: 'old-db' });
 
     expect(await pools.acquire('alice')).toEqual({ status: 'host-not-allowed' });
     expect(await pools.databaseStatus('alice')).toBe('unconfigured');
-    expect(createUserDatabasePool).not.toHaveBeenCalled();
+    expect(openDatabase).not.toHaveBeenCalled();
   });
 
   it('drops a cached pool once its host is not allowed any more', async () => {
     store('alice', { version: 1 });
-    await poolOf('alice');
+    await dbOf('alice');
     store('alice', { version: 1, host: 'old-db' });
 
     expect(await pools.acquire('alice')).toEqual({ status: 'host-not-allowed' });
-    expect(created[0]?.end).toHaveBeenCalledOnce();
+    expect(created[0]?.close).toHaveBeenCalledOnce();
   });
 
   it('reports a configured user without opening a pool', async () => {
     store('alice', { version: 1 });
 
     expect(await pools.databaseStatus('alice')).toBe('configured');
-    expect(createUserDatabasePool).not.toHaveBeenCalled();
+    expect(openDatabase).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserPools.acquire on a real database', () => {
+  let pglite: PGlite;
+
+  beforeEach(() => {
+    vi.mocked(inspectSchema).mockImplementation(actualMigration.inspectSchema);
+    vi.mocked(applyMigrations).mockImplementation(actualMigration.applyMigrations);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    pglite = new PGlite();
+    openDatabase.mockImplementation((): Db => new PgliteDb(pglite));
+  });
+
+  afterEach(async () => {
+    if (!pglite.closed) await pglite.close();
+  });
+
+  it('creates the Malva tables in an empty database', async () => {
+    store('alice', { version: 1 });
+
+    const db: Db = await dbOf('alice');
+
+    expect(await actualMigration.inspectSchema(db)).toEqual({
+      state: 'malva',
+      version: latestMigrationVersion(userMigrations),
+    });
+  });
+
+  it('refuses a database with a newer Malva schema and leaves it as it is', async () => {
+    await pglite.exec(`
+      CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ);
+      INSERT INTO schema_migrations VALUES (${latestMigrationVersion(userMigrations) + 1}, now());
+    `);
+    store('alice', { version: 1 });
+
+    expect(await pools.acquire('alice')).toEqual({ status: 'schema-too-new' });
+    const tables = await pglite.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    expect(tables.rows).toEqual([{ tablename: 'schema_migrations' }]);
+  });
+
+  it('refuses a database holding other tables and creates none', async () => {
+    await pglite.exec(`CREATE TABLE konto (id INTEGER PRIMARY KEY)`);
+    store('alice', { version: 1 });
+
+    await expect(pools.acquire('alice')).rejects.toThrow('not a Malva database');
+    const tables = await pglite.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+    );
+    expect(tables.rows).toEqual([{ tablename: 'konto' }]);
   });
 });
 

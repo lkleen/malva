@@ -1,0 +1,121 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createTestDb } from '../db/test-db';
+import type { Db } from '../db/database';
+import { runWithUserContext } from '../db/database';
+import { PostgresAccountRepository } from './account';
+import { seedAccount } from './testing/seed';
+
+describe('PostgresAccountRepository', () => {
+  let db: Db;
+  let repo: PostgresAccountRepository;
+
+  beforeEach(async () => {
+    db = await createTestDb();
+    repo = new PostgresAccountRepository();
+  });
+
+  describe('list', () => {
+    it('returns every account ordered by label NULLS LAST, then id', async () => {
+      await seedAccount(db, {
+        holder_name: 'Alice',
+        label: 'Checking',
+        account_number: '1234',
+        iban: null,
+        bic: null,
+        currency: 'EUR',
+        balance: 100.5,
+        category: null,
+      });
+      await seedAccount(db, {
+        holder_name: 'Alice',
+        label: 'Savings',
+        account_number: '5678',
+        iban: 'DE89370400440532013000',
+        bic: 'COBADEFFXXX',
+        currency: 'EUR',
+        balance: 500.25,
+        category: 'personal',
+      });
+      await seedAccount(db, {
+        holder_name: 'Bob',
+        label: null,
+        account_number: '9999',
+        iban: null,
+        bic: null,
+        currency: 'USD',
+        balance: null,
+        category: null,
+      });
+      await seedAccount(db, {
+        holder_name: 'Alice',
+        label: 'Checking',
+        account_number: '1111',
+        iban: null,
+        bic: null,
+        currency: 'EUR',
+        balance: null,
+        category: null,
+      });
+
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+
+      expect(accounts).toHaveLength(4);
+      // Order: label (Checking, Checking by id, Savings), then nulls
+      expect(accounts[0]!.account_number).toBe('1234');
+      expect(accounts[1]!.account_number).toBe('1111');
+      expect(accounts[2]!.account_number).toBe('5678');
+      expect(accounts[3]!.account_number).toBe('9999');
+    });
+
+    it('returns all columns in AccountRow order', async () => {
+      const id = await seedAccount(db, {
+        holder_name: 'Charlie',
+        label: 'Main',
+        account_number: '2222',
+        iban: 'GB82WEST12345698765432',
+        bic: 'MIDLGB22',
+        currency: 'GBP',
+        balance: 1234.56,
+        category: 'business',
+      });
+
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+
+      expect(accounts[0]).toEqual({
+        id,
+        holder_name: 'Charlie',
+        label: 'Main',
+        account_number: '2222',
+        iban: 'GB82WEST12345698765432',
+        bic: 'MIDLGB22',
+        currency: 'GBP',
+        balance: 1234.56,
+        category: 'business',
+      });
+    });
+
+    it('returns numeric balance as number', async () => {
+      await seedAccount(db, {
+        holder_name: 'Test',
+        label: 'Test',
+        account_number: '0',
+        iban: null,
+        bic: null,
+        currency: 'EUR',
+        balance: 999.99,
+        category: null,
+      });
+
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+
+      expect(accounts[0]!.balance).toBe(999.99);
+      expect(typeof accounts[0]!.balance).toBe('number');
+    });
+
+    it('returns an empty array when no accounts exist', async () => {
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+
+      expect(accounts).toEqual([]);
+    });
+  });
+});

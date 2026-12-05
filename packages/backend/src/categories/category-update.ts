@@ -2,62 +2,52 @@ import { z } from 'zod';
 import type {
   CategoryCreateRequest,
   CategoryEditableFields,
+  CategoryKind,
   CategoryUpdateRequest,
 } from '@malva/shared/contracts/categories';
 import type { TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import { TaxTagCodeSchema } from '../tax/tax-section-schema';
 
-/** `umsatztyp.name`, `konto_kategorie` are `VARCHAR(255)`. */
-const VARCHAR_255_MAX_LENGTH = 255;
-/** `umsatztyp.nummer` is `VARCHAR(5)`. */
-const NUMMER_MAX_LENGTH = 5;
-/** `umsatztyp.color` is `VARCHAR(11)`: "255,255,255" is the longest valid value. */
-const COLOR_MAX_LENGTH = 11;
-/** `umsatztyp.pattern` is `TEXT` (65,535 bytes) in `utf8mb3`: at up to 3 bytes per character this
- *  many characters always fit. */
-const PATTERN_MAX_LENGTH = 21_845;
-/** `umsatztyp.kommentar` is `TEXT` (65,535 bytes); at up to 4 bytes per UTF-8 character this many
- *  characters always fit, so a longer comment is a 400 rather than a DB error or truncation. */
-const KOMMENTAR_MAX_LENGTH = 16_383;
-const COLOR_CHANNEL_MAX = 255;
+/** `categories.name`, `account_category` are `TEXT`, limited here for sanity. */
+const TEXT_MAX_LENGTH = 255;
+/** `categories.number` is `TEXT`, limited to 16 for consistency with existing data. */
+const NUMBER_MAX_LENGTH = 16;
+/** `categories.color` is `TEXT CHECK (color ~ '^#[0-9a-f]{6}$')` — lowercase hex. */
+const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
+/** `categories.pattern` is `TEXT`, limited here for sanity. */
+const PATTERN_MAX_LENGTH = 65_535;
+/** `categories.comment` is `TEXT`, limited here for sanity. */
+const COMMENT_MAX_LENGTH = 16_383;
 
-const COLOR_PATTERN = /^(\d{1,3}),(\d{1,3}),(\d{1,3})$/;
-
-const FlagSchema: z.ZodType<number | null> = z.union([z.literal(0), z.literal(1)]).nullable();
+const CategoryKindSchema: z.ZodType<CategoryKind | null> = z.enum(['expense', 'income']).nullable();
 
 const ColorSchema: z.ZodType<string | null> = z
   .string()
-  .max(COLOR_MAX_LENGTH)
-  .refine(
-    (value: string): boolean => {
-      const match: RegExpMatchArray | null = COLOR_PATTERN.exec(value);
-      return match !== null && match.slice(1).every((c: string) => Number(c) <= COLOR_CHANNEL_MAX);
-    },
-    { message: 'Color must be "r,g,b" with each channel 0 to 255' },
-  )
+  .refine((value: string): boolean => COLOR_PATTERN.test(value), {
+    message: 'Color must be #rrggbb with lowercase hex digits',
+  })
   .nullable();
 
 const OptionalIdSchema: z.ZodType<number | null> = z.number().int().positive().nullable();
 
-/** The writable `umsatztyp` columns as an object schema, kept to `.extend` it for the create body. */
+/** The writable `categories` columns as an object schema, kept to `.extend` it for the create body. */
 const CategoryFieldsObjectSchema = z
   .object({
-    name: z.string().trim().min(1).max(VARCHAR_255_MAX_LENGTH),
-    nummer: z.string().max(NUMMER_MAX_LENGTH).nullable(),
-    pattern: z.string().max(PATTERN_MAX_LENGTH).nullable(),
-    isregex: FlagSchema,
-    umsatztyp: z.union([z.literal(0), z.literal(1), z.literal(2)]).nullable(),
+    name: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
     parent_id: OptionalIdSchema,
+    number: z.string().max(NUMBER_MAX_LENGTH).nullable(),
+    pattern: z.string().max(PATTERN_MAX_LENGTH).nullable(),
+    is_regex: z.boolean(),
+    kind: CategoryKindSchema,
     color: ColorSchema,
-    customcolor: FlagSchema,
-    kommentar: z.string().max(KOMMENTAR_MAX_LENGTH).nullable(),
-    konto_id: OptionalIdSchema,
-    konto_kategorie: z.string().max(VARCHAR_255_MAX_LENGTH).nullable(),
-    flags: z.number().int().nonnegative().nullable(),
+    comment: z.string().max(COMMENT_MAX_LENGTH).nullable(),
+    account_id: OptionalIdSchema,
+    account_category: z.string().max(TEXT_MAX_LENGTH).nullable(),
+    skip_in_reports: z.boolean(),
   })
   .strict();
 
-/** The writable `umsatztyp` columns (everything but `id`), each bounded by its column type. */
+/** The writable `categories` columns (everything but `id`), each bounded by its column type. */
 export const CategoryEditableFieldsSchema: z.ZodType<CategoryEditableFields> =
   CategoryFieldsObjectSchema;
 
