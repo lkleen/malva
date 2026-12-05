@@ -1,8 +1,6 @@
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
-
-/** Hibiscus `umsatztyp.flags` bit 1 (`FLAG_SKIP_REPORTS`). */
-const FLAG_SKIP_REPORTS = 1;
+import { isSkippedInReports } from '../../../core/utils/category-report-flags';
 
 /** Id of the pseudo-node holding the transactions without a category. */
 export const UNASSIGNED_ID = 'c-none';
@@ -29,10 +27,6 @@ export interface CategoryReportInput {
   readonly categories: readonly CategoryRow[];
 }
 
-function skipsReports(category: CategoryRow): boolean {
-  return ((category.flags ?? 0) & FLAG_SKIP_REPORTS) !== 0;
-}
-
 /**
  * The flat, self-referencing rows of Hibiscus's "Umsätze nach Kategorien" tree: the categories
  * that hold transactions (plus their ancestors) and the transactions as leaves, plus the always
@@ -43,20 +37,6 @@ export function buildCategoryReport(input: CategoryReportInput): CategoryReportR
   const byId = new Map<number, CategoryRow>(
     input.categories.map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
   );
-  const skipped = new Map<number, boolean>();
-
-  const isSkipped = (category: CategoryRow, seen: ReadonlySet<number> = new Set()): boolean => {
-    const known: boolean | undefined = skipped.get(category.id);
-    if (known !== undefined) return known;
-    if (seen.has(category.id)) throw new Error(`category ${category.id} is its own ancestor`);
-    const parent: CategoryRow | undefined =
-      category.parent_id === null ? undefined : byId.get(category.parent_id);
-    const result: boolean =
-      skipsReports(category) ||
-      (parent !== undefined && isSkipped(parent, new Set(seen).add(category.id)));
-    skipped.set(category.id, result);
-    return result;
-  };
 
   const included = new Map<number, CategoryRow>();
   const include = (category: CategoryRow): void => {
@@ -74,7 +54,7 @@ export function buildCategoryReport(input: CategoryReportInput): CategoryReportR
       throw new Error(`transaction ${transaction.id} is missing from the category assignment`);
     }
     if (assigned !== null) {
-      if (isSkipped(assigned)) continue;
+      if (isSkippedInReports(assigned, byId)) continue;
       include(assigned);
     }
     rows.push({

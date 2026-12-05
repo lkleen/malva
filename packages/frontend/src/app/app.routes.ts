@@ -6,7 +6,7 @@ import { LocaleService } from './core/services/locale.service';
 
 /** Bare and unsupported-locale URLs land on the browser's preferred supported locale. */
 const redirectToPreferredLocale = (): string =>
-  `/${inject(LocaleService).detectPreferred()}/accounts`;
+  `/${inject(LocaleService).detectPreferred()}/overview`;
 
 export const routes: Routes = [
   {
@@ -20,7 +20,12 @@ export const routes: Routes = [
     path: ':locale',
     canMatch: [supportedLocaleGuard, databaseConfiguredGuard],
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'accounts' },
+      { path: '', pathMatch: 'full', redirectTo: 'overview' },
+      {
+        path: 'overview',
+        loadComponent: () =>
+          import('./features/overview/overview.component').then((m) => m.OverviewComponent),
+      },
       {
         path: 'accounts',
         loadComponent: () =>

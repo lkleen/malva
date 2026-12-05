@@ -273,8 +273,9 @@ Kategorien" report. It builds a tree from the filtered transactions using `build
 `null` is the "Unassigned" node always present) and transaction leaf rows (wrapping raw
 `TransactionRow`). Category nodes show recursive sums (amount, income, expenses) via `aggFunc: 'sum'`
 and are ordered by `nummer` then `name` (unassigned last); transactions are ordered by booking date
-descending then id. Categories flagged `FLAG_SKIP_REPORTS` (bit 1) and their transactions are
-excluded. The tree is collapsed by default; expand-all/collapse-all controls expand/collapse all
+descending then id. Categories flagged `FLAG_SKIP_REPORTS` (bit 1), categories below them, and
+their transactions are excluded (`isSkippedInReports()` in `core/utils/category-report-flags.ts`,
+shared with the overview). The tree is collapsed by default; expand-all/collapse-all controls expand/collapse all
 nodes at once. Invalid category regex patterns are listed in a visible warning above the tree.
 
 **Category assignment.** The by-category tab groups transactions using Hibiscus's own assignment
@@ -619,6 +620,29 @@ unchanged and has no bypass.
 
 TLS termination is the proxy's responsibility; this app only ever speaks plain HTTP behind it.
 
+## App shell and overview
+
+- **Shell** (`core/components/shell/`) wraps every page: the sync banner and the routed page sit in
+  its content column. Its mode follows the shell's own measured width (ResizeObserver, no media
+  queries): an expanded sidebar from 1024 px (logo, navigation, footer with the demo badge,
+  dark-mode toggle and user menu), an icon rail from 768 px, and below that a top bar whose menu
+  button opens the navigation as a CDK overlay drawer (focus trap; Escape, backdrop and navigation
+  close it and return focus to the button). The shell is viewport-high and its content column
+  scrolls, so full-height pages (transactions, categories) keep their internally scrolling tables.
+  Navigation: Overview, Accounts, Transactions, Categories, Settings.
+- **Overview** (`features/overview/`, route `/:locale/overview`) is the landing page (the empty
+  path and the fallback redirect there). It loads accounts, transactions and categories through
+  `ApiService` itself, like the stores do (no shared cache), and computes everything client-side in
+  pure helpers (`overview-aggregations.ts`): total balance per currency (accounts without a balance
+  are left out and counted), account cards, this calendar month's income and expenses and its top
+  five expense categories (by `valuta`; category assignment via `assignCategories()`; categories
+  skipped in reports are left out, uncategorised transactions count), and the ten most recent
+  transactions. Amounts are shown signed. No backend route or contract was added for it.
+- **Themes and fonts.** Six identities; `malva` is the fallback when nothing is stored (see
+  `theme-resolution.ts` and its copy in `index.html`). Fonts are self-hosted from `@fontsource`
+  packages (latin and latin-ext subsets, weights 400–700) imported in `styles.scss`; the app makes
+  no request to a font CDN.
+
 ## Internationalization
 
 The frontend ships two locales, `en` and `de`. There is no backend involvement: the API sends no
@@ -627,7 +651,7 @@ user data and is shown as-is.
 
 - **URL is the source of truth.** Every route is `/:locale/...`; `LocaleService` mirrors the first
   URL segment into a `locale` signal and sets `<html lang>`. Bare or unsupported-locale URLs
-  redirect to `/{preferred}/accounts`, where preferred is `de` if `navigator.language` starts with
+  redirect to `/{preferred}/overview`, where preferred is `de` if `navigator.language` starts with
   `de`, else `en`. The locale is not persisted separately, so the URL alone decides it.
 - **Dictionaries** live in `packages/frontend/src/i18n/{en,de}.json` and are bundled (imported as
   JSON, not fetched). `en.json` defines the `TranslationKey` type and `de.json` must satisfy
@@ -650,7 +674,7 @@ locale data in `app.config.ts`, and add a `locale.<code>` label to every diction
 Per-user settings are accessed via a route-based tab interface at `/:locale/settings/<tab>`,
 with all tabs defined in a single source (`SETTINGS_TABS` in `settings-tabs.ts`). The route
 structure is: root shell component loads the active tab child route lazily. The first tab is
-the default. Settings are reachable from the user menu. Currently implemented: four tabs. **Bank
+the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: four tabs. **Bank
 connections** manages the bank sync (see Bank sync). **Database** and **Encryption key** manage
 the user's own database and key (see Multi-user). **Date
 range presets** shows a preset picker on the left; picking one saves it immediately. (The former

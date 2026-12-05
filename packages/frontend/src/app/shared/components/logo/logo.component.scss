@@ -1,0 +1,35 @@
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.logo__mark {
+  flex-shrink: 0;
+  display: block;
+}
+
+.logo--sm .logo__mark {
+  width: 24px;
+  height: 24px;
+}
+
+.logo--md .logo__mark {
+  width: 32px;
+  height: 32px;
+}
+
+.logo__wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-color);
+}
+
+.logo--sm .logo__wordmark {
+  font-size: var(--text-base);
+}
+
+.logo--md .logo__wordmark {
+  font-size: var(--text-lg);
+}

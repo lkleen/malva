@@ -85,7 +85,19 @@
 }
 
 // Bronze/gold "rule" color for the one clear structural divider in the shell — distinct from the
-// tan --surface-border used everywhere else.
-:root.theme-private .header {
-  --header-border-color: var(--color-rule);
+// tan --surface-border used everywhere else. The new shell's sidebar borders use this token.
+:root.theme-private .shell__sidebar {
+  border-inline-end-color: var(--color-rule);
+}
+
+:root.theme-private .shell__sidebar-header {
+  border-block-end-color: var(--color-rule);
+}
+
+:root.theme-private .shell__sidebar-footer {
+  border-block-start-color: var(--color-rule);
+}
+
+:root.theme-private .shell__topbar {
+  border-block-end-color: var(--color-rule);
 }
