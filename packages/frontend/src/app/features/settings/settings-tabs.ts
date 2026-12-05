@@ -20,4 +20,10 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
     loadComponent: () =>
       import('./database/database-tab.component').then((m) => m.DatabaseTabComponent),
   },
+  {
+    path: 'import',
+    labelKey: 'settings.tab.import',
+    loadComponent: () =>
+      import('../import/import-tab/import-tab.component').then((m) => m.ImportTabComponent),
+  },
 ];

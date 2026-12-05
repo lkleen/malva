@@ -15,6 +15,12 @@ import type {
   UserDatabaseTestResponse,
   UserDatabaseUpdateRequest,
 } from '@malva/shared/contracts/user';
+import type {
+  HibiscusImportResult,
+  HibiscusSource,
+  HibiscusTestResponse,
+  ImportStatus,
+} from '@malva/shared/contracts/import';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCreateRequest,
@@ -154,5 +160,20 @@ export class ApiService {
 
   testUserDatabase(request: UserDatabaseTestRequest): Observable<UserDatabaseTestResponse> {
     return this.http.post<UserDatabaseTestResponse>('/api/user/database/test', request);
+  }
+
+  /** Whether an import may start now (`available`) or why not (`reason`). */
+  getImportStatus(): Observable<ImportStatus> {
+    return this.http.get<ImportStatus>('/api/import/status');
+  }
+
+  /** Connects to the Hibiscus database without importing; `400` `host-not-allowed`; `409` `busy`. */
+  testHibiscusImport(source: HibiscusSource): Observable<HibiscusTestResponse> {
+    return this.http.post<HibiscusTestResponse>('/api/import/hibiscus/test', source);
+  }
+
+  /** `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`. */
+  importHibiscus(source: HibiscusSource): Observable<HibiscusImportResult> {
+    return this.http.post<HibiscusImportResult>('/api/import/hibiscus', source);
   }
 }

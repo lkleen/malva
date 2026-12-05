@@ -1,0 +1,5 @@
+@if (me.isDemo()) {
+  <p class="app-form__notice" role="status">{{ i18n.t('import.unavailable.demo') }}</p>
+} @else {
+  <app-hibiscus-import (done)="toOverview()" />
+}
