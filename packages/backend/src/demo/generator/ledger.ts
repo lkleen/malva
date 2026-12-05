@@ -201,29 +201,31 @@ function toRow(params: RowParams): TransactionRow {
     : null;
   const nameHash: string = String(hashText(booking.name ?? '')).padStart(10, '0');
   const isSepa: boolean = hasAccount && booking.art !== 'Umbuchung';
+  // The story keeps the card timestamp or foreign amount as a second line; one space joins them.
+  const purposeParts: string[] = [booking.zweck];
+  if (booking.zweck2) purposeParts.push(booking.zweck2);
   return {
     id: params.id,
-    konto_id: ACCOUNTS[booking.account].id,
-    empfaenger_konto: iban,
-    empfaenger_blz: iban === null ? null : booking.iban === undefined ? 'XXXXDEX0XXX' : DEMO_BIC,
-    empfaenger_name: booking.name,
-    empfaenger_name2: null,
-    betrag: booking.cents / 100,
-    zweck: booking.zweck,
-    zweck2: booking.zweck2 ?? null,
-    zweck3: null,
-    datum: formatDay(booking.day),
-    valuta: formatDay(booking.valuta ?? booking.day),
-    saldo: params.saldoCents / 100,
-    art: booking.art,
-    gvcode: GV_CODES[booking.art],
-    endtoendid: isSepa ? `E2E-${params.id}-${nameHash.slice(0, 6)}` : null,
-    kommentar: booking.kommentar ?? null,
-    purposecode: booking.purposecode ?? null,
-    customerref: null,
-    mandateid: booking.mandate ? `MREF-${nameHash}-TT` : null,
-    creditorid: booking.mandate ? `DE00ZZZ0${nameHash}` : null,
-    umsatztyp_id: params.categoryKey === null ? null : categoryId(params.categoryKey),
-    flags: 0,
+    account_id: ACCOUNTS[booking.account].id,
+    booking_date: formatDay(booking.day),
+    value_date: formatDay(booking.valuta ?? booking.day),
+    amount: booking.cents / 100,
+    balance: params.saldoCents / 100,
+    counterparty_name: booking.name,
+    counterparty_name2: null,
+    counterparty_account: iban,
+    counterparty_bank_code:
+      iban === null ? null : booking.iban === undefined ? 'XXXXDEX0XXX' : DEMO_BIC,
+    purpose: purposeParts.join(' '),
+    booking_text: booking.art,
+    transaction_code: GV_CODES[booking.art],
+    end_to_end_id: isSepa ? `E2E-${params.id}-${nameHash.slice(0, 6)}` : null,
+    purpose_code: booking.purposecode ?? null,
+    customer_reference: null,
+    mandate_id: booking.mandate ? `MREF-${nameHash}-TT` : null,
+    creditor_id: booking.mandate ? `DE00ZZZ0${nameHash}` : null,
+    comment: booking.kommentar ?? null,
+    category_id: params.categoryKey === null ? null : categoryId(params.categoryKey),
+    pending: false,
   };
 }

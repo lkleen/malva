@@ -17,12 +17,11 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      # Real MariaDB data, not the bundled demo data (DATA_SOURCE has no default).
-      - DATA_SOURCE=mariadb
-      # The app database (holds hf_app_user); the backend creates its table at startup, so it
-      # must be reachable. The same server is the only allowed host for users' Hibiscus databases.
+      # PostgreSQL data source: the backend creates the app database tables at startup.
+      - DATA_SOURCE=postgres
+      # The app database (holds app_users); the backend creates its tables at startup.
       - DB_HOST=demo-db
-      - DB_PORT=3306
+      - DB_PORT=5432
       - DB_NAME=demo
       - DB_USER=demo
       - DB_PASSWORD=demo
@@ -31,7 +30,7 @@ services:
       - AUTH_HEADER_USER=X-Forwarded-User
       - ALLOWED_USERS=demo@example.com
       - INTERNAL_PROXY_SECRET=${INTERNAL_PROXY_SECRET}
-      - BANK_CREDENTIALS_KEY=${BANK_CREDENTIALS_KEY}
+      - CREDENTIALS_KEY=${CREDENTIALS_KEY}
     depends_on:
       demo-db:
         condition: service_healthy
@@ -39,18 +38,21 @@ services:
       - internal
     # No `ports:` — intentional, see the header comment above.
 
-  # Demo-only MariaDB, never published. Empty: after login the app opens its setup page, where the
-  # demo user can point it at this same server (host demo-db) once a Hibiscus schema is imported.
+  # Demo-only PostgreSQL, never published. The init script creates two databases: `demo` (the
+  # app database) and a second `malva` database (the user's database: after login the app opens
+  # its setup page, where the demo user enters host demo-db, database malva, user demo, password
+  # demo — Malva then creates its own tables in that existing empty database).
   demo-db:
-    image: mariadb:10.11
+    image: postgres:17
     restart: unless-stopped
     environment:
-      - MARIADB_ROOT_PASSWORD=demo
-      - MARIADB_DATABASE=demo
-      - MARIADB_USER=demo
-      - MARIADB_PASSWORD=demo
+      - POSTGRES_DB=demo
+      - POSTGRES_USER=demo
+      - POSTGRES_PASSWORD=demo
+    volumes:
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
+      test: ['CMD-SHELL', 'pg_isready -U demo']
       interval: 5s
       timeout: 5s
       retries: 20

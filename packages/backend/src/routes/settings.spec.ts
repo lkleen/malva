@@ -5,12 +5,12 @@ import { DEFAULT_DATE_PRESETS } from '../settings/date-presets';
 import { DEFAULT_TABLE_DENSITIES } from '../settings/table-density';
 import { createSettingsRouter } from './settings';
 
-import type { UserSettingRepository } from '../repositories/user-setting';
+import type { SettingRepository } from '../repositories/setting';
 
-const getUserSetting = vi.fn<UserSettingRepository['get']>();
-const putUserSetting = vi.fn<UserSettingRepository['put']>();
-const deleteUserSetting = vi.fn<UserSettingRepository['delete']>();
-const userSettings: UserSettingRepository = {
+const getUserSetting = vi.fn<SettingRepository['get']>();
+const putUserSetting = vi.fn<SettingRepository['put']>();
+const deleteUserSetting = vi.fn<SettingRepository['delete']>();
+const settings: SettingRepository = {
   get: getUserSetting,
   put: putUserSetting,
   delete: deleteUserSetting,
@@ -78,7 +78,7 @@ describe('settings router', () => {
           next();
         });
 
-        app.use('/settings', createSettingsRouter({ userSettings }));
+        app.use('/settings', createSettingsRouter({ settings }));
 
         /* eslint-disable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
         const errorHandler = (
@@ -119,7 +119,7 @@ describe('settings router', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(DEFAULT_DATE_PRESETS);
-      expect(getUserSetting).toHaveBeenCalledWith('alice', 'date-presets');
+      expect(getUserSetting).toHaveBeenCalledWith('date-presets');
       expect(getUserSetting).toHaveBeenCalledTimes(1);
     });
 
@@ -139,7 +139,7 @@ describe('settings router', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(storedPresets);
-      expect(getUserSetting).toHaveBeenCalledWith('alice', 'date-presets');
+      expect(getUserSetting).toHaveBeenCalledWith('date-presets');
     });
 
     it('returns 500 when stored value is corrupt (fails schema validation)', async () => {
@@ -152,7 +152,7 @@ describe('settings router', () => {
       expect(response.body).not.toBeNull();
     });
 
-    it('scopes getUserSetting to the requesting user', async () => {
+    it('leaves getUserSetting to the requesting user’s own database (no user argument)', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce(undefined);
 
       await fetchSettings({
@@ -162,7 +162,7 @@ describe('settings router', () => {
         user: 'bob',
       });
 
-      expect(getUserSetting).toHaveBeenCalledWith('bob', 'date-presets');
+      expect(getUserSetting).toHaveBeenCalledWith('date-presets');
     });
   });
 
@@ -195,7 +195,6 @@ describe('settings router', () => {
 
       expect(response.status).toBe(204);
       expect(putUserSetting).toHaveBeenCalledWith({
-        user: 'alice',
         key: 'date-presets',
         value: presets,
       });
@@ -360,7 +359,7 @@ describe('settings router', () => {
       expect(putUserSetting).not.toHaveBeenCalled();
     });
 
-    it('scopes putUserSetting to the requesting user', async () => {
+    it('leaves putUserSetting to the requesting user’s own database (no user argument)', async () => {
       const presets: DatePresetList = [
         {
           id: 'test',
@@ -381,7 +380,6 @@ describe('settings router', () => {
       });
 
       expect(putUserSetting).toHaveBeenCalledWith({
-        user: 'bob',
         key: 'date-presets',
         value: presets,
       });
@@ -396,7 +394,7 @@ describe('settings router', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(DEFAULT_TABLE_DENSITIES);
-      expect(getUserSetting).toHaveBeenCalledWith('alice', 'table-densities');
+      expect(getUserSetting).toHaveBeenCalledWith('table-densities');
     });
 
     it('returns the stored valid density map', async () => {
@@ -445,7 +443,6 @@ describe('settings router', () => {
 
       expect(response.status).toBe(204);
       expect(putUserSetting).toHaveBeenCalledWith({
-        user: 'alice',
         key: 'table-densities',
         value: densities,
       });
@@ -462,7 +459,6 @@ describe('settings router', () => {
 
       expect(response.status).toBe(204);
       expect(putUserSetting).toHaveBeenCalledWith({
-        user: 'alice',
         key: 'table-densities',
         value: {},
       });
@@ -509,11 +505,11 @@ describe('settings router', () => {
       const response = await fetchSettings({ path: '/settings/date-presets', method: 'DELETE' });
 
       expect(response.status).toBe(204);
-      expect(deleteUserSetting).toHaveBeenCalledWith('alice', 'date-presets');
+      expect(deleteUserSetting).toHaveBeenCalledWith('date-presets');
       expect(deleteUserSetting).toHaveBeenCalledTimes(1);
     });
 
-    it('scopes deleteUserSetting to the requesting user', async () => {
+    it('leaves deleteUserSetting to the requesting user’s own database (no user argument)', async () => {
       vi.mocked(deleteUserSetting).mockResolvedValueOnce(undefined);
 
       await fetchSettings({
@@ -523,7 +519,7 @@ describe('settings router', () => {
         user: 'bob',
       });
 
-      expect(deleteUserSetting).toHaveBeenCalledWith('bob', 'date-presets');
+      expect(deleteUserSetting).toHaveBeenCalledWith('date-presets');
     });
   });
 });

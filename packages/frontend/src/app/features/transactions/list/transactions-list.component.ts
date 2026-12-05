@@ -117,7 +117,7 @@ export class TransactionsListComponent {
   // back (see the `colDef()` doc comment in `data-table.model.ts` for the same erasure). Narrowing
   // here, once, keeps the "amount" template's binding to `<app-transaction-amount-cell>` typed
   // without a template-level `$any()` cast. Fails loudly rather than defensively: the "amount"
-  // renderer is only ever wired to `betrag`/`saldo`, both `number | null`, so anything else here
+  // renderer is only ever wired to `amount`/`balance`, both `number | null`, so anything else here
   // means a column was mis-wired to this renderer, not a value worth silently coercing to `null`.
   protected asAmount(value: unknown): number | null {
     if (value === null || typeof value === 'number') return value;

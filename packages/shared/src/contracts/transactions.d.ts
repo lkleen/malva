@@ -1,44 +1,45 @@
 /**
- * One row of Hibiscus's `umsatz` table exactly as `GET /api/transactions` serves it: the selected
- * columns under their DB names, unmodified.
+ * One row of the `transactions` table exactly as `GET /api/transactions` serves it: the columns
+ * under their DB names, unmodified.
  *
- * The DB layout is fixed for compatibility with the desktop client and this type mirrors it
- * one-to-one — the API neither renames nor derives anything. The UI never shows a column name,
- * every visible label comes from the translations.
+ * This type mirrors the table one-to-one — the API neither renames nor derives anything. The UI
+ * never shows a column name, every visible label comes from the translations.
  *
  * Declared here once and imported by both packages; never re-declare it on either side.
  */
 export interface TransactionRow {
   id: number;
-  konto_id: number;
-  empfaenger_konto: string | null;
-  empfaenger_blz: string | null;
-  empfaenger_name: string | null;
-  empfaenger_name2: string | null;
-  betrag: number;
-  zweck: string | null;
-  zweck2: string | null;
-  zweck3: string | null;
-  /** `YYYY-MM-DD` (the DB pool returns dates as strings). */
-  datum: string;
-  valuta: string;
-  saldo: number | null;
-  art: string | null;
-  gvcode: string | null;
-  endtoendid: string | null;
-  kommentar: string | null;
-  /** Served for Hibiscus-style category pattern matching and not displayed. */
-  purposecode: string | null;
-  /** Served for Hibiscus-style category pattern matching and not displayed. */
-  customerref: string | null;
-  /** Served for Hibiscus-style category pattern matching and not displayed. */
-  mandateid: string | null;
-  /** Served for Hibiscus-style category pattern matching and not displayed. */
-  creditorid: string | null;
-  /** The stored category (`umsatztyp.id`); shown as that category's name. */
-  umsatztyp_id: number | null;
-  /** Hibiscus's bitfield, shown as the stored number. */
-  flags: number | null;
+  account_id: number;
+  /** `YYYY-MM-DD`. */
+  booking_date: string;
+  /** `YYYY-MM-DD`. */
+  value_date: string;
+  amount: number;
+  /** The account balance after this booking, as the bank reported it. */
+  balance: number | null;
+  counterparty_name: string | null;
+  /** Served for category pattern matching and not displayed. */
+  counterparty_name2: string | null;
+  counterparty_account: string | null;
+  counterparty_bank_code: string | null;
+  /** The whole remittance text in one string. */
+  purpose: string | null;
+  booking_text: string | null;
+  transaction_code: string | null;
+  end_to_end_id: string | null;
+  /** Served for category pattern matching and not displayed. */
+  purpose_code: string | null;
+  /** Served for category pattern matching and not displayed. */
+  customer_reference: string | null;
+  /** Served for category pattern matching and not displayed. */
+  mandate_id: string | null;
+  /** Served for category pattern matching and not displayed. */
+  creditor_id: string | null;
+  comment: string | null;
+  /** The stored category (`categories.id`); shown as that category's path. */
+  category_id: number | null;
+  /** `true` while the bank reports the booking as not yet booked. */
+  pending: boolean;
 }
 
 /** A `TransactionRow` column name — the DB column name. */
@@ -57,8 +58,8 @@ export interface TransactionsResponse {
   rows: TransactionValue[][];
 }
 
-/** The `umsatz` fields this app may change; everything else is bank-imported and read-only. */
-export type TransactionEditableFields = Pick<TransactionRow, 'kommentar' | 'umsatztyp_id'>;
+/** The transaction fields the user may change; everything else comes from the bank. */
+export type TransactionEditableFields = Pick<TransactionRow, 'comment' | 'category_id'>;
 
 /** Body of `PATCH /api/transactions/:id`. `expected`: the values the edit started from. */
 export interface TransactionUpdateRequest {
@@ -72,10 +73,10 @@ export interface TransactionAssignItem {
   readonly expected: TransactionEditableFields;
 }
 
-/** Body of `POST /api/transactions/assign-category`. `kommentar` is never changed. */
+/** Body of `POST /api/transactions/assign-category`. `comment` is never changed. */
 export interface TransactionAssignRequest {
   readonly items: readonly TransactionAssignItem[];
-  readonly umsatztyp_id: number | null;
+  readonly category_id: number | null;
 }
 
 /** `409` body: the rows that no longer hold `expected` (or no longer exist). */

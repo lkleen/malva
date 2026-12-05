@@ -1,9 +1,11 @@
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export type LauncherMode = 'demo' | 'mariadb';
+export type LauncherMode = 'demo' | 'local';
 
 export interface LauncherArgs {
   mode: LauncherMode | undefined;
+  dataDir: string;
   port: number;
   appDir: string;
   open: boolean;
@@ -16,7 +18,8 @@ Starts Malva locally for testing (no Docker).
 
 Options:
   --demo          Use the built-in demo data
-  --mariadb       Connect to an existing Hibiscus MariaDB (asks for the connection details)
+  --local         Use the local database stored in --data-dir
+  --data-dir <dir> Directory for the local database (default: ~/.malva/data)
   --port <n>      Port to serve on (default 8080; the next free port is used if busy)
   --app-dir <dir> Directory containing dist/server.js (default: the release layout)
   --no-open       Do not open the browser
@@ -24,6 +27,10 @@ Options:
 `;
 
 export const DEFAULT_PORT = 8080;
+
+export function defaultDataDir(): string {
+  return join(homedir(), '.malva', 'data');
+}
 
 export function defaultAppDir(launcherDistDir: string): string {
   return join(launcherDistDir, '..', '..');
@@ -39,6 +46,7 @@ export function parsePort(value: string, label: string): number {
 export function parseArgs(argv: string[], defaultDir: string): LauncherArgs {
   const args: LauncherArgs = {
     mode: undefined,
+    dataDir: defaultDataDir(),
     port: DEFAULT_PORT,
     appDir: defaultDir,
     open: true,
@@ -53,14 +61,17 @@ export function parseArgs(argv: string[], defaultDir: string): LauncherArgs {
     const arg: string = argv[i] as string;
     switch (arg) {
       case '--demo':
-      case '--mariadb': {
-        const mode: LauncherMode = arg === '--demo' ? 'demo' : 'mariadb';
+      case '--local': {
+        const mode: LauncherMode = arg === '--demo' ? 'demo' : 'local';
         if (args.mode !== undefined && args.mode !== mode) {
-          throw new Error('--demo and --mariadb are mutually exclusive');
+          throw new Error('--demo and --local are mutually exclusive');
         }
         args.mode = mode;
         break;
       }
+      case '--data-dir':
+        args.dataDir = valueOf(++i, arg);
+        break;
       case '--port':
         args.port = parsePort(valueOf(++i, arg), '--port');
         break;

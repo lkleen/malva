@@ -75,11 +75,11 @@ describe('CategoryEditDialogComponent', () => {
     ]);
     const accounts: readonly AccountRow[] = [account({ id: 1 })];
     const transactions: readonly TransactionRow[] = [
-      transaction({ id: 1, zweck: 'Rewe market', valuta: '2026-09-03' }),
-      transaction({ id: 2, zweck: 'Rewe online', umsatztyp_id: 4, valuta: '2026-09-02' }),
-      transaction({ id: 3, zweck: 'Rewe plain', valuta: '2026-09-01' }),
-      transaction({ id: 4, zweck: 'Rewe kept', umsatztyp_id: 2, valuta: '2026-08-01' }),
-      transaction({ id: 5, zweck: 'Other thing', valuta: '2026-07-01' }),
+      transaction({ id: 1, purpose: 'Rewe market', value_date: '2026-09-03' }),
+      transaction({ id: 2, purpose: 'Rewe online', category_id: 4, value_date: '2026-09-02' }),
+      transaction({ id: 3, purpose: 'Rewe plain', value_date: '2026-09-01' }),
+      transaction({ id: 4, purpose: 'Rewe kept', category_id: 2, value_date: '2026-08-01' }),
+      transaction({ id: 5, purpose: 'Other thing', value_date: '2026-07-01' }),
     ];
     source = {
       categories,
@@ -216,7 +216,12 @@ describe('CategoryEditDialogComponent', () => {
   });
 
   it('keeps Apply disabled until something changed and sends the draft as an update', async () => {
-    const category: CategoryRow = categoryRow({ id: 2, name: 'Food', parent_id: 1, flags: null });
+    const category: CategoryRow = categoryRow({
+      id: 2,
+      name: 'Food',
+      parent_id: 1,
+      skip_in_reports: false,
+    });
     await openEdit(category);
 
     expect(button('Apply').disabled).toBe(true);
@@ -257,7 +262,12 @@ describe('CategoryEditDialogComponent', () => {
 
   it('lets an edit that only changes the tax section be saved, expecting the opened tag', async () => {
     tags.set(new Map<number, TaxTagCode>([[2, 'St-VA']]));
-    const category: CategoryRow = categoryRow({ id: 2, name: 'Food', parent_id: 1, flags: null });
+    const category: CategoryRow = categoryRow({
+      id: 2,
+      name: 'Food',
+      parent_id: 1,
+      skip_in_reports: false,
+    });
     await openEdit(category);
 
     expect(taxSelect().value).toBe('St-VA');

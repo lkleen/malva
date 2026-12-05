@@ -1,11 +1,33 @@
-# Local development database only — matches production's MariaDB version so anything built
-# against this schema stays compatible. Adapted from a standalone extraction of the real
-# "hibiscus-db" service (see README.md for how to obtain and import your own data dump).
+# Local development database only — PostgreSQL for the app database (holds app_users) and each
+# user's own database. Adapted to match the new own-database design where Malva uses its own
+# PostgreSQL schema instead of reading Hibiscus MariaDB directly.
+#
+# The old Hibiscus MariaDB is under the `hibiscus` profile: it keeps your existing data importable.
+# See scripts/start-local.sh for how the script decides whether to start it.
 #
 # No app or proxy service here: local development runs the app on the host via
 # `pnpm start:local` (see scripts/start-local.sh), never containerized — so there is nothing
-# here to accidentally publish beyond this single, localhost-only database port.
+# here to accidentally publish beyond these single, localhost-only database ports.
 services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-malva}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      - POSTGRES_DB=${DB_NAME:-malva_app}
+      - POSTGRES_USER=${DB_USER:-malva}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - malva_db_dev_volume:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # Dev machine only.
+      - '127.0.0.1:5432:5432'
+
   hibiscus-db:
     image: mariadb:10.11
     restart: unless-stopped
@@ -16,16 +38,21 @@ services:
       timeout: 5s
       retries: 5
     environment:
-      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD}
-      - MYSQL_DATABASE=${DB_NAME}
-      - MYSQL_USER=${DB_USER}
-      - MYSQL_PASSWORD=${DB_PASSWORD}
+      - MYSQL_ROOT_PASSWORD=${HIBISCUS_DB_ROOT_PASSWORD}
+      - MYSQL_DATABASE=${HIBISCUS_DB_NAME}
+      - MYSQL_USER=${HIBISCUS_DB_USER}
+      - MYSQL_PASSWORD=${HIBISCUS_DB_PASSWORD}
     volumes:
       - hibiscus_db_dev_volume:/var/lib/mysql
     ports:
       # Dev machine only.
       - '127.0.0.1:3306:3306'
+    profiles:
+      - hibiscus
 
 volumes:
+  malva_db_dev_volume:
+    name: malva_db_dev_volume
   hibiscus_db_dev_volume:
     name: hibiscus_db_dev_volume
+    external: true

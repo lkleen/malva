@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { LocaleService } from '../../../../core/services/locale.service';
 
 /**
- * Renders the cell's number (`betrag`, `saldo`) with both amount formats in the DOM ("signed" and "parenthesised"); the active
+ * Renders the cell's number (`amount`, `balance`) with both amount formats in the DOM ("signed" and "parenthesised"); the active
  * theme identity picks which one is visible (see the `_theme-*.scss` files), so the class names
  * below are a contract with the themes.
  */

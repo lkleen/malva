@@ -1,125 +1,146 @@
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
-import type { TaxSection, TaxSectionCode } from '@malva/shared/contracts/tax-tags';
-import { getPool } from '../db/pool';
+import type {
+  TaxSection,
+  TaxSectionCode,
+  TaxSectionUpdateRequest,
+} from '@malva/shared/contracts/tax-tags';
+import { getDb } from '../db/database';
+import type { Db } from '../db/database';
 import { DuplicateKeyError, StillReferencedError } from './repository-errors';
+import { translatePostgresError } from './pg-errors';
 import { TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';
 
-type TaxSectionPacket = TaxSection & RowDataPacket;
+export type TaxSectionUpdateResult = 'updated' | 'not-found' | 'conflict' | 'duplicate';
 
-/** The `hf_tax_section` columns in `TaxSection` order. */
-export const TAX_SECTION_COLUMNS: (keyof TaxSection)[] = [
-  'code',
-  'name',
-  'form',
-  'belongs',
-  'excludes',
-  'receipts',
-  'note',
-];
-
-export type TaxSectionUpdateResult = 'updated' | 'conflict';
-
-/** The user-maintained `hf_tax_section` table; the built-in `St-0` row is never listed or deleted. */
+/**
+ * The `tax_sections` table. St-0 (not tax-relevant) is seeded by the migration and may never be
+ * edited or deleted; routes answer `400` before calling the repository. An attempt to delete a
+ * section that is still a category's tag throws `StillReferencedError` (`in-use`).
+ */
 export interface TaxSectionRepository {
-  /** Every user-maintained section, ordered by code. */
+  /** Every row except St-0, ordered by `code`. */
   list(): Promise<TaxSection[]>;
-  /** Inserts and returns the section as stored; a taken code throws `DuplicateKeyError`. */
-  create(section: TaxSection): Promise<TaxSection>;
-  /**
-   * Replaces `expected` with `next` if the row still holds `expected`; a changed code carries the
-   * category tags along. A taken code throws `DuplicateKeyError`.
-   */
-  update(expected: TaxSection, next: TaxSection): Promise<TaxSectionUpdateResult>;
-  /** Whether a section was deleted; one still used as a tag throws `StillReferencedError`. */
-  delete(code: TaxSectionCode): Promise<boolean>;
+  /** Creates one section; `code` must be unique. */
+  create(section: TaxSection): Promise<void>;
+  /** Guarded by `expected`; `next.code` may differ (carries the tags along ON UPDATE CASCADE). */
+  update(code: TaxSectionCode, request: TaxSectionUpdateRequest): Promise<TaxSectionUpdateResult>;
+  /** Refuses when a category's tag still names this section (FK RESTRICT). */
+  delete(code: TaxSectionCode): Promise<'deleted' | 'not-found'>;
 }
 
-const DUPLICATE_ENTRY_CODE = 'ER_DUP_ENTRY';
-const ROW_IS_REFERENCED_CODE = 'ER_ROW_IS_REFERENCED_2';
-
-/** Turns the driver's duplicate key / still-referenced errors into the domain errors. */
-function translateError(error: unknown, what: string): unknown {
-  const code: unknown = (error as { code?: unknown }).code;
-  if (code === DUPLICATE_ENTRY_CODE) return new DuplicateKeyError(what, { cause: error });
-  if (code === ROW_IS_REFERENCED_CODE) return new StillReferencedError(what, { cause: error });
-  return error;
-}
-
-/** `TaxSectionRepository` on the user's Hibiscus MariaDB. */
-export class MysqlTaxSectionRepository implements TaxSectionRepository {
-  /** Every user-maintained section ordered by code; the built-in `St-0` row is not one. */
+export class PostgresTaxSectionRepository implements TaxSectionRepository {
   async list(): Promise<TaxSection[]> {
-    const [rows] = await getPool().query<TaxSectionPacket[]>(
-      `SELECT ${TAX_SECTION_COLUMNS.join(', ')} FROM hf_tax_section WHERE code <> ? ORDER BY code`,
+    const db = getDb();
+    const rows = await db.query<TaxSection>(
+      `SELECT code, name, form, belongs, excludes, receipts, note
+       FROM tax_sections
+       WHERE code != $1
+       ORDER BY code`,
       [TAX_NOT_RELEVANT_CODE],
     );
     return rows;
   }
 
-  /**
-   * Inserts a section and returns it as stored. A taken code throws `DuplicateKeyError`.
-   */
-  async create(section: TaxSection): Promise<TaxSection> {
-    const pool = getPool();
+  async create(section: TaxSection): Promise<void> {
+    const db = getDb();
     try {
-      await pool.query(
-        `INSERT INTO hf_tax_section (${TAX_SECTION_COLUMNS.join(', ')})
-         VALUES (${TAX_SECTION_COLUMNS.map(() => '?').join(', ')})`,
-        TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => section[c]),
-      );
-    } catch (error: unknown) {
-      throw translateError(error, `Tax section ${section.code}`);
-    }
-    const [rows] = await pool.query<TaxSectionPacket[]>(
-      `SELECT ${TAX_SECTION_COLUMNS.join(', ')} FROM hf_tax_section WHERE code = ?`,
-      [section.code],
-    );
-    const created: TaxSection | undefined = rows[0];
-    if (!created) throw new Error(`Created tax section ${section.code} could not be read back`);
-    return created;
-  }
-
-  /**
-   * Replaces `expected` with `next` if the row still holds `expected` (NULL-safe comparison of every
-   * column); 0 matched rows is a `conflict`. A changed code carries the category tags along
-   * (`ON UPDATE CASCADE`); a taken code throws `DuplicateKeyError`.
-   */
-  async update(expected: TaxSection, next: TaxSection): Promise<TaxSectionUpdateResult> {
-    // FOUND_ROWS: `affectedRows` counts matched rows, so an unchanged edit still yields 1.
-    let result: ResultSetHeader;
-    try {
-      [result] = await getPool().query<ResultSetHeader>(
-        `UPDATE hf_tax_section SET ${TAX_SECTION_COLUMNS.map((c: string) => `${c} = ?`).join(', ')}
-         WHERE ${TAX_SECTION_COLUMNS.map((c: string) => `${c} <=> ?`).join(' AND ')}`,
+      await db.execute(
+        `INSERT INTO tax_sections (code, name, form, belongs, excludes, receipts, note)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
-          ...TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => next[c]),
-          ...TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => expected[c]),
+          section.code,
+          section.name,
+          section.form,
+          section.belongs,
+          section.excludes,
+          section.receipts,
+          section.note,
         ],
       );
     } catch (error: unknown) {
-      throw translateError(error, `Tax section ${next.code}`);
+      throw translatePostgresError(error);
     }
-    if (result.affectedRows === 0) return 'conflict';
-    if (result.affectedRows !== 1) {
-      throw new Error(`Updating tax section ${expected.code} affected ${result.affectedRows} rows`);
-    }
-    return 'updated';
   }
 
   /**
-   * Deletes a section; false when there is none. A section still used as a tag throws
-   * `StillReferencedError`.
+   * Updates one section if it still holds `expected`. `next.code` may differ: the FK on
+   * `category_tax_tags.code` is ON UPDATE CASCADE, so the tags follow the renamed code. A no-op
+   * update is `updated`.
    */
-  async delete(code: TaxSectionCode): Promise<boolean> {
-    let result: ResultSetHeader;
+  async update(
+    code: TaxSectionCode,
+    request: TaxSectionUpdateRequest,
+  ): Promise<TaxSectionUpdateResult> {
+    const { expected, next } = request;
+    const db = getDb();
+
     try {
-      [result] = await getPool().query<ResultSetHeader>(
-        'DELETE FROM hf_tax_section WHERE code = ? AND code <> ?',
-        [code, TAX_NOT_RELEVANT_CODE],
-      );
+      return await db.transaction(async (tx: Db) => {
+        // Guard: the row must still hold `expected`
+        const affected = await tx.execute(
+          `UPDATE tax_sections
+           SET code = $1, name = $2, form = $3, belongs = $4, excludes = $5, receipts = $6, note = $7
+           WHERE code = $8
+             AND name IS NOT DISTINCT FROM $9
+             AND form IS NOT DISTINCT FROM $10
+             AND belongs IS NOT DISTINCT FROM $11
+             AND excludes IS NOT DISTINCT FROM $12
+             AND receipts IS NOT DISTINCT FROM $13
+             AND note IS NOT DISTINCT FROM $14`,
+          [
+            next.code,
+            next.name,
+            next.form,
+            next.belongs,
+            next.excludes,
+            next.receipts,
+            next.note,
+            code,
+            expected.name,
+            expected.form,
+            expected.belongs,
+            expected.excludes,
+            expected.receipts,
+            expected.note,
+          ],
+        );
+
+        if (affected === 1) return 'updated';
+        if (affected !== 0) {
+          throw new Error(`Updating tax section ${code} affected ${affected} rows`);
+        }
+
+        // Guard failed: not-found or conflict
+        const stillExists = await tx.query<{ code: string }>(
+          'SELECT code FROM tax_sections WHERE code = $1',
+          [code],
+        );
+        return stillExists.length === 0 ? 'not-found' : 'conflict';
+      });
     } catch (error: unknown) {
-      throw translateError(error, `Tax section ${code}`);
+      const translated = translatePostgresError(error);
+      if (translated instanceof DuplicateKeyError) {
+        return 'duplicate';
+      }
+      throw translated;
     }
-    return result.affectedRows === 1;
+  }
+
+  /**
+   * Deletes one section. The FK on `category_tax_tags.code` is ON DELETE RESTRICT, so a section
+   * that is still a category's tag throws `StillReferencedError`.
+   */
+  async delete(code: TaxSectionCode): Promise<'deleted' | 'not-found'> {
+    const db = getDb();
+    try {
+      const affected = await db.execute('DELETE FROM tax_sections WHERE code = $1', [code]);
+      return affected === 0 ? 'not-found' : 'deleted';
+    } catch (error: unknown) {
+      const pgError = error as { code?: string };
+      if (pgError.code === '23001' || pgError.code === '23503') {
+        // Restrict violation (23001) or foreign key violation (23503): section is still referenced
+        throw new StillReferencedError('Tax section', { cause: error });
+      }
+      throw error;
+    }
   }
 }

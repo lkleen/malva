@@ -10,7 +10,7 @@ import { createCategoriesRouter } from './categories';
 
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { MissingReference } from '../repositories/repository-errors';
-import type { CategoryRepository } from '../repositories/umsatztyp';
+import type { CategoryRepository } from '../repositories/category';
 
 const createCategory = vi.fn<CategoryRepository['create']>();
 const updateCategory = vi.fn<CategoryRepository['update']>();
@@ -30,17 +30,16 @@ let baseUrl: string;
 
 const fields: CategoryEditableFields = {
   name: 'Food',
-  nummer: null,
-  pattern: null,
-  isregex: null,
-  umsatztyp: 0,
   parent_id: null,
-  color: '255,0,10',
-  customcolor: 1,
-  kommentar: null,
-  konto_id: null,
-  konto_kategorie: null,
-  flags: null,
+  number: null,
+  pattern: null,
+  is_regex: false,
+  kind: 'expense',
+  color: '#ff000a',
+  comment: null,
+  account_id: null,
+  account_category: null,
+  skip_in_reports: false,
 };
 const validBody: CategoryUpdateRequest = {
   expected: fields,
@@ -120,9 +119,11 @@ describe('categories router POST /', () => {
 
   it.each([
     ['empty name', { ...createBody, name: '   ' }],
-    ['overlong nummer', { ...createBody, nummer: '123456' }],
-    ['bad color', { ...createBody, color: '256,0,0' }],
-    ['bad umsatztyp', { ...createBody, umsatztyp: 3 }],
+    ['overlong number', { ...createBody, number: '1'.repeat(17) }],
+    ['bad color', { ...createBody, color: '255,0,10' }],
+    ['upper-case color', { ...createBody, color: '#FF000A' }],
+    ['bad kind', { ...createBody, kind: 'transfer' }],
+    ['numeric is_regex', { ...createBody, is_regex: 1 }],
     ['unknown key', { ...createBody, id: 1 }],
     ['non-positive parent', { ...createBody, parent_id: 0 }],
   ])('returns 400 for %s', async (_label: string, body: unknown) => {

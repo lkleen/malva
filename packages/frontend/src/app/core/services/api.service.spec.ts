@@ -46,7 +46,6 @@ describe('ApiService', () => {
     req.flush({
       user: 'lars@kleen.email',
       database: 'configured',
-      key: 'configured',
       dataSource: 'mariadb',
     });
   });
@@ -69,7 +68,7 @@ describe('ApiService', () => {
   });
 
   it('decodes the columnar transactions payload into raw rows', () => {
-    const rows: TransactionRow[] = [transaction({ id: 1, zweck: 'A' }), transaction({ id: 2 })];
+    const rows: TransactionRow[] = [transaction({ id: 1, purpose: 'A' }), transaction({ id: 2 })];
     let received: TransactionRow[] = [];
     service.getTransactions().subscribe((result: TransactionRow[]) => (received = result));
 
@@ -79,15 +78,15 @@ describe('ApiService', () => {
   });
 
   it('rejects a transaction row whose length does not match the columns', () => {
-    const response: TransactionsResponse = { columns: ['id', 'konto_id'], rows: [[1]] };
+    const response: TransactionsResponse = { columns: ['id', 'account_id'], rows: [[1]] };
 
     expect(() => toTransactionRows(response)).toThrow(/1 values for 2 columns/);
   });
 
   it('patches one transaction with the expected and next values', () => {
     const request: TransactionUpdateRequest = {
-      expected: { kommentar: null, umsatztyp_id: 3 },
-      next: { kommentar: 'Groceries', umsatztyp_id: null },
+      expected: { comment: null, category_id: 3 },
+      next: { comment: 'Groceries', category_id: null },
     };
     service.updateTransaction(42, request).subscribe();
 
@@ -100,10 +99,10 @@ describe('ApiService', () => {
   it('posts the bulk category assignment', () => {
     const request: TransactionAssignRequest = {
       items: [
-        { id: 1, expected: { kommentar: null, umsatztyp_id: 3 } },
-        { id: 2, expected: { kommentar: 'Rent', umsatztyp_id: null } },
+        { id: 1, expected: { comment: null, category_id: 3 } },
+        { id: 2, expected: { comment: 'Rent', category_id: null } },
       ],
-      umsatztyp_id: 7,
+      category_id: 7,
     };
     service.assignCategory(request).subscribe();
 
@@ -116,20 +115,24 @@ describe('ApiService', () => {
   it('posts a new category and answers the stored row', () => {
     const request: CategoryCreateRequest = {
       name: 'Rent',
-      nummer: null,
+      number: null,
       pattern: 'rent',
-      isregex: 0,
-      umsatztyp: 0,
+      is_regex: false,
+      kind: 'expense',
       parent_id: null,
       color: null,
-      customcolor: null,
-      kommentar: null,
-      konto_id: null,
-      konto_kategorie: null,
-      flags: null,
+      comment: null,
+      account_id: null,
+      account_category: null,
+      skip_in_reports: false,
       taxTag: 'St-AB',
     };
-    const stored: CategoryRow = categoryRow({ id: 9, name: 'Rent', pattern: 'rent', umsatztyp: 0 });
+    const stored: CategoryRow = categoryRow({
+      id: 9,
+      name: 'Rent',
+      pattern: 'rent',
+      kind: 'expense',
+    });
     let received: CategoryRow | undefined = undefined;
     service.createCategory(request).subscribe((row: CategoryRow) => (received = row));
 
@@ -144,17 +147,16 @@ describe('ApiService', () => {
   it('puts one category with the expected and next values', () => {
     const expected: CategoryEditableFields = {
       name: 'Rent',
-      nummer: null,
+      number: null,
       pattern: 'rent',
-      isregex: 0,
-      umsatztyp: 0,
+      is_regex: false,
+      kind: 'expense',
       parent_id: null,
       color: null,
-      customcolor: null,
-      kommentar: null,
-      konto_id: null,
-      konto_kategorie: null,
-      flags: null,
+      comment: null,
+      account_id: null,
+      account_category: null,
+      skip_in_reports: false,
     };
     const request: CategoryUpdateRequest = {
       expected,

@@ -1,27 +1,23 @@
 /**
- * One row of Hibiscus's `konto` table exactly as `GET /api/accounts` serves it: the selected
- * columns under their DB names, unmodified. `name` is the account holder; the account's own label
- * is `bezeichnung`.
+ * One row of the `accounts` table exactly as `GET /api/accounts` serves it: the columns under
+ * their DB names, unmodified. `holder_name` is the account holder (the same on every account of a
+ * person); the account's own label is `label`.
  *
- * The DB layout is fixed for compatibility with the desktop client and this type mirrors it
- * one-to-one — the API neither renames nor derives anything. The UI never shows a column name,
- * every visible label comes from the translations.
+ * This type mirrors the table one-to-one — the API neither renames nor derives anything. The UI
+ * never shows a column name, every visible label comes from the translations.
  *
  * Declared here once and imported by both packages; never re-declare it on either side.
  */
 export interface AccountRow {
   id: number;
-  kontonummer: string;
-  unterkonto: string | null;
-  blz: string;
-  name: string;
-  bezeichnung: string | null;
-  waehrung: string;
-  saldo: number | null;
-  /** `YYYY-MM-DD HH:mm:ss` (the DB pool returns dates as strings). */
-  saldo_datum: string | null;
+  holder_name: string;
+  label: string | null;
+  account_number: string;
   iban: string | null;
   bic: string | null;
-  saldo_available: number | null;
-  kategorie: string | null;
+  /** ISO 4217 code, e.g. `EUR`. */
+  currency: string;
+  balance: number | null;
+  /** Free-text account category; a category can be limited to accounts of one category. */
+  category: string | null;
 }

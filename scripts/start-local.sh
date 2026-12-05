@@ -14,11 +14,97 @@ sed_inplace() {
   fi
 }
 
-# Bank sync key for local development: freshly random. `|` is the sed delimiter because base64
-# contains `/` and `+`.
-set_bank_sync_values() {
-  BANK_CREDENTIALS_KEY="$(openssl rand -base64 32)"
-  sed_inplace "s|^BANK_CREDENTIALS_KEY=.*|BANK_CREDENTIALS_KEY=$BANK_CREDENTIALS_KEY|" "$ENV_FILE"
+# Generates new Postgres values: DB_HOST, DB_PORT, DB_NAME, DB_USER, random DB_PASSWORD.
+set_postgres_values() {
+  local file="$1"
+  local password
+  password="$(openssl rand -hex 24)"
+  sed_inplace "s|^DB_HOST=.*|DB_HOST=127.0.0.1|" "$file"
+  sed_inplace "s|^DB_PORT=.*|DB_PORT=5432|" "$file"
+  sed_inplace "s|^DB_NAME=.*|DB_NAME=malva_app|" "$file"
+  sed_inplace "s|^DB_USER=.*|DB_USER=malva|" "$file"
+  sed_inplace "s|^DB_PASSWORD=.*|DB_PASSWORD=$password|" "$file"
+}
+
+# Credentials key for postgres mode: freshly random.
+set_credentials_key() {
+  local file="$1"
+  local key
+  key="$(openssl rand -base64 32)"
+  sed_inplace "s|^CREDENTIALS_KEY=.*|CREDENTIALS_KEY=$key|" "$file"
+}
+
+# Migrate an existing MariaDB env file to Postgres ONCE, idempotently.
+migrate_env_file() {
+  local file="$1"
+
+  # Check if already migrated: DATA_SOURCE=postgres and no DB_ROOT_PASSWORD.
+  if grep -q '^DATA_SOURCE=postgres' "$file" && ! grep -q '^DB_ROOT_PASSWORD=' "$file"; then
+    return 0 # Already migrated
+  fi
+
+  # Check if this is an old MariaDB env file: DATA_SOURCE=mariadb OR DB_ROOT_PASSWORD exists.
+  if ! grep -q '^DATA_SOURCE=mariadb' "$file" && ! grep -q '^DB_ROOT_PASSWORD=' "$file"; then
+    return 0 # Not an old MariaDB file, nothing to migrate
+  fi
+
+  echo "Migrating $file from MariaDB to Postgres..."
+
+  # Backup before migrating
+  local backup="${file}.bak-$(date +%Y%m%d-%H%M%S)"
+  cp "$file" "$backup"
+  echo "Backup created at $backup"
+
+  # Copy DB_* to HIBISCUS_DB_* (if they don't already exist)
+  if ! grep -q '^HIBISCUS_DB_NAME=' "$file"; then
+    local db_name db_user db_password db_root_password
+    db_name="$(grep '^DB_NAME=' "$file" | cut -d= -f2- || echo 'hibiscus')"
+    db_user="$(grep '^DB_USER=' "$file" | cut -d= -f2- || echo 'hibiscus')"
+    db_password="$(grep '^DB_PASSWORD=' "$file" | cut -d= -f2- || echo '')"
+    db_root_password="$(grep '^DB_ROOT_PASSWORD=' "$file" | cut -d= -f2- || echo '')"
+
+    printf '\n# Old Hibiscus MariaDB (for import)\n' >> "$file"
+    printf 'HIBISCUS_DB_HOST=127.0.0.1\n' >> "$file"
+    printf 'HIBISCUS_DB_PORT=3306\n' >> "$file"
+    printf 'HIBISCUS_DB_NAME=%s\n' "$db_name" >> "$file"
+    printf 'HIBISCUS_DB_USER=%s\n' "$db_user" >> "$file"
+    printf 'HIBISCUS_DB_PASSWORD=%s\n' "$db_password" >> "$file"
+    printf 'HIBISCUS_DB_ROOT_PASSWORD=%s\n' "$db_root_password" >> "$file"
+  fi
+
+  # Set new Postgres DB_* values
+  set_postgres_values "$file"
+
+  # Remove DB_ROOT_PASSWORD (not used in Postgres mode)
+  sed_inplace '/^DB_ROOT_PASSWORD=/d' "$file"
+
+  # Set DATA_SOURCE=postgres
+  if grep -q '^DATA_SOURCE=' "$file"; then
+    sed_inplace 's|^DATA_SOURCE=.*|DATA_SOURCE=postgres|' "$file"
+  else
+    printf '\nDATA_SOURCE=postgres\n' >> "$file"
+  fi
+
+  # Rename BANK_CREDENTIALS_KEY to CREDENTIALS_KEY
+  if grep -q '^BANK_CREDENTIALS_KEY=' "$file"; then
+    sed_inplace 's|^BANK_CREDENTIALS_KEY=|CREDENTIALS_KEY=|' "$file"
+  elif ! grep -q '^CREDENTIALS_KEY=' "$file"; then
+    printf '\nCREDENTIALS_KEY=\n' >> "$file"
+    set_credentials_key "$file"
+  fi
+
+  # Ensure ALLOWED_DB_HOSTS contains 127.0.0.1
+  if grep -q '^ALLOWED_DB_HOSTS=' "$file"; then
+    local hosts
+    hosts="$(grep '^ALLOWED_DB_HOSTS=' "$file" | cut -d= -f2-)"
+    if ! echo "$hosts" | grep -qE '(^|,)127\.0\.0\.1(,|$)'; then
+      sed_inplace "s|^ALLOWED_DB_HOSTS=.*|ALLOWED_DB_HOSTS=127.0.0.1${hosts:+,$hosts}|" "$file"
+    fi
+  else
+    printf '\nALLOWED_DB_HOSTS=127.0.0.1\n' >> "$file"
+  fi
+
+  echo "Migration completed. Original backed up to $backup"
 }
 
 # First run: generate a local-only env file from the example, with real random secrets instead
@@ -30,49 +116,36 @@ if [ ! -f "$ENV_FILE" ]; then
   cp "$ROOT_DIR/.env.example" "$ENV_FILE"
 
   DB_PASSWORD="$(openssl rand -hex 24)"
-  DB_ROOT_PASSWORD="$(openssl rand -hex 24)"
   INTERNAL_PROXY_SECRET="$(openssl rand -hex 32)"
+  CREDENTIALS_KEY="$(openssl rand -base64 32)"
 
   sed_inplace "s/^DB_PASSWORD=.*/DB_PASSWORD=$DB_PASSWORD/" "$ENV_FILE"
-  sed_inplace "s/^DB_ROOT_PASSWORD=.*/DB_ROOT_PASSWORD=$DB_ROOT_PASSWORD/" "$ENV_FILE"
   sed_inplace "s/^INTERNAL_PROXY_SECRET=.*/INTERNAL_PROXY_SECRET=$INTERNAL_PROXY_SECRET/" "$ENV_FILE"
+  sed_inplace "s/^CREDENTIALS_KEY=.*/CREDENTIALS_KEY=$CREDENTIALS_KEY/" "$ENV_FILE"
   # Match the fixed dev identity that packages/frontend/proxy.config.mjs injects.
   sed_inplace "s/^ALLOWED_USERS=.*/ALLOWED_USERS=local-dev@example.com/" "$ENV_FILE"
-  set_bank_sync_values
 
   echo "Generated $ENV_FILE with fresh random secrets."
-  echo "If this is a brand-new database, it will be created empty — see README.md for how to"
-  echo "import a Hibiscus data dump."
+  echo "The PostgreSQL database will be created empty — Malva creates its tables on first use."
   echo ""
 fi
 
-# An env file generated before bank sync existed lacks its key: add it once.
-if ! grep -q '^BANK_CREDENTIALS_KEY=' "$ENV_FILE"; then
-  echo "Adding the bank sync key to $ENV_FILE."
-  printf '\nBANK_CREDENTIALS_KEY=\n' >>"$ENV_FILE"
-  set_bank_sync_values
-fi
-
-# An env file generated before multi-user support lacks the database host allowlist: allow the
-# local dev database (DB_HOST) once.
-if ! grep -q '^ALLOWED_DB_HOSTS=' "$ENV_FILE"; then
-  DEV_DB_HOST="$(grep '^DB_HOST=' "$ENV_FILE" | cut -d= -f2)"
-  echo "Adding ALLOWED_DB_HOSTS=$DEV_DB_HOST to $ENV_FILE."
-  printf '\nALLOWED_DB_HOSTS=%s\n' "$DEV_DB_HOST" >>"$ENV_FILE"
-fi
-
-# An env file generated before the demo data source lacks DATA_SOURCE, which has no default:
-# local dev runs on the dev MariaDB.
-if ! grep -q '^DATA_SOURCE=' "$ENV_FILE"; then
-  echo "Adding DATA_SOURCE=mariadb to $ENV_FILE."
-  printf '\nDATA_SOURCE=mariadb\n' >>"$ENV_FILE"
-fi
+# Migrate existing MariaDB env files to Postgres (once, idempotently)
+migrate_env_file "$ENV_FILE"
 
 export $(grep -v '^#' "$ENV_FILE" | xargs)
 
-echo "Starting local database..."
-docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" up -d
-docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" ps
+# Determine which services to start
+COMPOSE_PROFILES=""
+if [ -n "${HIBISCUS_DB_PASSWORD:-}" ]; then
+  COMPOSE_PROFILES="--profile hibiscus"
+  echo "Starting PostgreSQL and Hibiscus MariaDB (hibiscus profile)..."
+else
+  echo "Starting PostgreSQL only (no Hibiscus MariaDB)..."
+fi
+
+docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" $COMPOSE_PROFILES up -d
+docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" $COMPOSE_PROFILES ps
 
 cleanup() {
   # Runs once, from the EXIT trap. Ctrl-C reaches this script more than once (the terminal's
@@ -83,11 +156,11 @@ cleanup() {
   kill "$BACKEND_PID" "$FRONTEND_PID" 2>/dev/null || true
   wait "$BACKEND_PID" "$FRONTEND_PID" 2>/dev/null || true
 
-  read -r -p "Also stop the local database container? [y/N] " stop_db
+  read -r -p "Also stop the database container(s)? [y/N] " stop_db
   if [ "$stop_db" = "y" ] || [ "$stop_db" = "Y" ]; then
-    docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" down
+    docker compose -f "$ROOT_DIR/docker-compose.dev.yml" --env-file "$ENV_FILE" $COMPOSE_PROFILES down
   else
-    echo "Leaving the database container running (data persists in its volume either way)."
+    echo "Leaving the database container(s) running (data persists in volumes either way)."
   fi
   echo "Done."
 }
@@ -108,6 +181,12 @@ echo ""
 echo "Malva running:"
 echo "  Frontend: http://localhost:4200"
 echo "  Backend:  http://localhost:$PORT"
+echo ""
+if [ -n "$COMPOSE_PROFILES" ]; then
+  echo "Services: PostgreSQL (port 5432), Hibiscus MariaDB (port 3306)"
+else
+  echo "Services: PostgreSQL (port 5432)"
+fi
 echo ""
 echo "Press Ctrl+C to stop the frontend and backend (you'll be asked about the database)."
 

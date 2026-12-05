@@ -4,13 +4,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { Me } from '@malva/shared/contracts/user';
 
-import { runWithUserContext } from '../db/pool';
 import type { UserDatabases } from '../db/user-databases';
-import type { AppUserRepository } from '../repositories/app-user';
 import { createMeRouter } from './me';
 
 const databaseStatus: Mock<UserDatabases['databaseStatus']> = vi.fn();
-const getKey: Mock<AppUserRepository['getKey']> = vi.fn();
 let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
@@ -18,14 +15,15 @@ beforeAll(
   () =>
     new Promise<void>((resolve: () => void) => {
       const app: Express = express();
-      app.use((req: Request, _res: Response, next: NextFunction): void => {
-        runWithUserContext({ user: String(req.headers['x-test-user']), database: null }, next);
+      // Stands in for `auth`, which sets `res.locals.user`.
+      app.use((req: Request, res: Response, next: NextFunction): void => {
+        res.locals['user'] = String(req.headers['x-test-user']);
+        next();
       });
       app.use(
         '/me',
         createMeRouter({
           databases: { databaseStatus },
-          appUsers: { getKey },
           dataSource: 'demo',
         }),
       );
@@ -48,23 +46,18 @@ afterAll(
 );
 
 describe('GET /me', () => {
-  it.each([
-    ['configured', null, 'unconfigured'],
-    ['unconfigured', { mode: 'manual', check: Buffer.alloc(32), wrapped: null }, 'configured'],
-  ] as const)(
-    'returns the user, database %s, the key state and the data source',
-    async (status, record, key: Me['key']) => {
+  it.each([['configured'], ['unconfigured']] as const)(
+    'returns the user, database %s and the data source',
+    async (status) => {
       databaseStatus.mockResolvedValue(status);
-      getKey.mockResolvedValue(record);
 
       const response: globalThis.Response = await fetch(`${baseUrl}/me`, {
         headers: { 'x-test-user': 'alice' },
       });
 
-      const expected: Me = { user: 'alice', database: status, key, dataSource: 'demo' };
+      const expected: Me = { user: 'alice', database: status, dataSource: 'demo' };
       expect(await response.json()).toEqual(expected);
       expect(databaseStatus).toHaveBeenLastCalledWith('alice');
-      expect(getKey).toHaveBeenLastCalledWith('alice');
     },
   );
 });

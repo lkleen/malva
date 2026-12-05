@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { defaultAppDir, parseArgs } from './args';
+import { defaultAppDir, defaultDataDir, parseArgs } from './args';
 
 describe('parseArgs', () => {
   it('uses defaults', () => {
     expect(parseArgs([], '/app')).toEqual({
       mode: undefined,
+      dataDir: defaultDataDir(),
       port: 8080,
       appDir: '/app',
       open: true,
@@ -14,9 +15,13 @@ describe('parseArgs', () => {
 
   it('parses all flags', () => {
     expect(
-      parseArgs(['--mariadb', '--port', '9000', '--app-dir', '/x', '--no-open'], '/app'),
+      parseArgs(
+        ['--local', '--data-dir', '/data', '--port', '9000', '--app-dir', '/x', '--no-open'],
+        '/app',
+      ),
     ).toEqual({
-      mode: 'mariadb',
+      mode: 'local',
+      dataDir: '/data',
       port: 9000,
       appDir: '/x',
       open: false,
@@ -26,7 +31,7 @@ describe('parseArgs', () => {
   });
 
   it('rejects bad input', () => {
-    expect(() => parseArgs(['--demo', '--mariadb'], '/app')).toThrow(/mutually exclusive/);
+    expect(() => parseArgs(['--demo', '--local'], '/app')).toThrow(/mutually exclusive/);
     expect(() => parseArgs(['--port'], '/app')).toThrow(/needs a value/);
     expect(() => parseArgs(['--port', 'abc'], '/app')).toThrow(/integer/);
     expect(() => parseArgs(['--port', '70000'], '/app')).toThrow(/between/);

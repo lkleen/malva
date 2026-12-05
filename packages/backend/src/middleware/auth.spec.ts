@@ -1,24 +1,24 @@
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
-import type { Config } from '../config/config';
+import type { PostgresConfig } from '../config/config';
 import { createAuthMiddleware, INTERNAL_AUTH_SECRET_HEADER } from './auth';
 
 const VALID_USER = 'alice@example.com';
 const VALID_SECRET = 'super-secret-proxy-value';
 
-function makeConfig(overrides: Partial<Config> = {}): Config {
+function makeConfig(overrides: Partial<PostgresConfig> = {}): PostgresConfig {
   return {
-    DATA_SOURCE: 'mariadb',
+    DATA_SOURCE: 'postgres',
     DB_HOST: 'localhost',
-    DB_PORT: 3306,
-    DB_NAME: 'hibiscus',
-    DB_USER: 'hibiscus',
+    DB_PORT: 5432,
+    DB_NAME: 'test',
+    DB_USER: 'test',
     DB_PASSWORD: 'password',
     PORT: 3000,
     AUTH_HEADER_USER: 'X-Forwarded-User',
     ALLOWED_USERS: [VALID_USER],
     INTERNAL_PROXY_SECRET: VALID_SECRET,
-    BANK_CREDENTIALS_KEY: Buffer.alloc(32),
+    CREDENTIALS_KEY: Buffer.alloc(32),
     ALLOWED_DB_HOSTS: [{ host: 'localhost', port: null }],
     ...overrides,
   };

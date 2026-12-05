@@ -15,9 +15,9 @@ export interface CategoryAssignment {
   readonly invalidPatterns: readonly CategoryRow[];
 }
 
-/** The searchable values of one transaction, trimmed as Hibiscus does. */
+/** The searchable values of one transaction, trimmed as the matching rule requires. */
 interface Fields {
-  readonly zweck: string;
+  readonly purpose: string;
   readonly name: string;
   readonly name2: string;
   readonly kto: string;
@@ -38,8 +38,6 @@ export interface CompiledCategory {
 
 const WHITESPACE = /\s/g;
 const UNESCAPED_COMMA = /(?<!\\),/;
-const TYPE_EXPENSE = 0;
-const TYPE_INCOME = 1;
 
 function trimmed(value: string | null): string {
   return (value ?? '').trim();
@@ -50,29 +48,26 @@ function nonEmpty(value: string | null): value is string {
 }
 
 function toFields(t: TransactionRow): Fields {
-  // zweck lines are concatenated with '' and newlines removed; the lines themselves are not trimmed.
-  const zweck: string = [t.zweck, t.zweck2, t.zweck3]
-    .filter((line: string | null): line is string => line !== null)
-    .join('')
-    .replace(/\n/g, '');
+  // purpose is the whole remittance text in one string with newlines removed.
+  const purpose: string = (t.purpose ?? '').replace(/\n/g, '');
   return {
-    zweck,
-    name: trimmed(t.empfaenger_name),
-    name2: trimmed(t.empfaenger_name2),
-    kto: trimmed(t.empfaenger_konto),
-    kom: trimmed(t.kommentar),
-    art: trimmed(t.art),
-    purp: trimmed(t.purposecode),
-    e2eid: trimmed(t.endtoendid),
-    mid: trimmed(t.mandateid),
-    cid: trimmed(t.creditorid),
-    ref: trimmed(t.customerref),
+    purpose,
+    name: trimmed(t.counterparty_name),
+    name2: trimmed(t.counterparty_name2),
+    kto: trimmed(t.counterparty_account),
+    kom: trimmed(t.comment),
+    art: trimmed(t.booking_text),
+    purp: trimmed(t.purpose_code),
+    e2eid: trimmed(t.end_to_end_id),
+    mid: trimmed(t.mandate_id),
+    cid: trimmed(t.creditor_id),
+    ref: trimmed(t.customer_reference),
   };
 }
 
 export function compareCategories(a: CategoryRow, b: CategoryRow): number {
   // MySQL's default collation is case-insensitive but accent-sensitive here, like `sensitivity: 'accent'`.
-  const byNumber: number = (a.nummer ?? '').localeCompare(b.nummer ?? '', undefined, {
+  const byNumber: number = (a.number ?? '').localeCompare(b.number ?? '', undefined, {
     sensitivity: 'accent',
   });
   if (byNumber !== 0) return byNumber;
@@ -90,7 +85,7 @@ export function compileCategory(
 ): CompiledCategory | { readonly invalid: true; readonly category: CategoryRow } {
   const pattern: string = category.pattern ?? '';
   if (pattern.trim() === '') return { category, regex: null, terms: [] };
-  if (category.isregex === 1) {
+  if (category.is_regex) {
     try {
       return { category, regex: new RegExp('^(?:' + pattern + ')$', 'i'), terms: [] };
     } catch (error: unknown) {
@@ -106,36 +101,36 @@ export function compileCategory(
   return { category, regex: null, terms };
 }
 
-function typeAccepts(category: CategoryRow, betrag: number): boolean {
-  if (betrag === 0) return true;
-  if (betrag < 0 && category.umsatztyp === TYPE_INCOME) return false;
-  if (betrag > 0 && category.umsatztyp === TYPE_EXPENSE) return false;
+function typeAccepts(category: CategoryRow, amount: number): boolean {
+  if (amount === 0) return true;
+  if (amount < 0 && category.kind === 'income') return false;
+  if (amount > 0 && category.kind === 'expense') return false;
   return true;
 }
 
 function accountAccepts(category: CategoryRow, t: TransactionRow, account: AccountRow): boolean {
-  if (category.konto_id !== null && category.konto_id !== t.konto_id) return false;
-  if (nonEmpty(category.konto_kategorie) && category.konto_kategorie !== account.kategorie) {
+  if (category.account_id !== null && category.account_id !== t.account_id) return false;
+  if (nonEmpty(category.account_category) && category.account_category !== account.category) {
     return false;
   }
   return true;
 }
 
-/** The fields in Hibiscus's order, which is also the order of its joined `mAll` text. */
+/** The fields in matching order, which is also the order of the joined text for regex matching. */
 function fieldValues(f: Fields): readonly string[] {
-  return [f.name, f.name2, f.kto, f.zweck, f.kom, f.art, f.purp, f.e2eid, f.mid, f.cid, f.ref];
+  return [f.name, f.name2, f.kto, f.purpose, f.kom, f.art, f.purp, f.e2eid, f.mid, f.cid, f.ref];
 }
 
 function regexMatches(regex: RegExp, values: readonly string[]): boolean {
   return regex.test(values.join(' ')) || values.some((value: string) => regex.test(value));
 }
 
-/** Lowercased once per transaction; whitespace stripped from name, name2 and zweck (Hibiscus's
- *  default `search.ignore.whitespace=true`). */
+/** Lowercased once per transaction; whitespace stripped from name, name2 and purpose (following
+ *  the category matching rule's whitespace insensitivity). */
 function termValues(f: Fields): readonly string[] {
   const stripped = (value: string): string => value.toLowerCase().replace(WHITESPACE, '');
   return [
-    stripped(f.zweck),
+    stripped(f.purpose),
     stripped(f.name),
     stripped(f.name2),
     ...[f.kto, f.kom, f.art, f.purp, f.e2eid, f.mid, f.cid, f.ref].map((value: string) =>
@@ -167,7 +162,7 @@ function toCandidate(transaction: TransactionRow, account: AccountRow): Candidat
 
 function candidateMatches(c: CompiledCategory, candidate: Candidate): boolean {
   const { transaction: t, account } = candidate;
-  if (!typeAccepts(c.category, t.betrag) || !accountAccepts(c.category, t, account)) return false;
+  if (!typeAccepts(c.category, t.amount) || !accountAccepts(c.category, t, account)) return false;
   if (c.regex !== null) return regexMatches(c.regex, candidate.values);
   if (c.terms.length === 0) return false;
   candidate.lowered ??= termValues(candidate.fields);
@@ -183,7 +178,7 @@ export function matchesCategory(
   return candidateMatches(compiled, toCandidate(transaction, account));
 }
 
-/** Assigns each transaction to a category exactly like Hibiscus (`UmsatzImpl.getUmsatzTyp`). */
+/** Assigns each transaction to a category following the category matching rule. */
 export function assignCategories(input: CategoryAssignmentInput): CategoryAssignment {
   const invalidPatterns: CategoryRow[] = [];
   const compiled: CompiledCategory[] = [];
@@ -202,12 +197,12 @@ export function assignCategories(input: CategoryAssignmentInput): CategoryAssign
   const byTransactionId = new Map<number, CategoryRow | null>();
 
   for (const t of input.transactions) {
-    if (t.umsatztyp_id !== null) {
-      byTransactionId.set(t.id, categoriesById.get(t.umsatztyp_id) ?? null);
+    if (t.category_id !== null) {
+      byTransactionId.set(t.id, categoriesById.get(t.category_id) ?? null);
       continue;
     }
-    const account: AccountRow | undefined = input.accountsById.get(t.konto_id);
-    if (!account) throw new Error(`account ${t.konto_id} of transaction ${t.id} is not loaded`);
+    const account: AccountRow | undefined = input.accountsById.get(t.account_id);
+    if (!account) throw new Error(`account ${t.account_id} of transaction ${t.id} is not loaded`);
     const candidate: Candidate = toCandidate(t, account);
     const hit: CompiledCategory | undefined = compiled.find((c: CompiledCategory) =>
       candidateMatches(c, candidate),

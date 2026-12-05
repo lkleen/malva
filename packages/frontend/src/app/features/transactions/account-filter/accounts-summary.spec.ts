@@ -5,9 +5,9 @@ import { account } from '../testing/transaction-fixture';
 import { accountsSummary } from './accounts-summary';
 
 const ACCOUNTS: AccountRow[] = [
-  account({ id: 1, bezeichnung: 'Checking' }),
-  account({ id: 2, bezeichnung: 'Savings' }),
-  account({ id: 3, bezeichnung: 'Joint' }),
+  account({ id: 1, label: 'Checking' }),
+  account({ id: 2, label: 'Savings' }),
+  account({ id: 3, label: 'Joint' }),
 ];
 
 describe('accountsSummary', () => {

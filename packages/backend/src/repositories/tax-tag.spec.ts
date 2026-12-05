@@ -1,176 +1,508 @@
-import type { Pool, PoolConnection } from 'mysql2/promise';
-import type { TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createTestDb } from '../db/test-db';
+import type { Db } from '../db/database';
+import { runWithUserContext } from '../db/database';
+import { PostgresTaxTagRepository, applyTaxTagUpdate } from './tax-tag';
+import { seedCategory, seedTaxSection, seedTaxTag } from './testing/seed';
 
-vi.mock('../db/pool', () => ({
-  getPool: vi.fn(),
-}));
+describe('PostgresTaxTagRepository', () => {
+  let db: Db;
+  let repo: PostgresTaxTagRepository;
 
-import { getPool } from '../db/pool';
-import { DEFAULT_TAX_SECTIONS, TAX_NOT_RELEVANT_SECTION } from '../tax/tax-section-defaults';
-import { MysqlTaxTagRepository, applyTaxTagUpdate, ensureTaxTagTables } from './tax-tag';
-
-const repository: MysqlTaxTagRepository = new MysqlTaxTagRepository();
-
-function normalize(sql: string): string {
-  return sql.replace(/\s+/g, ' ').trim();
-}
-
-describe('ensureTaxTagTables', () => {
-  function poolWithColumns(columns: string[]): { query: ReturnType<typeof vi.fn> } {
-    const pool: { query: ReturnType<typeof vi.fn> } = { query: vi.fn() };
-    pool.query.mockResolvedValueOnce([columns.map((c: string) => ({ column_name: c }))]);
-    pool.query.mockResolvedValue([{}]);
-    vi.mocked(getPool).mockReturnValue(pool as unknown as Pool);
-    return pool;
-  }
-
-  function statements(pool: { query: ReturnType<typeof vi.fn> }): string[] {
-    return (pool.query.mock.calls as [string][]).slice(1).map(([sql]: [string]) => normalize(sql));
-  }
-
-  it('creates the section table and seeds the defaults plus St-0 when it does not exist', async () => {
-    const pool = poolWithColumns([]);
-
-    await ensureTaxTagTables();
-
-    const sql: string[] = statements(pool);
-    expect(sql[0]).toContain('CREATE TABLE hf_tax_section');
-    expect(sql[0]).toContain('name VARCHAR(200) NOT NULL');
-    expect(sql[1]).toContain('INSERT INTO hf_tax_section');
-    const rows = (pool.query.mock.calls[2] as [string, unknown[][][]])[1][0];
-    expect(rows.map((r: unknown[]) => r[0])).toEqual([
-      ...DEFAULT_TAX_SECTIONS.map((s) => s.code),
-      TAX_NOT_RELEVANT_SECTION.code,
-    ]);
-    expect(sql[2]).toContain('CREATE TABLE IF NOT EXISTS hf_category_tax_tag');
-    expect(sql[2]).toContain(
-      'REFERENCES hf_tax_section (code) ON UPDATE CASCADE ON DELETE RESTRICT',
-    );
+  beforeEach(async () => {
+    db = await createTestDb();
+    repo = new PostgresTaxTagRepository();
   });
 
-  it('migrates the old one-column table: adds the columns, fills the defaults once', async () => {
-    const pool = poolWithColumns(['code']);
+  describe('list', () => {
+    it('returns every tagged category ordered by category_id', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-    await ensureTaxTagTables();
+      await seedTaxSection(db, {
+        code: 'St-B',
+        name: 'B',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-    const sql: string[] = statements(pool);
-    expect(sql[0]).toContain('ALTER TABLE hf_tax_section ADD COLUMN name');
-    expect(sql[1]).toContain('INSERT INTO hf_tax_section');
-    expect(sql[1]).toContain('ON DUPLICATE KEY UPDATE name = VALUES(name)');
-    expect(sql[2]).toContain('MODIFY name VARCHAR(200) NOT NULL');
-  });
+      const id1 = await seedCategory(db, {
+        name: 'Cat1',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
 
-  it('never re-seeds a migrated table, it only ensures St-0', async () => {
-    const pool = poolWithColumns([
-      'code',
-      'name',
-      'form',
-      'belongs',
-      'excludes',
-      'receipts',
-      'note',
-    ]);
+      const id2 = await seedCategory(db, {
+        name: 'Cat2',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
 
-    await ensureTaxTagTables();
+      await seedTaxTag(db, id2, 'St-B');
+      await seedTaxTag(db, id1, 'St-A');
 
-    const sql: string[] = statements(pool);
-    expect(sql[0]).toContain('INSERT IGNORE INTO hf_tax_section (code, name) VALUES (?, ?)');
-    expect(pool.query.mock.calls[1]?.[1]).toEqual(['St-0', TAX_NOT_RELEVANT_SECTION.name]);
-    expect(sql.some((s: string) => s.includes('ON DUPLICATE KEY'))).toBe(false);
-  });
-});
+      const tags = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
 
-describe('listTaxTags', () => {
-  it('returns the rows ordered by category id', async () => {
-    const pool: { query: ReturnType<typeof vi.fn> } = {
-      query: vi.fn().mockResolvedValue([[{ category_id: 1, code: 'St-WK' }]]),
-    };
-    vi.mocked(getPool).mockReturnValue(pool as unknown as Pool);
+      expect(tags).toEqual([
+        { category_id: id1, code: 'St-A' },
+        { category_id: id2, code: 'St-B' },
+      ]);
+    });
 
-    expect(await repository.list()).toEqual([{ category_id: 1, code: 'St-WK' }]);
-    expect((pool.query.mock.calls[0] as [string])[0]).toContain('ORDER BY category_id');
+    it('returns an empty array when no tags exist', async () => {
+      const tags = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+
+      expect(tags).toEqual([]);
+    });
   });
 });
 
 describe('applyTaxTagUpdate', () => {
-  let connection: { query: ReturnType<typeof vi.fn> };
+  let db: Db;
 
-  beforeEach(() => {
-    connection = { query: vi.fn() };
+  beforeEach(async () => {
+    db = await createTestDb();
   });
 
-  function run(update: TaxTagUpdate, stored: string | null, write?: unknown): Promise<boolean> {
-    connection.query.mockResolvedValueOnce([
-      stored === null ? [] : [{ category_id: 4, code: stored }],
-    ]);
-    if (write instanceof Error) connection.query.mockRejectedValueOnce(write);
-    else if (write !== undefined) connection.query.mockResolvedValueOnce(write);
-    return applyTaxTagUpdate(connection as unknown as PoolConnection, {
-      categoryId: 4,
-      update,
+  describe('expected === next (no-op)', () => {
+    it('returns true without writing when both are null', async () => {
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: null, next: null },
+        }),
+      );
+
+      expect(result).toBe(true);
+
+      // Verify no tag was created
+      const tags = await db.query<{ category_id: number }>(
+        'SELECT category_id FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags).toHaveLength(0);
     });
-  }
 
-  it('locks the row with SELECT ... FOR UPDATE', async () => {
-    await run({ expected: null, next: null }, null);
-    expect(connection.query.mock.calls[0]?.[0]).toContain('FOR UPDATE');
+    it('returns true without writing when both are the same code', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'X',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-X');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-X', next: 'St-X' },
+        }),
+      );
+
+      expect(result).toBe(true);
+
+      // Verify the tag was not changed
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-X');
+    });
   });
 
-  it('inserts when untagged', async () => {
-    expect(await run({ expected: null, next: 'St-SA' }, null, [{ affectedRows: 1 }])).toBe(true);
-    expect(connection.query.mock.calls[1]).toEqual([
-      'INSERT INTO hf_category_tax_tag (category_id, code) VALUES (?, ?)',
-      [4, 'St-SA'],
-    ]);
+  describe('inserting a tag (expected = null, next != null)', () => {
+    it('inserts a new tag and returns true', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: null, next: 'St-A' },
+        }),
+      );
+
+      expect(result).toBe(true);
+
+      // Verify the tag was inserted
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-A');
+    });
+
+    it('returns false when the category already has a tag', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      await seedTaxSection(db, {
+        code: 'St-B',
+        name: 'B',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-A');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: null, next: 'St-B' },
+        }),
+      );
+
+      expect(result).toBe(false);
+
+      // Verify the tag was not changed
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-A');
+    });
   });
 
-  it('deletes when next is null', async () => {
-    expect(await run({ expected: 'St-V', next: null }, 'St-V', [{ affectedRows: 1 }])).toBe(true);
-    expect(connection.query.mock.calls[1]).toEqual([
-      'DELETE FROM hf_category_tax_tag WHERE category_id = ? AND code = ?',
-      [4, 'St-V'],
-    ]);
+  describe('deleting a tag (expected != null, next = null)', () => {
+    it('deletes the tag and returns true', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'X',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-X');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-X', next: null },
+        }),
+      );
+
+      expect(result).toBe(true);
+
+      // Verify the tag was deleted
+      const tags = await db.query<{ category_id: number }>(
+        'SELECT category_id FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags).toHaveLength(0);
+    });
+
+    it('returns false when the stored tag differs from expected', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-A');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-X', next: null },
+        }),
+      );
+
+      expect(result).toBe(false);
+
+      // Verify the tag was not deleted
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-A');
+    });
   });
 
-  it('updates when the tag changes', async () => {
-    expect(await run({ expected: 'St-WK', next: 'St-0' }, 'St-WK', [{ affectedRows: 1 }])).toBe(
-      true,
-    );
-    expect(connection.query.mock.calls[1]).toEqual([
-      'UPDATE hf_category_tax_tag SET code = ? WHERE category_id = ? AND code = ?',
-      ['St-0', 4, 'St-WK'],
-    ]);
+  describe('updating a tag (both expected and next != null)', () => {
+    it('updates the tag code and returns true', async () => {
+      await seedTaxSection(db, {
+        code: 'St-OLD',
+        name: 'Old',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      await seedTaxSection(db, {
+        code: 'St-NEW',
+        name: 'New',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-OLD');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-OLD', next: 'St-NEW' },
+        }),
+      );
+
+      expect(result).toBe(true);
+
+      // Verify the tag was updated
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-NEW');
+    });
+
+    it('returns false when the stored tag differs from expected', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      await seedTaxSection(db, {
+        code: 'St-B',
+        name: 'B',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-A');
+
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-B', next: 'St-A' },
+        }),
+      );
+
+      expect(result).toBe(false);
+
+      // Verify the tag was not changed
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-A');
+    });
   });
 
-  it('writes nothing when expected equals next and matches', async () => {
-    expect(await run({ expected: 'St-WK', next: 'St-WK' }, 'St-WK')).toBe(true);
-    expect(connection.query).toHaveBeenCalledTimes(1);
-  });
+  describe('lock with FOR UPDATE', () => {
+    it('locks the category tag row for concurrent access', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'X',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-  it('returns false without writing when expected equals next but differs from stored', async () => {
-    expect(await run({ expected: 'St-WK', next: 'St-WK' }, 'St-V')).toBe(false);
-    expect(connection.query).toHaveBeenCalledTimes(1);
-  });
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
 
-  it('returns false when the stored tag differs from expected', async () => {
-    expect(await run({ expected: null, next: 'St-SA' }, 'St-V')).toBe(false);
-    expect(connection.query).toHaveBeenCalledTimes(1);
-  });
+      await seedTaxTag(db, categoryId, 'St-X');
 
-  it('treats a duplicate entry race as a mismatch', async () => {
-    const dup: Error = Object.assign(new Error('dup'), { code: 'ER_DUP_ENTRY' });
-    expect(await run({ expected: null, next: 'St-SA' }, null, dup)).toBe(false);
-  });
+      // The lock should not error when acquired
+      const result = await db.transaction((tx) =>
+        applyTaxTagUpdate(tx, {
+          categoryId,
+          update: { expected: 'St-X', next: 'St-X' },
+        }),
+      );
 
-  it('rethrows other errors, such as an unknown section', async () => {
-    const error: Error = Object.assign(new Error('fk'), { code: 'ER_NO_REFERENCED_ROW_2' });
-    await expect(run({ expected: null, next: 'St-X' }, null, error)).rejects.toBe(error);
-  });
-
-  it('throws on an unexpected affected row count', async () => {
-    await expect(
-      run({ expected: null, next: 'St-SA' }, null, [{ affectedRows: 2 }]),
-    ).rejects.toThrow('affected 2 rows');
+      expect(result).toBe(true);
+    });
   });
 });

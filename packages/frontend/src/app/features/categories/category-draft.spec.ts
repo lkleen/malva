@@ -5,18 +5,18 @@ import { categoryDraftFrom } from './category-draft';
 
 describe('categoryDraftFrom', () => {
   it('takes the trimmed recipient name as name and pattern', () => {
-    const row: TransactionRow = transaction({ empfaenger_name: '  Rewe Markt  ' });
+    const row: TransactionRow = transaction({ counterparty_name: '  Rewe Markt  ' });
 
     const draft: CategoryEditableFields = categoryDraftFrom(row);
 
     expect(draft.name).toBe('Rewe Markt');
     expect(draft.pattern).toBe('Rewe Markt');
-    expect(draft.isregex).toBe(0);
+    expect(draft.is_regex).toBe(false);
   });
 
   it('escapes every comma in the pattern but not in the name', () => {
     const draft: CategoryEditableFields = categoryDraftFrom(
-      transaction({ empfaenger_name: 'Müller, Hans, GmbH' }),
+      transaction({ counterparty_name: 'Müller, Hans, GmbH' }),
     );
 
     expect(draft.name).toBe('Müller, Hans, GmbH');
@@ -24,8 +24,8 @@ describe('categoryDraftFrom', () => {
   });
 
   it('leaves name and pattern empty when the recipient is null or blank', () => {
-    for (const empfaenger_name of [null, '', '   ']) {
-      const draft: CategoryEditableFields = categoryDraftFrom(transaction({ empfaenger_name }));
+    for (const counterparty_name of [null, '', '   ']) {
+      const draft: CategoryEditableFields = categoryDraftFrom(transaction({ counterparty_name }));
 
       expect(draft.name).toBe('');
       expect(draft.pattern).toBeNull();
@@ -33,29 +33,28 @@ describe('categoryDraftFrom', () => {
   });
 
   it('maps the sign of the amount to expense, income or any', () => {
-    expect(categoryDraftFrom(transaction({ betrag: -12.5 })).umsatztyp).toBe(0);
-    expect(categoryDraftFrom(transaction({ betrag: 2000 })).umsatztyp).toBe(1);
-    expect(categoryDraftFrom(transaction({ betrag: 0 })).umsatztyp).toBeNull();
+    expect(categoryDraftFrom(transaction({ amount: -12.5 })).kind).toBe('expense');
+    expect(categoryDraftFrom(transaction({ amount: 2000 })).kind).toBe('income');
+    expect(categoryDraftFrom(transaction({ amount: 0 })).kind).toBeNull();
   });
 
   it('leaves every other field empty', () => {
     const draft: CategoryEditableFields = categoryDraftFrom(
-      transaction({ empfaenger_name: 'Rewe', kommentar: 'weekly', konto_id: 4 }),
+      transaction({ counterparty_name: 'Rewe', comment: 'weekly', account_id: 4 }),
     );
 
     expect(draft).toEqual({
       name: 'Rewe',
-      nummer: null,
+      number: null,
       pattern: 'Rewe',
-      isregex: 0,
-      umsatztyp: 0,
+      is_regex: false,
+      kind: 'expense',
       parent_id: null,
       color: null,
-      customcolor: null,
-      kommentar: null,
-      konto_id: null,
-      konto_kategorie: null,
-      flags: null,
+      comment: null,
+      account_id: null,
+      account_category: null,
+      skip_in_reports: false,
     });
   });
 });

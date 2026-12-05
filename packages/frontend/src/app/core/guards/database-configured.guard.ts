@@ -11,12 +11,12 @@ function localeOf(segments: UrlSegment[]): string {
   return locale;
 }
 
-/** Whether both the database and the key are set up. */
+/** Whether the database is set up. */
 function isSetUp(me: Me): boolean {
-  return me.database === 'configured' && me.key === 'configured';
+  return me.database === 'configured';
 }
 
-/** The app pages: a user without a database or a key is sent to `/:locale/setup`. */
+/** The app pages: a user without a database is sent to `/:locale/setup`. */
 export const databaseConfiguredGuard: CanMatchFn = (
   _route,
   segments: UrlSegment[],
@@ -32,7 +32,7 @@ export const databaseConfiguredGuard: CanMatchFn = (
     );
 };
 
-/** The setup page: once the database and the key exist it sends the user on to the app. */
+/** The setup page: once the database exists it sends the user on to the app. */
 export const setupGuard: CanMatchFn = (
   _route,
   segments: UrlSegment[],

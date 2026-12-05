@@ -1,147 +1,452 @@
-import type { Pool } from 'mysql2/promise';
-import type { TaxSection } from '@malva/shared/contracts/tax-tags';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('../db/pool', () => ({
-  getPool: vi.fn(),
-}));
-
-import { getPool } from '../db/pool';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createTestDb } from '../db/test-db';
+import type { Db } from '../db/database';
+import { runWithUserContext } from '../db/database';
+import { PostgresTaxSectionRepository } from './tax-section';
+import { seedCategory, seedTaxSection, seedTaxTag } from './testing/seed';
 import { DuplicateKeyError, StillReferencedError } from './repository-errors';
-import { MysqlTaxSectionRepository, TAX_SECTION_COLUMNS } from './tax-section';
 
-const repository: MysqlTaxSectionRepository = new MysqlTaxSectionRepository();
+describe('PostgresTaxSectionRepository', () => {
+  let db: Db;
+  let repo: PostgresTaxSectionRepository;
 
-const section: TaxSection = {
-  code: 'St-WK',
-  name: 'Werbungskosten',
-  form: null,
-  belongs: 'Arbeitsmittel',
-  excludes: null,
-  receipts: null,
-  note: null,
-};
-
-let pool: { query: ReturnType<typeof vi.fn> };
-
-beforeEach(() => {
-  pool = { query: vi.fn() };
-  vi.mocked(getPool).mockReturnValue(pool as unknown as Pool);
-});
-
-describe('listTaxSections', () => {
-  it('selects every column ordered by code, without St-0', async () => {
-    pool.query.mockResolvedValueOnce([[section]]);
-
-    expect(await repository.list()).toEqual([section]);
-
-    const [sql, values] = pool.query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain(`SELECT ${TAX_SECTION_COLUMNS.join(', ')} FROM hf_tax_section`);
-    expect(sql).toContain('WHERE code <> ?');
-    expect(sql).toContain('ORDER BY code');
-    expect(values).toEqual(['St-0']);
-  });
-});
-
-describe('createTaxSection', () => {
-  it('inserts all columns and returns the stored row', async () => {
-    pool.query.mockResolvedValueOnce([{}]).mockResolvedValueOnce([[section]]);
-
-    expect(await repository.create(section)).toBe(section);
-
-    const [sql, values] = pool.query.mock.calls[0] as [string, unknown[]];
-    expect(sql).toContain('INSERT INTO hf_tax_section');
-    expect(values).toEqual(TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => section[c]));
+  beforeEach(async () => {
+    db = await createTestDb();
+    repo = new PostgresTaxSectionRepository();
   });
 
-  it('throws when the row cannot be read back', async () => {
-    pool.query.mockResolvedValueOnce([{}]).mockResolvedValueOnce([[]]);
+  describe('list', () => {
+    it('returns every section except St-0, ordered by code', async () => {
+      // The migration seeds defaults including St-0
+      await seedTaxSection(db, {
+        code: 'St-Z',
+        name: 'Zulu',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-    await expect(repository.create(section)).rejects.toThrow('could not be read back');
-  });
-});
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'Alpha',
+        form: 'Form A',
+        belongs: 'B',
+        excludes: 'E',
+        receipts: 'R',
+        note: 'N',
+      });
 
-describe('updateTaxSection', () => {
-  const next: TaxSection = { ...section, code: 'St-X', note: 'n' };
+      const sections = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
 
-  it('guards the update with <=> on every column', async () => {
-    pool.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+      // Should not include St-0
+      expect(sections.every((s) => s.code !== 'St-0')).toBe(true);
 
-    expect(await repository.update(section, next)).toBe('updated');
+      // Should include our custom sections in order
+      const customSections = sections.filter((s) => s.code === 'St-A' || s.code === 'St-Z');
+      expect(customSections).toHaveLength(2);
+      expect(customSections[0]!.code).toBe('St-A');
+      expect(customSections[1]!.code).toBe('St-Z');
 
-    const [sql, values] = pool.query.mock.calls[0] as [string, unknown[]];
-    for (const column of TAX_SECTION_COLUMNS) {
-      expect(sql).toContain(`${column} = ?`);
-      expect(sql).toContain(`${column} <=> ?`);
-    }
-    expect(values).toEqual([
-      ...TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => next[c]),
-      ...TAX_SECTION_COLUMNS.map((c: keyof TaxSection) => section[c]),
-    ]);
-  });
-
-  it('returns conflict when nothing matched', async () => {
-    pool.query.mockResolvedValueOnce([{ affectedRows: 0 }]);
-
-    expect(await repository.update(section, next)).toBe('conflict');
-  });
-
-  it('throws on an unexpected affected row count', async () => {
-    pool.query.mockResolvedValueOnce([{ affectedRows: 2 }]);
-
-    await expect(repository.update(section, next)).rejects.toThrow('affected 2 rows');
-  });
-});
-
-describe('deleteTaxSection', () => {
-  it('reports whether a row was deleted and never touches St-0', async () => {
-    pool.query
-      .mockResolvedValueOnce([{ affectedRows: 1 }])
-      .mockResolvedValueOnce([{ affectedRows: 0 }]);
-
-    expect(await repository.delete('St-WK')).toBe(true);
-    expect(await repository.delete('St-nope')).toBe(false);
-    expect(pool.query.mock.calls[0]?.[0]).toContain('code <> ?');
-  });
-});
-
-describe('error translation', () => {
-  function driverError(code: string): Error {
-    return Object.assign(new Error(code), { code });
-  }
-
-  it('turns ER_DUP_ENTRY on create into DuplicateKeyError', async () => {
-    const cause: Error = driverError('ER_DUP_ENTRY');
-    pool.query.mockRejectedValueOnce(cause);
-
-    const failure: unknown = await repository.create(section).catch((e: unknown) => e);
-
-    expect(failure).toBeInstanceOf(DuplicateKeyError);
-    expect((failure as DuplicateKeyError).cause).toBe(cause);
+      // Check all columns
+      expect(customSections[0]).toEqual({
+        code: 'St-A',
+        name: 'Alpha',
+        form: 'Form A',
+        belongs: 'B',
+        excludes: 'E',
+        receipts: 'R',
+        note: 'N',
+      });
+    });
   });
 
-  it('turns ER_DUP_ENTRY on update into DuplicateKeyError', async () => {
-    pool.query.mockRejectedValueOnce(driverError('ER_DUP_ENTRY'));
+  describe('create', () => {
+    it('inserts a new section with all columns', async () => {
+      await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.create({
+          code: 'St-TEST',
+          name: 'Test Section',
+          form: 'Test Form',
+          belongs: 'Test belongs',
+          excludes: 'Test excludes',
+          receipts: 'Test receipts',
+          note: 'Test note',
+        }),
+      );
 
-    await expect(repository.update(section, { ...section, code: 'St-W2' })).rejects.toBeInstanceOf(
-      DuplicateKeyError,
-    );
+      const rows = await db.query<{ code: string; name: string; form: string | null }>(
+        'SELECT code, name, form FROM tax_sections WHERE code = $1',
+        ['St-TEST'],
+      );
+
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toEqual({
+        code: 'St-TEST',
+        name: 'Test Section',
+        form: 'Test Form',
+      });
+    });
+
+    it('throws DuplicateKeyError when the code already exists', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'X',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+        repo.create({
+          code: 'St-X',
+          name: 'Duplicate',
+          form: null,
+          belongs: null,
+          excludes: null,
+          receipts: null,
+          note: null,
+        }),
+      );
+
+      await expect(promise).rejects.toThrow(DuplicateKeyError);
+    });
   });
 
-  it('turns ER_ROW_IS_REFERENCED_2 on delete into StillReferencedError', async () => {
-    const cause: Error = driverError('ER_ROW_IS_REFERENCED_2');
-    pool.query.mockRejectedValueOnce(cause);
+  describe('update', () => {
+    it('updates a section when expected values match', async () => {
+      await seedTaxSection(db, {
+        code: 'St-OLD',
+        name: 'Old Name',
+        form: null,
+        belongs: 'old belongs',
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-    const failure: unknown = await repository.delete('St-WK').catch((e: unknown) => e);
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-OLD', {
+          expected: {
+            code: 'St-OLD',
+            name: 'Old Name',
+            form: null,
+            belongs: 'old belongs',
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-OLD',
+            name: 'New Name',
+            form: 'Form X',
+            belongs: 'new belongs',
+            excludes: 'new excludes',
+            receipts: 'new receipts',
+            note: 'new note',
+          },
+        }),
+      );
 
-    expect(failure).toBeInstanceOf(StillReferencedError);
-    expect((failure as StillReferencedError).cause).toBe(cause);
+      expect(result).toBe('updated');
+
+      // Verify the changes
+      const rows = await db.query<{ name: string; form: string; belongs: string }>(
+        'SELECT name, form, belongs FROM tax_sections WHERE code = $1',
+        ['St-OLD'],
+      );
+      expect(rows[0]).toEqual({
+        name: 'New Name',
+        form: 'Form X',
+        belongs: 'new belongs',
+      });
+    });
+
+    it('renames the code and cascades to tax tags via ON UPDATE CASCADE', async () => {
+      await seedTaxSection(db, {
+        code: 'St-OLD',
+        name: 'Test',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-OLD');
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-OLD', {
+          expected: {
+            code: 'St-OLD',
+            name: 'Test',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-NEW',
+            name: 'Test',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+        }),
+      );
+
+      expect(result).toBe('updated');
+
+      // Verify the section was renamed
+      const sections = await db.query<{ code: string }>(
+        'SELECT code FROM tax_sections WHERE code = $1',
+        ['St-NEW'],
+      );
+      expect(sections).toHaveLength(1);
+
+      // Verify the tag was cascaded
+      const tags = await db.query<{ code: string }>(
+        'SELECT code FROM category_tax_tags WHERE category_id = $1',
+        [categoryId],
+      );
+      expect(tags[0]!.code).toBe('St-NEW');
+    });
+
+    it('returns conflict when expected values do not match', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'Actual',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-X', {
+          expected: {
+            code: 'St-X',
+            name: 'Stale',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-X',
+            name: 'New',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+        }),
+      );
+
+      expect(result).toBe('conflict');
+    });
+
+    it('returns not-found when the section does not exist', async () => {
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-GHOST', {
+          expected: {
+            code: 'St-GHOST',
+            name: 'Ghost',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-GHOST',
+            name: 'Ghost',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+        }),
+      );
+
+      expect(result).toBe('not-found');
+    });
+
+    it('returns duplicate when renaming to an existing code', async () => {
+      await seedTaxSection(db, {
+        code: 'St-A',
+        name: 'A',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      await seedTaxSection(db, {
+        code: 'St-B',
+        name: 'B',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-A', {
+          expected: {
+            code: 'St-A',
+            name: 'A',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-B',
+            name: 'A',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+        }),
+      );
+
+      expect(result).toBe('duplicate');
+    });
+
+    it('handles NULL comparison correctly with IS NOT DISTINCT FROM', async () => {
+      await seedTaxSection(db, {
+        code: 'St-X',
+        name: 'X',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.update('St-X', {
+          expected: {
+            code: 'St-X',
+            name: 'X',
+            form: null,
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+          next: {
+            code: 'St-X',
+            name: 'X',
+            form: 'now set',
+            belongs: null,
+            excludes: null,
+            receipts: null,
+            note: null,
+          },
+        }),
+      );
+
+      expect(result).toBe('updated');
+    });
   });
 
-  it('leaves other driver errors untouched', async () => {
-    const boom: Error = new Error('boom');
-    pool.query.mockRejectedValueOnce(boom);
+  describe('delete', () => {
+    it('deletes a section and returns deleted', async () => {
+      await seedTaxSection(db, {
+        code: 'St-DEL',
+        name: 'To Delete',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
 
-    await expect(repository.delete('St-WK')).rejects.toBe(boom);
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.delete('St-DEL'),
+      );
+
+      expect(result).toBe('deleted');
+
+      // Verify it's gone
+      const rows = await db.query<{ code: string }>(
+        'SELECT code FROM tax_sections WHERE code = $1',
+        ['St-DEL'],
+      );
+      expect(rows).toHaveLength(0);
+    });
+
+    it('returns not-found when the section does not exist', async () => {
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.delete('St-NOPE'),
+      );
+
+      expect(result).toBe('not-found');
+    });
+
+    it('throws StillReferencedError when a category tag references the section', async () => {
+      await seedTaxSection(db, {
+        code: 'St-USED',
+        name: 'Used',
+        form: null,
+        belongs: null,
+        excludes: null,
+        receipts: null,
+        note: null,
+      });
+
+      const categoryId = await seedCategory(db, {
+        name: 'Test',
+        parent_id: null,
+        number: null,
+        pattern: null,
+        is_regex: false,
+        kind: null,
+        color: null,
+        comment: null,
+        account_id: null,
+        account_category: null,
+        skip_in_reports: false,
+      });
+
+      await seedTaxTag(db, categoryId, 'St-USED');
+
+      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+        repo.delete('St-USED'),
+      );
+
+      await expect(promise).rejects.toThrow(StillReferencedError);
+    });
   });
 });

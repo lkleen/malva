@@ -29,13 +29,16 @@ function wait(ms: number): Promise<void> {
 // Column order in the rendered table (the hidden `id` column has no cell).
 const COL = {
   name: 0,
+  number: 1,
   taxSection: 2,
   type: 3,
+  pattern: 4,
   isRegex: 5,
   color: 6,
-  customColor: 7,
-  flags: 9,
-  account: 10,
+  comment: 7,
+  flags: 8,
+  account: 9,
+  accountCategory: 10,
 } as const;
 
 describe('CategoriesComponent', () => {
@@ -114,61 +117,51 @@ describe('CategoriesComponent', () => {
     ).not.toBeNull();
   });
 
-  it('translates the type, showing NULL as any and an unknown number raw', async () => {
+  it('translates the kind, showing null as any', async () => {
     await load([
-      categoryRow({ id: 1, name: 'a', umsatztyp: 0 }),
-      categoryRow({ id: 2, name: 'b', umsatztyp: 1 }),
-      categoryRow({ id: 3, name: 'c', umsatztyp: 2 }),
-      categoryRow({ id: 4, name: 'd', umsatztyp: null }),
-      categoryRow({ id: 5, name: 'e', umsatztyp: 7 }),
+      categoryRow({ id: 1, name: 'a', kind: 'expense' }),
+      categoryRow({ id: 2, name: 'b', kind: 'income' }),
+      categoryRow({ id: 3, name: 'c', kind: null }),
+      categoryRow({ id: 4, name: 'd', kind: null }),
     ]);
 
     expect(cellText(rowByName('a'), COL.type)).toBe('Expense');
     expect(cellText(rowByName('b'), COL.type)).toBe('Income');
     expect(cellText(rowByName('c'), COL.type)).toBe('Any');
     expect(cellText(rowByName('d'), COL.type)).toBe('Any');
-    expect(cellText(rowByName('e'), COL.type)).toBe('7');
   });
 
-  it('shows yes only for a boolean column that is exactly 1', async () => {
+  it('shows yes/no for the is_regex boolean column', async () => {
     await load([
-      categoryRow({ id: 1, name: 'a', isregex: 1, customcolor: 1, color: '1,2,3' }),
-      categoryRow({ id: 2, name: 'b', isregex: 2, customcolor: null }),
+      categoryRow({ id: 1, name: 'a', is_regex: true, color: '#010203' }),
+      categoryRow({ id: 2, name: 'b', is_regex: false }),
     ]);
 
     expect(cellText(rowByName('a'), COL.isRegex)).toBe('Yes');
-    expect(cellText(rowByName('a'), COL.customColor)).toBe('Yes');
     expect(cellText(rowByName('b'), COL.isRegex)).toBe('No');
-    expect(cellText(rowByName('b'), COL.customColor)).toBe('No');
   });
 
-  it('shows the flags: bit 1 translated, other bits numeric, none as a dash', async () => {
+  it('shows yes/no for the skip_in_reports boolean', async () => {
     await load([
-      categoryRow({ id: 1, name: 'a', flags: 1 }),
-      categoryRow({ id: 2, name: 'b', flags: 5 }),
-      categoryRow({ id: 3, name: 'c', flags: 4 }),
-      categoryRow({ id: 4, name: 'd', flags: 0 }),
-      categoryRow({ id: 5, name: 'e', flags: null }),
+      categoryRow({ id: 1, name: 'a', skip_in_reports: true }),
+      categoryRow({ id: 2, name: 'b', skip_in_reports: false }),
     ]);
 
-    expect(cellText(rowByName('a'), COL.flags)).toBe('Skip in reports');
-    expect(cellText(rowByName('b'), COL.flags)).toBe('Skip in reports, 4');
-    expect(cellText(rowByName('c'), COL.flags)).toBe('4');
-    expect(cellText(rowByName('d'), COL.flags)).toBe('—');
-    expect(cellText(rowByName('e'), COL.flags)).toBe('—');
+    expect(cellText(rowByName('a'), COL.flags)).toBe('Yes');
+    expect(cellText(rowByName('b'), COL.flags)).toBe('No');
   });
 
   it('resolves the account to its label, falling back to the holder name; null is a dash', async () => {
     await load(
       [
-        categoryRow({ id: 1, name: 'a', konto_id: 1 }),
-        categoryRow({ id: 2, name: 'b', konto_id: 2 }),
-        categoryRow({ id: 3, name: 'c', konto_id: null }),
+        categoryRow({ id: 1, name: 'a', account_id: 1 }),
+        categoryRow({ id: 2, name: 'b', account_id: 2 }),
+        categoryRow({ id: 3, name: 'c', account_id: null }),
       ],
       {
         accounts: [
-          account({ id: 1, bezeichnung: 'Checking' }),
-          account({ id: 2, bezeichnung: null, name: 'Jane Doe' }),
+          account({ id: 1, label: 'Checking' }),
+          account({ id: 2, label: null, holder_name: 'Jane Doe' }),
         ],
       },
     );
@@ -178,15 +171,15 @@ describe('CategoriesComponent', () => {
     expect(cellText(rowByName('c'), COL.account)).toBe('—');
   });
 
-  it('shows a colour swatch for "r,g,b" with customcolor 1, none with customcolor 0', async () => {
+  it('shows a colour swatch for a hex color, none when null', async () => {
     await load([
-      categoryRow({ id: 1, name: 'a', color: '10,20,30', customcolor: 1 }),
-      categoryRow({ id: 2, name: 'b', color: '10,20,30', customcolor: 0 }),
+      categoryRow({ id: 1, name: 'a', color: '#0a141e' }),
+      categoryRow({ id: 2, name: 'b', color: null }),
     ]);
 
     const swatch: HTMLElement | null = rowByName('a').querySelector('.category-color-cell__swatch');
-    expect(swatch?.style.backgroundColor).toBe('rgb(10 20 30)');
-    expect(cellText(rowByName('a'), COL.color)).toBe('10,20,30');
+    expect(swatch?.style.backgroundColor).toBe('#0a141e');
+    expect(cellText(rowByName('a'), COL.color)).toBe('#0a141e');
     expect(rowByName('b').querySelector('.category-color-cell__swatch')).toBeNull();
     expect(cellText(rowByName('b'), COL.color)).toBe('—');
   });
@@ -299,8 +292,8 @@ describe('CategoriesComponent', () => {
   it('shows the effective tax section: own, inherited, not relevant, or a dash', async () => {
     await load(
       [
-        // `nummer` is Hibiscus's own column and plays no part in the tax section.
-        categoryRow({ id: 1, name: 'Insurance', nummer: 'St-WK' }),
+        // `number` is the category's own optional number and plays no part in the tax section.
+        categoryRow({ id: 1, name: 'Insurance', number: 'St-WK' }),
         categoryRow({ id: 2, name: 'Liability', parent_id: 1 }),
         categoryRow({ id: 3, name: 'Kasko', parent_id: 1 }),
         categoryRow({ id: 4, name: 'Food' }),

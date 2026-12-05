@@ -1,6 +1,6 @@
 /**
- * Per-user settings the app stores itself, in its own `hf_user_setting` table (see
- * docs/architecture.md#data-model) — not Hibiscus data.
+ * Per-user settings, stored in the `settings` table of the user's database (see
+ * docs/architecture.md#data-model).
  *
  * Declared here once and imported by both packages; never re-declare it on either side.
  */

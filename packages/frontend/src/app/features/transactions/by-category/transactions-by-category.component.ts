@@ -108,17 +108,15 @@ export class TransactionsByCategoryComponent {
       filter: false,
       cellRenderer: 'categoryName',
       valueGetter: (row) => {
-        if (row.kind === 'transaction') return row.transaction.empfaenger_name;
+        if (row.kind === 'transaction') return row.transaction.counterparty_name;
         return row.category === null
           ? this.i18n.t('transactions.byCategory.unassigned')
           : row.category.name;
       },
     }),
-    this.transactionText('datum', 'transactions.colDate'),
-    this.amountColumn('betrag', 'transactions.byCategory.colAmount', (amount) => amount),
-    this.transactionText('zweck', 'transactions.colPurpose1'),
-    this.transactionText('zweck2', 'transactions.colPurpose2'),
-    this.transactionText('zweck3', 'transactions.colPurpose3'),
+    this.transactionText('booking_date', 'transactions.colDate'),
+    this.amountColumn('amount', 'transactions.byCategory.colAmount', (amount) => amount),
+    this.transactionText('purpose', 'transactions.colPurpose'),
     this.amountColumn('income', 'transactions.byCategory.colIncome', (amount) =>
       amount > 0 ? amount : null,
     ),
@@ -133,10 +131,10 @@ export class TransactionsByCategoryComponent {
         if (row.kind === 'category') return null;
         const account: AccountRow | undefined = this.store
           .accountsById()
-          .get(row.transaction.konto_id);
+          .get(row.transaction.account_id);
         if (!account) {
           throw new Error(
-            `transaction ${row.transaction.id}: account ${row.transaction.konto_id} is not loaded`,
+            `transaction ${row.transaction.id}: account ${row.transaction.account_id} is not loaded`,
           );
         }
         return accountLabel(account);
@@ -266,12 +264,8 @@ export class TransactionsByCategoryComponent {
   }
 
   private transactionText(
-    colId: 'datum' | 'zweck' | 'zweck2' | 'zweck3',
-    headerKey:
-      | 'transactions.colDate'
-      | 'transactions.colPurpose1'
-      | 'transactions.colPurpose2'
-      | 'transactions.colPurpose3',
+    colId: 'booking_date' | 'purpose',
+    headerKey: 'transactions.colDate' | 'transactions.colPurpose',
   ): DataTableColDef<CategoryReportRow> {
     return colDef<CategoryReportRow, string | null>({
       colId,
@@ -297,12 +291,12 @@ export class TransactionsByCategoryComponent {
       cellRenderer: 'amount',
       align: 'end',
       aggFunc: 'sum',
-      valueGetter: (row) => (row.kind === 'category' ? 0 : leafValue(row.transaction.betrag)),
+      valueGetter: (row) => (row.kind === 'category' ? 0 : leafValue(row.transaction.amount)),
     });
   }
 
-  /** A category's custom colour as CSS (Hibiscus colours only category nodes, and only when
-   *  `customcolor = 1`); `null` for transactions, the unassigned node and uncoloured categories. */
+  /** A category's own colour as CSS (only category nodes are coloured); `null` for transactions,
+   *  the unassigned node and categories without a colour. */
   protected swatchColor(row: CategoryReportRow): string | null {
     if (row.kind === 'transaction' || row.category === null) return null;
     return toCssColor(row.category);

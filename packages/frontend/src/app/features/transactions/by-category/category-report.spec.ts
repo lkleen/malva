@@ -54,7 +54,7 @@ describe('buildCategoryReport', () => {
 
   it('drops skip-in-reports categories, their descendants and all their transactions', () => {
     const categories: CategoryRow[] = [
-      categoryRow({ id: 1, flags: 1 }),
+      categoryRow({ id: 1, skip_in_reports: true }),
       categoryRow({ id: 2, parent_id: 1 }),
       categoryRow({ id: 3 }),
     ];
@@ -74,11 +74,11 @@ describe('buildCategoryReport', () => {
 });
 
 describe('compareReportRows', () => {
-  const cat = (id: number, name: string, nummer: string | null = null): CategoryReportRow => ({
+  const cat = (id: number, name: string, number: string | null = null): CategoryReportRow => ({
     kind: 'category',
     id: `c${id}`,
     parentId: null,
-    category: categoryRow({ id, name, nummer }),
+    category: categoryRow({ id, name, number }),
   });
   const unassigned: CategoryReportRow = {
     kind: 'category',
@@ -86,11 +86,11 @@ describe('compareReportRows', () => {
     parentId: null,
     category: null,
   };
-  const tx = (id: number, datum: string): CategoryReportRow => ({
+  const tx = (id: number, booking_date: string): CategoryReportRow => ({
     kind: 'transaction',
     id: `t${id}`,
     parentId: 'c1',
-    transaction: transaction({ id, datum }),
+    transaction: transaction({ id, booking_date }),
   });
 
   it('sorts categories by number then name, unassigned last, before transactions', () => {

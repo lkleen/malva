@@ -104,7 +104,7 @@ export function isVisibleColumn<Row, Value>(
  * Widens a strongly-typed column definition to the array element type a heterogeneous `columns`
  * array needs (`DataTableColDef<Row, unknown>`, i.e. plain `DataTableColDef<Row>`).
  *
- * Without this helper, authoring `{ colId: 'betrag', valueGetter: (r) => r.betrag, valueFormatter:
+ * Without this helper, authoring `{ colId: 'betrag', valueGetter: (r) => r.amount, valueFormatter:
  * (v: number, r) => … }` directly inside a `DataTableColDef<Row>[]` array literal fails to
  * typecheck: TypeScript's `strictFunctionTypes` checks a property-declared function type's
  * parameters *contravariantly*, so `(value: number, row: Row) => string` is not assignable to the

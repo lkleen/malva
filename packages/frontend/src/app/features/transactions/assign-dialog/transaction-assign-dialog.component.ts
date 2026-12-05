@@ -51,11 +51,11 @@ export class TransactionAssignDialogComponent {
   // The category all rows share, or `undefined` when they differ; "unchanged" is measured
   // against it. `null` is a shared "no category".
   private readonly initialId: number | null | undefined = ((): number | null | undefined => {
-    const first: number | null = this.rows[0].umsatztyp_id;
-    return this.rows.every((row: TransactionRow) => row.umsatztyp_id === first) ? first : undefined;
+    const first: number | null = this.rows[0].category_id;
+    return this.rows.every((row: TransactionRow) => row.category_id === first) ? first : undefined;
   })();
   private readonly allUnassigned: boolean = this.rows.every(
-    (row: TransactionRow) => row.umsatztyp_id === null,
+    (row: TransactionRow) => row.category_id === null,
   );
 
   /** The tree's selection: the current category, or the pick that is being saved. */

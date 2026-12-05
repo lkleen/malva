@@ -169,7 +169,7 @@
             [checked]="customColor()"
             (change)="customColor.set(checkedOf($event))"
           />
-          {{ i18n.t('categories.colCustomColor') }}
+          {{ i18n.t('categories.colColor') }}
         </label>
         <input
           class="category-edit__color"
@@ -186,7 +186,7 @@
           [checked]="skipReports()"
           (change)="skipReports.set(checkedOf($event))"
         />
-        {{ i18n.t('categories.flag.skipReports') }}
+        {{ i18n.t('categories.colSkipInReports') }}
       </label>
 
       <div class="category-edit__field">

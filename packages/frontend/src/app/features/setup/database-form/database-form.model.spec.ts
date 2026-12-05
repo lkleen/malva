@@ -7,9 +7,9 @@ import {
 } from './database-form.model';
 
 const draft: DatabaseDraft = {
-  host: 'hibiscus-db',
-  port: '3306',
-  name: 'hibiscus',
+  host: 'postgres-db',
+  port: '5432',
+  name: 'malva',
   user: 'lars',
   password: '',
 };
@@ -41,9 +41,9 @@ describe('databaseProblems', () => {
 describe('databaseRequestOf', () => {
   it('leaves an empty password out so the stored one is kept', () => {
     expect(databaseRequestOf(draft)).toEqual({
-      host: 'hibiscus-db',
-      port: 3306,
-      name: 'hibiscus',
+      host: 'postgres-db',
+      port: 5432,
+      name: 'malva',
       user: 'lars',
     });
     expect(databaseRequestOf({ ...draft, password: 'pw' }).password).toBe('pw');

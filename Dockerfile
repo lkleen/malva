@@ -14,10 +14,11 @@ COPY packages/shared/package.json packages/shared/
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
     pnpm install --frozen-lockfile --store-dir=/pnpm-store
 
-# Build
+# Build the two packages the image serves; the launcher (copied along with packages/) is not
+# installed here and belongs to the release archives only.
 COPY packages/ packages/
 RUN --mount=type=cache,id=malva-turbo,target=/build/.turbo/cache \
-    pnpm run build
+    pnpm exec turbo run build --filter=@malva/backend --filter=@malva/frontend
 
 # Stage 2: Runtime — install backend production deps only
 FROM node:22-alpine

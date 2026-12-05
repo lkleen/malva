@@ -23,8 +23,8 @@ const CAR_CATEGORIES: readonly CategoryKey[] = [
   'parken',
 ];
 
-function rowsOf(kontoId: number): TransactionRow[] {
-  return dataset.transactions.filter((row: TransactionRow) => row.konto_id === kontoId);
+function rowsOf(accountId: number): TransactionRow[] {
+  return dataset.transactions.filter((row: TransactionRow) => row.account_id === accountId);
 }
 
 function cents(value: number): number {
@@ -35,9 +35,11 @@ function averageSalary(params: { from: string; to: string }): number {
   const salaries: number[] = dataset.transactions
     .filter(
       (row: TransactionRow) =>
-        row.purposecode === 'SALA' && row.datum >= params.from && row.datum < params.to,
+        row.purpose_code === 'SALA' &&
+        row.booking_date >= params.from &&
+        row.booking_date < params.to,
     )
-    .map((row: TransactionRow) => row.betrag);
+    .map((row: TransactionRow) => row.amount);
   if (salaries.length === 0) throw new Error(`No salary between ${params.from} and ${params.to}`);
   return salaries.reduce((sum: number, value: number) => sum + value, 0) / salaries.length;
 }
@@ -52,7 +54,7 @@ describe('generateDemoDataset', () => {
   });
 
   it('covers 2014 up to the end date with roughly 25,000 transactions', () => {
-    const dates: string[] = dataset.transactions.map((row: TransactionRow) => row.datum);
+    const dates: string[] = dataset.transactions.map((row: TransactionRow) => row.booking_date);
 
     expect(dataset.generatedAt).toBe(END_DATE);
     expect(dataset.transactions.length).toBeGreaterThan(22_000);
@@ -66,11 +68,11 @@ describe('generateDemoDataset', () => {
     dataset.transactions.forEach((row: TransactionRow, index: number) => {
       expect(row.id).toBe(index + 1);
       const previous: TransactionRow | undefined = dataset.transactions[index - 1];
-      if (previous) expect(previous.datum <= row.datum).toBe(true);
+      if (previous) expect(previous.booking_date <= row.booking_date).toBe(true);
     });
   });
 
-  it('keeps every running saldo consistent and matches the account balance', () => {
+  it('keeps every running balance consistent and matches the account balance', () => {
     for (const account of dataset.accounts) {
       const rows: TransactionRow[] = rowsOf(account.id);
       const key: AccountKey | undefined = ACCOUNT_KEYS.find(
@@ -79,18 +81,17 @@ describe('generateDemoDataset', () => {
       if (key === undefined) throw new Error(`Unknown account ${account.id}`);
       let balance: number = ACCOUNTS[key].openingCents;
       for (const row of rows) {
-        balance += cents(row.betrag);
-        expect(cents(row.saldo ?? NaN)).toBe(balance);
+        balance += cents(row.amount);
+        expect(cents(row.balance ?? NaN)).toBe(balance);
       }
-      expect(cents(account.saldo ?? NaN)).toBe(balance);
-      expect(account.saldo_datum?.startsWith(END_DATE)).toBe(true);
+      expect(cents(account.balance ?? NaN)).toBe(balance);
     }
   });
 
   it('references existing categories and leaves a few percent uncategorised', () => {
     const ids: Set<number> = new Set<number>(dataset.categories.map((c: CategoryRow) => c.id));
     const uncategorised: number = dataset.transactions.filter(
-      (row: TransactionRow) => row.umsatztyp_id === null,
+      (row: TransactionRow) => row.category_id === null,
     ).length;
 
     expect(ids.size).toBe(dataset.categories.length);
@@ -98,7 +99,7 @@ describe('generateDemoDataset', () => {
       if (category.parent_id !== null) expect(ids.has(category.parent_id)).toBe(true);
     }
     for (const row of dataset.transactions) {
-      if (row.umsatztyp_id !== null) expect(ids.has(row.umsatztyp_id)).toBe(true);
+      if (row.category_id !== null) expect(ids.has(row.category_id)).toBe(true);
     }
     expect(uncategorised / dataset.transactions.length).toBeGreaterThan(0.01);
     expect(uncategorised / dataset.transactions.length).toBeLessThan(0.06);
@@ -123,7 +124,7 @@ describe('generateDemoDataset', () => {
   it('uses only fake IBANs', () => {
     const ibans: string[] = [
       ...dataset.accounts.map((account: AccountRow) => account.iban ?? ''),
-      ...dataset.transactions.flatMap((row: TransactionRow) => row.empfaenger_konto ?? []),
+      ...dataset.transactions.flatMap((row: TransactionRow) => row.counterparty_account ?? []),
     ];
 
     expect(ibans.every((iban: string) => iban.startsWith('DE00'))).toBe(true);
@@ -133,27 +134,27 @@ describe('generateDemoDataset', () => {
     it('has no car costs before the car is bought in 2018', () => {
       const carIds: Set<number> = new Set<number>(CAR_CATEGORIES.map(categoryId));
       const carRows: TransactionRow[] = dataset.transactions.filter(
-        (row: TransactionRow) => row.umsatztyp_id !== null && carIds.has(row.umsatztyp_id),
+        (row: TransactionRow) => row.category_id !== null && carIds.has(row.category_id),
       );
 
       expect(formatDay(CAR_BOUGHT).startsWith('2018')).toBe(true);
       expect(carRows.length).toBeGreaterThan(100);
-      expect(carRows.every((row: TransactionRow) => row.datum >= '2018-01-01')).toBe(true);
-      expect(carRows.every((row: TransactionRow) => row.valuta >= formatDay(CAR_BOUGHT))).toBe(
+      expect(carRows.every((row: TransactionRow) => row.booking_date >= '2018-01-01')).toBe(true);
+      expect(carRows.every((row: TransactionRow) => row.value_date >= formatDay(CAR_BOUGHT))).toBe(
         true,
       );
     });
 
     it('pays Kindergeld only after Emil is born', () => {
       const kindergeld: TransactionRow[] = dataset.transactions.filter(
-        (row: TransactionRow) => row.empfaenger_name === 'Familienkasse Musterland',
+        (row: TransactionRow) => row.counterparty_name === 'Familienkasse Musterland',
       );
 
       expect(kindergeld.length).toBeGreaterThan(30);
-      expect(kindergeld.every((row: TransactionRow) => row.datum > formatDay(EMIL_BORN))).toBe(
-        true,
-      );
-      expect(kindergeld.every((row: TransactionRow) => row.betrag > 0)).toBe(true);
+      expect(
+        kindergeld.every((row: TransactionRow) => row.booking_date > formatDay(EMIL_BORN)),
+      ).toBe(true);
+      expect(kindergeld.every((row: TransactionRow) => row.amount > 0)).toBe(true);
     });
 
     it('opens the joint account in 2020 and the mortgage in 2021', () => {
@@ -161,9 +162,9 @@ describe('generateDemoDataset', () => {
       const mortgage: TransactionRow[] = rowsOf(ACCOUNTS.baufi.id);
 
       expect(joint.length).toBeGreaterThan(1000);
-      expect(joint.every((row: TransactionRow) => row.datum >= '2020-01-01')).toBe(true);
-      expect(mortgage.every((row: TransactionRow) => row.datum >= '2021-01-01')).toBe(true);
-      expect(mortgage[mortgage.length - 1]?.saldo).toBeLessThan(0);
+      expect(joint.every((row: TransactionRow) => row.booking_date >= '2020-01-01')).toBe(true);
+      expect(mortgage.every((row: TransactionRow) => row.booking_date >= '2021-01-01')).toBe(true);
+      expect(mortgage[mortgage.length - 1]?.balance).toBeLessThan(0);
     });
 
     it('jumps the salary with the job change in 2022', () => {
@@ -177,8 +178,10 @@ describe('generateDemoDataset', () => {
   it('stops at an earlier end date without later story events', () => {
     const early: DemoDataset = generateDemoDataset({ endDate: '2019-06-30', seed: 1 });
 
-    expect(early.transactions.every((row: TransactionRow) => row.datum <= '2019-06-30')).toBe(true);
-    expect(early.transactions.some((row: TransactionRow) => row.konto_id === 4)).toBe(false);
+    expect(
+      early.transactions.every((row: TransactionRow) => row.booking_date <= '2019-06-30'),
+    ).toBe(true);
+    expect(early.transactions.some((row: TransactionRow) => row.account_id === 4)).toBe(false);
   });
 
   it('rejects an end date before the story starts', () => {

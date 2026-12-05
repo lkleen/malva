@@ -8,12 +8,12 @@ import type {
   UserDatabaseUpdateRequest,
 } from '@malva/shared/contracts/user';
 
-import { runWithUserContext } from '../db/pool';
-import type { DatabaseTarget } from '../db/pool';
+import type { DatabaseConnectionTarget } from '../db/connection';
+import { SchemaTooNewError } from '../db/migrations/migration';
 import { isReconfiguring, markUserBusy, unmarkUserBusy, UserBusyError } from '../db/user-activity';
 import type { AppUserDatabaseWrite, AppUserRepository } from '../repositories/app-user';
 import { DuplicateKeyError } from '../repositories/repository-errors';
-import { CredentialCrypto } from '../sync/credential-crypto';
+import { CredentialCrypto } from '../db/credential-crypto';
 import { createUserDatabaseRouter } from './user-database';
 import type { UserDatabaseRouterDeps } from './user-database';
 
@@ -34,13 +34,13 @@ const appUsers: {
   isDatabaseUsedByOther: Mock<AppUserRepository['isDatabaseUsedByOther']>;
   saveDatabase: Mock<AppUserRepository['saveDatabase']>;
 } = { getDatabase: vi.fn(), isDatabaseUsedByOther: vi.fn(), saveDatabase: vi.fn() };
-let test: Mock<(target: DatabaseTarget) => Promise<UserDatabaseTestResponse>>;
+let test: Mock<(target: DatabaseConnectionTarget) => Promise<UserDatabaseTestResponse>>;
 let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
 const withoutPassword: UserDatabaseUpdateRequest = {
-  host: 'Hibiscus-DB',
-  port: 3306,
+  host: 'User-DB',
+  port: 5432,
   name: 'alice',
   user: 'alice',
 };
@@ -58,7 +58,7 @@ async function send(method: string, path: string, body?: unknown): Promise<HttpR
 
 function storePassword(): void {
   appUsers.getDatabase.mockResolvedValue({
-    settings: { host: 'hibiscus-db', port: 3306, name: 'alice', user: 'alice' },
+    settings: { host: 'user-db', port: 5432, name: 'alice', user: 'alice' },
     password: crypto.encrypt(STORED_PASSWORD),
     version: 3,
   });
@@ -69,22 +69,25 @@ beforeAll(
     new Promise<void>((resolve: () => void) => {
       const app: Express = express();
       app.use(express.json());
-      app.use((_req: Request, _res: Response, next: NextFunction): void => {
-        runWithUserContext({ user: USER, database: null }, next);
+      // Stands in for `auth`, which sets `res.locals.user`.
+      app.use((_req: Request, res: Response, next: NextFunction): void => {
+        res.locals['user'] = USER;
+        next();
       });
       const deps: UserDatabaseRouterDeps = {
         databases: { invalidate },
         appUsers,
         crypto,
         allowedHosts: [
-          { host: 'hibiscus-db', port: null },
-          { host: '10.0.0.5', port: 3307 },
+          { host: 'user-db', port: null },
+          { host: '10.0.0.5', port: 5433 },
         ],
-        test: (target: DatabaseTarget) => test(target),
-        dataSource: 'mariadb',
+        test: (target: DatabaseConnectionTarget) => test(target),
+        dataSource: 'postgres',
       };
       app.use('/user/database', createUserDatabaseRouter(deps));
       app.use('/demo/user/database', createUserDatabaseRouter({ ...deps, dataSource: 'demo' }));
+      app.use('/local/user/database', createUserDatabaseRouter({ ...deps, dataSource: 'local' }));
       // eslint-disable-next-line @typescript-eslint/max-params, @typescript-eslint/no-unused-vars
       app.use((err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
         res.status(500).json({ error: 'Internal Server Error' });
@@ -110,7 +113,7 @@ afterAll(
 beforeEach(() => {
   vi.resetAllMocks();
   appUsers.getDatabase.mockResolvedValue(null);
-  test = vi.fn().mockResolvedValue({ ok: true, hibiscusSchema: true, error: null });
+  test = vi.fn().mockResolvedValue({ ok: true, schema: 'malva', error: null });
 });
 
 afterEach(() => {
@@ -128,7 +131,7 @@ describe('GET /user/database', () => {
 
     expect(response).toMatchObject({
       status: 200,
-      body: { database: null, allowedHosts: ['hibiscus-db', '10.0.0.5:3307'] },
+      body: { database: null, allowedHosts: ['user-db', '10.0.0.5:5433'] },
     });
   });
 
@@ -139,13 +142,13 @@ describe('GET /user/database', () => {
 
     expect(response.body).toEqual({
       database: {
-        host: 'hibiscus-db',
-        port: 3306,
+        host: 'user-db',
+        port: 5432,
         name: 'alice',
         user: 'alice',
         passwordSet: true,
       },
-      allowedHosts: ['hibiscus-db', '10.0.0.5:3307'],
+      allowedHosts: ['user-db', '10.0.0.5:5433'],
     });
     expect(response.text).not.toContain(STORED_PASSWORD);
   });
@@ -153,15 +156,15 @@ describe('GET /user/database', () => {
 
 describe('POST /user/database/test', () => {
   it('tests the sent settings and passes the result through', async () => {
-    test.mockResolvedValue({ ok: true, hibiscusSchema: false, error: null });
+    test.mockResolvedValue({ ok: true, schema: 'empty', error: null });
 
     const response: HttpResponse = await send('POST', '/user/database/test', request);
 
     expect(response).toMatchObject({
       status: 200,
-      body: { ok: true, hibiscusSchema: false, error: null },
+      body: { ok: true, schema: 'empty', error: null },
     });
-    expect(test).toHaveBeenCalledWith({ ...request, host: 'Hibiscus-DB' });
+    expect(test).toHaveBeenCalledWith({ ...request, host: 'User-DB' });
   });
 
   it('uses the stored password when none is sent', async () => {
@@ -173,8 +176,8 @@ describe('POST /user/database/test', () => {
 
   it.each([
     ['an unknown host', { host: 'evil-db' }],
-    ['a host that only ends like an allowed one', { host: 'x.hibiscus-db' }],
-    ['an allowed host on another port', { host: '10.0.0.5', port: 3306 }],
+    ['a host that only ends like an allowed one', { host: 'x.user-db' }],
+    ['an allowed host on another port', { host: '10.0.0.5', port: 5432 }],
   ])('rejects %s with host-not-allowed', async (_label: string, change: object) => {
     const response: HttpResponse = await send('POST', '/user/database/test', {
       ...request,
@@ -183,6 +186,20 @@ describe('POST /user/database/test', () => {
 
     expect(response).toMatchObject({ status: 400, body: { error: 'host-not-allowed' } });
     expect(test).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 schema-too-new for a newer Malva schema', async () => {
+    test.mockRejectedValue(new SchemaTooNewError(2, 1));
+
+    const response: HttpResponse = await send('POST', '/user/database/test', request);
+
+    expect(response).toMatchObject({ status: 409, body: { error: 'schema-too-new' } });
+  });
+
+  it('hands any other test failure to the error handler', async () => {
+    test.mockRejectedValue(new Error('boom'));
+
+    expect((await send('POST', '/user/database/test', request)).status).toBe(500);
   });
 
   it('never echoes the password, not even in a validation error', async () => {
@@ -223,8 +240,8 @@ describe('PUT /user/database', () => {
     const write: AppUserDatabaseWrite | undefined = appUsers.saveDatabase.mock.calls[0]?.[0];
     expect(write?.username).toBe(USER);
     expect(write?.settings).toEqual({
-      host: 'Hibiscus-DB',
-      port: 3306,
+      host: 'User-DB',
+      port: 5432,
       name: 'alice',
       user: 'alice',
     });
@@ -264,26 +281,51 @@ describe('PUT /user/database', () => {
   });
 
   it('answers a failing test with 400 and the test result, without saving', async () => {
-    test.mockResolvedValue({ ok: false, hibiscusSchema: false, error: 'Access denied' });
+    test.mockResolvedValue({ ok: false, schema: null, error: 'Access denied' });
 
     const response: HttpResponse = await send('PUT', '/user/database', request);
 
     expect(response).toMatchObject({
       status: 400,
-      body: { ok: false, hibiscusSchema: false, error: 'Access denied' },
+      body: { ok: false, schema: null, error: 'Access denied' },
     });
     expect(response.text).not.toContain(PASSWORD);
     expect(appUsers.saveDatabase).not.toHaveBeenCalled();
   });
 
-  it('refuses a database without the Hibiscus tables', async () => {
-    test.mockResolvedValue({ ok: true, hibiscusSchema: false, error: null });
+  it('refuses a database holding other tables with 400 and the test result', async () => {
+    test.mockResolvedValue({ ok: true, schema: 'other', error: null });
 
-    expect((await send('PUT', '/user/database', request)).status).toBe(400);
+    const response: HttpResponse = await send('PUT', '/user/database', request);
+
+    expect(response).toMatchObject({
+      status: 400,
+      body: { ok: true, schema: 'other', error: null },
+    });
     expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('answers 409 busy while a sync of the user runs', async () => {
+  it('saves an empty database, where Malva creates its tables on first use', async () => {
+    test.mockResolvedValue({ ok: true, schema: 'empty', error: null });
+
+    expect((await send('PUT', '/user/database', request)).status).toBe(204);
+    expect(appUsers.saveDatabase).toHaveBeenCalledOnce();
+    expect(invalidate).toHaveBeenCalledWith(USER);
+  });
+
+  it('answers 409 schema-too-new for a newer Malva schema, without saving', async () => {
+    test.mockRejectedValue(new SchemaTooNewError(2, 1));
+
+    const response: HttpResponse = await send('PUT', '/user/database', request);
+
+    expect(response).toMatchObject({ status: 409, body: { error: 'schema-too-new' } });
+    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(isReconfiguring(USER)).toBe(false);
+  });
+
+  it('answers 409 busy while other work of the user runs', async () => {
     markUserBusy(USER);
 
     const response: HttpResponse = await send('PUT', '/user/database', request);
@@ -293,10 +335,10 @@ describe('PUT /user/database', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('refuses a sync start while the settings are tested and saved', async () => {
-    let syncRefused: unknown = null;
+  it('refuses other work while the settings are tested and saved', async () => {
+    let workRefused: unknown = null;
     test.mockImplementation(async () => {
-      syncRefused = ((): unknown => {
+      workRefused = ((): unknown => {
         try {
           markUserBusy(USER);
           return null;
@@ -304,13 +346,13 @@ describe('PUT /user/database', () => {
           return error;
         }
       })();
-      return { ok: true, hibiscusSchema: true, error: null };
+      return { ok: true, schema: 'malva', error: null };
     });
 
     const response: HttpResponse = await send('PUT', '/user/database', request);
 
     expect(response.status).toBe(204);
-    expect(syncRefused).toBeInstanceOf(UserBusyError);
+    expect(workRefused).toBeInstanceOf(UserBusyError);
     expect(isReconfiguring(USER)).toBe(false);
   });
 
@@ -319,7 +361,7 @@ describe('PUT /user/database', () => {
     test.mockImplementationOnce(
       () =>
         new Promise<UserDatabaseTestResponse>((resolve) => {
-          release = () => resolve({ ok: true, hibiscusSchema: true, error: null });
+          release = () => resolve({ ok: true, schema: 'malva', error: null });
         }),
     );
 
@@ -369,6 +411,30 @@ describe('/user/database with the demo data', () => {
       body: { error: 'demo-mode' },
       text: expect.any(String),
     });
+    expect(test).not.toHaveBeenCalled();
+    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe('/user/database with the local database', () => {
+  it('keeps answering GET', async () => {
+    const response: HttpResponse = await send('GET', '/local/user/database');
+
+    expect(response).toMatchObject({ status: 200, body: { database: null } });
+  });
+
+  it('answers 409 local-mode to a test and connects nowhere', async () => {
+    const response: HttpResponse = await send('POST', '/local/user/database/test', request);
+
+    expect(response).toMatchObject({ status: 409, body: { error: 'local-mode' } });
+    expect(test).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 local-mode to a save and saves nothing', async () => {
+    const response: HttpResponse = await send('PUT', '/local/user/database', request);
+
+    expect(response).toMatchObject({ status: 409, body: { error: 'local-mode' } });
     expect(test).not.toHaveBeenCalled();
     expect(appUsers.saveDatabase).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();

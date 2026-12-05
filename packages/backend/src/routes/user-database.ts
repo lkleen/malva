@@ -10,13 +10,13 @@ import type {
 } from '@malva/shared/contracts/user';
 import { formatAllowedDbHost, isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost, DataSource } from '../config/config';
-import { currentUser } from '../db/pool';
-import type { DatabaseTarget } from '../db/pool';
+import type { DatabaseConnectionTarget } from '../db/connection';
+import { SchemaTooNewError } from '../db/migrations/migration';
 import { UserBusyError, whileReconfiguring } from '../db/user-activity';
 import type { UserDatabases } from '../db/user-databases';
 import type { AppUserDatabaseRecord, AppUserRepository } from '../repositories/app-user';
-import { DuplicateKeyError } from '../repositories/repository-errors';
-import type { CredentialCrypto } from '../sync/credential-crypto';
+import { DuplicateKeyError } from '../repositories/pg-errors';
+import type { CredentialCrypto } from '../db/credential-crypto';
 import { respondWithValidationError } from './zod-validation';
 
 export interface UserDatabaseRouterDeps {
@@ -28,9 +28,12 @@ export interface UserDatabaseRouterDeps {
   /** The server key instance; encrypts the database password. */
   readonly crypto: CredentialCrypto;
   readonly allowedHosts: readonly AllowedDbHost[];
-  /** `testDatabaseConnection` from `db/pool.ts`; injected so specs need no database. */
-  readonly test: (target: DatabaseTarget) => Promise<UserDatabaseTestResponse>;
-  /** With the demo data the settings cannot be tested or saved (`409 demo-mode`). */
+  /**
+   * `testDatabaseConnection` from `db/connection.ts`; injected so specs need no database. Throws
+   * `SchemaTooNewError` for a newer Malva schema (`409 schema-too-new`).
+   */
+  readonly test: (target: DatabaseConnectionTarget) => Promise<UserDatabaseTestResponse>;
+  /** With the demo/local data the settings cannot be tested or saved (`409 demo-mode`/`local-mode`). */
   readonly dataSource: DataSource;
 }
 
@@ -54,7 +57,7 @@ async function resolveTarget(
   deps: UserDatabaseRouterDeps,
   username: string,
   request: UserDatabaseUpdateRequest,
-): Promise<DatabaseTarget | null> {
+): Promise<DatabaseConnectionTarget | null> {
   const settings: UserDatabaseSettings = {
     host: request.host,
     port: request.port,
@@ -67,17 +70,38 @@ async function resolveTarget(
   return { ...settings, password: deps.crypto.decrypt(stored.password) };
 }
 
+/** The signed-in user, set by the auth middleware. */
+function userOf(res: Response): string {
+  const user: unknown = res.locals['user'];
+  if (typeof user !== 'string') {
+    throw new Error('/api/user/database must run after the auth middleware');
+  }
+  return user;
+}
+
 /**
- * `/api/user/database` — the signed-in user's Hibiscus database connection. Runs without the
- * user's database (see `middleware/user-db.ts`). With the demo data only `GET` works; testing and
- * saving answer `409 demo-mode`. The password is write-only: it is never in a
- * response, and the test's error text has it masked.
+ * `/api/user/database` — the signed-in user's PostgreSQL database connection. Runs without the
+ * user's database (see `middleware/user-db.ts`). With demo/local data only `GET` works; testing and
+ * saving answer `409 demo-mode`/`local-mode`. The host is checked against `ALLOWED_DB_HOSTS` before
+ * anything connects. A database with a newer Malva schema answers `409 schema-too-new` to both.
+ * The password is write-only: it is never in a response, and the test's error text has it masked.
  */
 export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
   const router = Router();
 
+  /** `409 demo-mode`/`local-mode` unless the server runs on `postgres`; whether it answered. */
+  function refusedByDataSource(res: Response): boolean {
+    if (deps.dataSource === 'postgres') return false;
+    sendUserError(res, 409, deps.dataSource === 'demo' ? 'demo-mode' : 'local-mode');
+    return true;
+  }
+
   /** Validates the body and the allowlist, and finds the password; `null` once it answered. */
-  async function prepare(req: Request, res: Response): Promise<DatabaseTarget | null> {
+  async function prepare(
+    req: Request,
+    res: Response,
+    username: string,
+  ): Promise<DatabaseConnectionTarget | null> {
     const parsed = UserDatabaseUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
       respondWithValidationError(res, parsed.error);
@@ -87,9 +111,9 @@ export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
       sendUserError(res, 400, 'host-not-allowed');
       return null;
     }
-    const target: DatabaseTarget | null = await resolveTarget(
+    const target: DatabaseConnectionTarget | null = await resolveTarget(
       deps,
-      currentUser().user,
+      username,
       parsed.data,
     );
     if (target === null) {
@@ -103,9 +127,23 @@ export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
     return target;
   }
 
+  /** Tests the target; `null` once it answered `409 schema-too-new`. */
+  async function test(
+    res: Response,
+    target: DatabaseConnectionTarget,
+  ): Promise<UserDatabaseTestResponse | null> {
+    try {
+      return await deps.test(target);
+    } catch (error: unknown) {
+      if (!(error instanceof SchemaTooNewError)) throw error;
+      sendUserError(res, 409, 'schema-too-new');
+      return null;
+    }
+  }
+
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
     deps.appUsers
-      .getDatabase(currentUser().user)
+      .getDatabase(userOf(res))
       .then((record: AppUserDatabaseRecord | null): void => {
         const body: UserDatabaseResponse = {
           database: record === null ? null : { ...record.settings, passwordSet: true },
@@ -117,36 +155,33 @@ export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
   });
 
   router.post('/test', (req: Request, res: Response, next: NextFunction): void => {
-    if (deps.dataSource === 'demo') {
-      sendUserError(res, 409, 'demo-mode');
-      return;
-    }
+    if (refusedByDataSource(res)) return;
+    const username: string = userOf(res);
     const run = async (): Promise<void> => {
-      const target: DatabaseTarget | null = await prepare(req, res);
+      const target: DatabaseConnectionTarget | null = await prepare(req, res, username);
       if (target === null) return;
-      const result: UserDatabaseTestResponse = await deps.test(target);
-      res.json(result);
+      const result: UserDatabaseTestResponse | null = await test(res, target);
+      if (result !== null) res.json(result);
     };
     run().catch(next);
   });
 
   /**
    * Tests, then saves, as the user's exclusive reconfiguration (see `db/user-activity.ts`):
-   * `409 busy` while a sync runs, `409 database-in-use` when another user has the database, and no sync starts until the save is done. Saving raises
-   * `db_version`; the old pool is ended.
+   * `409 busy` while other work of the user runs. A failing test or a database holding other
+   * tables answers `400` with the test result, a newer Malva schema `409 schema-too-new`, another
+   * user's database `409 database-in-use`. Saving raises `db_version`; the old pool is ended.
    */
   router.put('/', (req: Request, res: Response, next: NextFunction): void => {
-    if (deps.dataSource === 'demo') {
-      sendUserError(res, 409, 'demo-mode');
-      return;
-    }
-    const username: string = currentUser().user;
+    if (refusedByDataSource(res)) return;
+    const username: string = userOf(res);
     const run = async (): Promise<void> => {
-      const target: DatabaseTarget | null = await prepare(req, res);
+      const target: DatabaseConnectionTarget | null = await prepare(req, res, username);
       if (target === null) return;
       await whileReconfiguring(username, async (): Promise<void> => {
-        const result: UserDatabaseTestResponse = await deps.test(target);
-        if (!result.ok || !result.hibiscusSchema) {
+        const result: UserDatabaseTestResponse | null = await test(res, target);
+        if (result === null) return;
+        if (!result.ok || result.schema === 'other') {
           res.status(400).json(result);
           return;
         }

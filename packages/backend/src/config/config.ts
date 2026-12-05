@@ -52,32 +52,23 @@ const CommonConfigSchema = z.object({
       'ALLOWED_USERS must contain at least one username after parsing',
     ),
   INTERNAL_PROXY_SECRET: z.string().min(1, 'INTERNAL_PROXY_SECRET is required'),
-  /**
-   * The server key (AES-256-GCM) that encrypts the bank PINs at rest: base64 of exactly 32 bytes
-   * (`openssl rand -base64 32`). Losing it means re-entering every PIN.
-   */
-  BANK_CREDENTIALS_KEY: z
-    .string()
-    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'BANK_CREDENTIALS_KEY must be base64')
-    .transform((value: string): Buffer => Buffer.from(value, 'base64'))
-    .refine(
-      (key: Buffer): boolean => key.length === 32,
-      'BANK_CREDENTIALS_KEY must decode to exactly 32 bytes',
-    ),
 });
 
-/** `DATA_SOURCE=mariadb`: the app database and each user's own Hibiscus database on MariaDB. */
-const MariadbConfigSchema = CommonConfigSchema.extend({
-  DATA_SOURCE: z.literal('mariadb'),
-  /** `DB_*`: the app database. It holds only `hf_app_user`; each user's data is elsewhere. */
+/**
+ * `DATA_SOURCE=postgres`: the app database and each user's own PostgreSQL database. Users
+ * configure their database in setup; the app database holds only `app_users`.
+ */
+const PostgresConfigSchema = CommonConfigSchema.extend({
+  DATA_SOURCE: z.literal('postgres'),
+  /** `DB_*`: the app database. It holds only `app_users`; each user's data is elsewhere. */
   DB_HOST: z.string().min(1, 'DB_HOST is required'),
-  DB_PORT: z.coerce.number().int().positive(),
+  DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_NAME: z.string().min(1, 'DB_NAME is required'),
   DB_USER: z.string().min(1, 'DB_USER is required'),
   DB_PASSWORD: z.string().min(1, 'DB_PASSWORD is required'),
   /**
-   * The database hosts users may point their Hibiscus database at: comma-separated `host` or
-   * `host:port`. Checked when the settings are saved and again before every pool is created.
+   * The database hosts users may point their database at: comma-separated `host` or `host:port`.
+   * Checked when the settings are saved and again before every pool is created.
    */
   ALLOWED_DB_HOSTS: z
     .string()
@@ -89,6 +80,27 @@ const MariadbConfigSchema = CommonConfigSchema.extend({
         .filter((entry: string): boolean => entry.length > 0),
     )
     .pipe(z.array(AllowedDbHostSchema).min(1, 'ALLOWED_DB_HOSTS must contain at least one host')),
+  /**
+   * The server key (AES-256-GCM) that encrypts database passwords at rest: base64 of exactly 32
+   * bytes (`openssl rand -base64 32`). Losing it means re-entering every password.
+   */
+  CREDENTIALS_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'CREDENTIALS_KEY must be base64')
+    .transform((value: string): Buffer => Buffer.from(value, 'base64'))
+    .refine(
+      (key: Buffer): boolean => key.length === 32,
+      'CREDENTIALS_KEY must decode to exactly 32 bytes',
+    ),
+});
+
+/**
+ * `DATA_SOURCE=local`: one embedded PGlite database in a local folder. Exactly one user is
+ * allowed; no server key needed (no passwords to encrypt).
+ */
+const LocalConfigSchema = CommonConfigSchema.extend({
+  DATA_SOURCE: z.literal('local'),
+  LOCAL_DB_DIR: z.string().min(1, 'LOCAL_DB_DIR is required'),
 });
 
 /** `DATA_SOURCE=demo`: the bundled demo data in memory; no database is configured or reached. */
@@ -97,7 +109,8 @@ const DemoConfigSchema = CommonConfigSchema.extend({
 });
 
 const DATA_SOURCES: readonly string[] = [
-  MariadbConfigSchema.shape.DATA_SOURCE.value,
+  PostgresConfigSchema.shape.DATA_SOURCE.value,
+  LocalConfigSchema.shape.DATA_SOURCE.value,
   DemoConfigSchema.shape.DATA_SOURCE.value,
 ];
 
@@ -106,24 +119,30 @@ const DATA_SOURCES: readonly string[] = [
  * `process.env` — no other module reads `process.env` directly. Every field here is required:
  * a missing or invalid value is a startup failure (thrown below), never a silent default.
  *
- * `DATA_SOURCE` picks the shape. It is deployment-scoped: the same build serves both, and each
- * launch picks one (the server and the auth demo `mariadb`, the local test download `demo`).
- * It has no default, so a missing value fails startup like any other.
+ * `DATA_SOURCE` picks the shape. It is deployment-scoped: the same build serves all three, and
+ * each launch picks one.
  */
-const ConfigSchema = z.discriminatedUnion('DATA_SOURCE', [MariadbConfigSchema, DemoConfigSchema], {
-  errorMap: (issue: z.ZodIssueOptionalMessage, context: z.ErrorMapCtx): { message: string } =>
-    issue.code === z.ZodIssueCode.invalid_union_discriminator
-      ? { message: `DATA_SOURCE is required and must be one of: ${DATA_SOURCES.join(', ')}` }
-      : { message: context.defaultError },
-});
+const ConfigSchema = z.discriminatedUnion(
+  'DATA_SOURCE',
+  [PostgresConfigSchema, LocalConfigSchema, DemoConfigSchema],
+  {
+    errorMap: (issue: z.ZodIssueOptionalMessage, context: z.ErrorMapCtx): { message: string } =>
+      issue.code === z.ZodIssueCode.invalid_union_discriminator
+        ? { message: `DATA_SOURCE is required and must be one of: ${DATA_SOURCES.join(', ')}` }
+        : { message: context.defaultError },
+  },
+);
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** Where the users' banking data comes from: MariaDB or the bundled demo data. */
+/** Where the users' data comes from: Postgres, local PGlite, or demo data. */
 export type DataSource = Config['DATA_SOURCE'];
 
-/** The configuration of `DATA_SOURCE=mariadb`, with the `DB_*` values and `ALLOWED_DB_HOSTS`. */
-export type MariadbConfig = Extract<Config, { DATA_SOURCE: 'mariadb' }>;
+/** The configuration of `DATA_SOURCE=postgres`, with the `DB_*` values and `ALLOWED_DB_HOSTS`. */
+export type PostgresConfig = Extract<Config, { DATA_SOURCE: 'postgres' }>;
+
+/** The configuration of `DATA_SOURCE=local`, with the `LOCAL_DB_DIR`. */
+export type LocalConfig = Extract<Config, { DATA_SOURCE: 'local' }>;
 
 /** `Config` for `DATA_SOURCE=demo`: no database settings. */
 export type DemoConfig = Extract<Config, { DATA_SOURCE: 'demo' }>;
@@ -152,5 +171,12 @@ export function loadConfig(): Config {
   if (!result.success) {
     throw new Error(`Invalid environment variables:\n${result.error.toString()}`);
   }
-  return result.data;
+  const config = result.data;
+
+  // Additional validation for local mode
+  if (config.DATA_SOURCE === 'local' && config.ALLOWED_USERS.length !== 1) {
+    throw new Error('DATA_SOURCE=local requires exactly one ALLOWED_USERS');
+  }
+
+  return config;
 }

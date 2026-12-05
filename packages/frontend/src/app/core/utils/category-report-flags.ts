@@ -1,13 +1,10 @@
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 
-/** Hibiscus `umsatztyp.flags` bit 1 (`FLAG_SKIP_REPORTS`). */
-const FLAG_SKIP_REPORTS = 1;
-
 /**
- * Returns true when the category has the "skip in reports" flag set (bit 1 of `flags`).
+ * Returns true when the category has the "skip in reports" flag set.
  */
 export function skipsReports(category: CategoryRow): boolean {
-  return ((category.flags ?? 0) & FLAG_SKIP_REPORTS) !== 0;
+  return category.skip_in_reports;
 }
 
 /**

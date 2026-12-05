@@ -1,8 +1,8 @@
 /**
- * Tax tags of categories, stored in the app-owned `hf_category_tax_tag` table (one row per tagged
- * category, foreign keys to `umsatztyp.id` and `hf_tax_section.code`), and the user-maintained tax
- * sections they point to (`hf_tax_section`). Tags never touch Hibiscus's own columns, so they
- * cannot change category matching.
+ * Tax tags of categories, stored in `category_tax_tags` (one row per tagged category, foreign keys
+ * to `categories.id` and `tax_sections.code`), and the user-maintained tax sections they point to
+ * (`tax_sections`). Tags are kept apart from the category's own columns, so they cannot change
+ * category matching.
  *
  * Declared here once and imported by both packages; never re-declare it on either side.
  */

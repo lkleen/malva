@@ -16,7 +16,7 @@ export interface DatabaseDraft {
 export type DatabaseField = keyof DatabaseDraft;
 export type DatabaseProblem = 'host' | 'port' | 'name' | 'user' | 'password';
 
-export const DEFAULT_DATABASE_PORT = '3306';
+export const DEFAULT_DATABASE_PORT = '5432';
 
 export function draftOfDatabase(database: UserDatabase | null): DatabaseDraft {
   return {
