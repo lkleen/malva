@@ -62,6 +62,7 @@ describe('accounts router GET /', () => {
         currency: 'EUR',
         balance: 1234.56,
         category: null,
+        balance_date: null,
       },
     ];
     listAccounts.mockResolvedValueOnce(rows);

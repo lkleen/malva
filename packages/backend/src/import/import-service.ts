@@ -13,6 +13,7 @@ import { isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost, DataSource } from '../config/config';
 import { currentUser, getDb } from '../db/database';
 import type { Db } from '../db/database';
+import { insertRows } from '../db/insert-rows';
 import { UserBusyError, whileUserBusy } from '../db/user-activity';
 import { TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';
 import {
@@ -43,8 +44,8 @@ export interface ImportServiceDeps {
   readonly reader: HibiscusReader;
 }
 
-/** Rows per multi-row `INSERT` (transactions: 21 parameters each, well below Postgres's limit). */
-const INSERT_BATCH_SIZE = 1000;
+/** Rows per `UPDATE … FROM (VALUES …)` of the category parents. */
+const PARENT_BATCH_SIZE = 1000;
 
 const ACCOUNT_COLUMNS: readonly (keyof AccountRow)[] = [
   'id',
@@ -55,6 +56,7 @@ const ACCOUNT_COLUMNS: readonly (keyof AccountRow)[] = [
   'bic',
   'currency',
   'balance',
+  'balance_date',
   'category',
 ];
 
@@ -95,6 +97,7 @@ const TRANSACTION_COLUMNS: readonly (keyof TransactionRow)[] = [
   'comment',
   'category_id',
   'pending',
+  'bank_reference',
 ];
 
 const TAX_SECTION_COLUMNS: readonly (keyof TaxSection)[] = [
@@ -109,39 +112,13 @@ const TAX_SECTION_COLUMNS: readonly (keyof TaxSection)[] = [
 
 const TAX_TAG_COLUMNS: readonly (keyof TaxTag)[] = ['category_id', 'code'];
 
-/** One multi-row `INSERT` per batch: `table`, its `columns`, and the `rows` to write. */
-interface BulkInsert<T> {
-  readonly table: string;
-  readonly columns: readonly (keyof T & string)[];
-  readonly rows: readonly T[];
-}
-
-async function insertRows<T>(tx: Db, insert: BulkInsert<T>): Promise<void> {
-  const width: number = insert.columns.length;
-  for (let start = 0; start < insert.rows.length; start += INSERT_BATCH_SIZE) {
-    const batch: readonly T[] = insert.rows.slice(start, start + INSERT_BATCH_SIZE);
-    const params: unknown[] = [];
-    const values: string[] = batch.map((row: T, index: number): string => {
-      for (const column of insert.columns) params.push(row[column]);
-      const placeholders: string[] = insert.columns.map(
-        (_column: string, offset: number): string => `$${index * width + offset + 1}`,
-      );
-      return `(${placeholders.join(', ')})`;
-    });
-    await tx.execute(
-      `INSERT INTO ${insert.table} (${insert.columns.join(', ')}) VALUES ${values.join(', ')}`,
-      params,
-    );
-  }
-}
-
 /** Second pass for the category tree: `parent_id` of every category that has one. */
 async function setCategoryParents(tx: Db, categories: readonly CategoryRow[]): Promise<void> {
   const children: CategoryRow[] = categories.filter(
     (category: CategoryRow): boolean => category.parent_id !== null,
   );
-  for (let start = 0; start < children.length; start += INSERT_BATCH_SIZE) {
-    const batch: CategoryRow[] = children.slice(start, start + INSERT_BATCH_SIZE);
+  for (let start = 0; start < children.length; start += PARENT_BATCH_SIZE) {
+    const batch: CategoryRow[] = children.slice(start, start + PARENT_BATCH_SIZE);
     const params: unknown[] = batch.flatMap((category: CategoryRow): unknown[] => [
       category.id,
       category.parent_id,

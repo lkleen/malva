@@ -21,6 +21,11 @@ import type {
   HibiscusTestResponse,
   ImportStatus,
 } from '@malva/shared/contracts/import';
+import type {
+  StatementImportRequest,
+  StatementImportResult,
+  StatementPreviewResponse,
+} from '@malva/shared/contracts/statements';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCreateRequest,
@@ -175,5 +180,15 @@ export class ApiService {
   /** `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`. */
   importHibiscus(source: HibiscusSource): Observable<HibiscusImportResult> {
     return this.http.post<HibiscusImportResult>('/api/import/hibiscus', source);
+  }
+
+  /** What importing CAMT statements would do; nothing is written. `400`/`409` carry a `StatementImportError`. */
+  previewCamt(req: StatementImportRequest): Observable<StatementPreviewResponse> {
+    return this.http.post<StatementPreviewResponse>('/api/import/camt/preview', req);
+  }
+
+  /** Imports CAMT statements, all files in one transaction. `400`/`409` carry a `StatementImportError`. */
+  importCamt(req: StatementImportRequest): Observable<StatementImportResult> {
+    return this.http.post<StatementImportResult>('/api/import/camt', req);
   }
 }

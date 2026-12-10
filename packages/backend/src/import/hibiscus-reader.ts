@@ -57,7 +57,7 @@ interface TableSpec {
 const KONTO: TableSpec = {
   table: 'konto',
   required: ['id', 'kontonummer', 'name', 'waehrung'],
-  optional: ['bezeichnung', 'saldo', 'iban', 'bic', 'kategorie'],
+  optional: ['bezeichnung', 'saldo', 'saldo_datum', 'iban', 'bic', 'kategorie'],
 };
 
 const UMSATZTYP: TableSpec = {

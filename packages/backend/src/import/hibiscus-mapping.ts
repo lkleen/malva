@@ -21,6 +21,8 @@ export interface HibiscusKontoRow {
   readonly bezeichnung: string | null;
   readonly waehrung: string;
   readonly saldo: number | null;
+  /** `DATETIME`: when `saldo` was fetched. */
+  readonly saldo_datum: string | null;
   readonly iban: string | null;
   readonly bic: string | null;
   readonly kategorie: string | null;
@@ -153,6 +155,7 @@ export function mapAccounts(rows: readonly HibiscusKontoRow[]): AccountRow[] {
     bic: row.bic,
     currency: row.waehrung,
     balance: roundOrNull(row.saldo),
+    balance_date: row.saldo_datum === null ? null : datePart(row.saldo_datum),
     category: row.kategorie,
   }));
 }
@@ -293,6 +296,7 @@ export function mapTransactions(
       comment: row.kommentar,
       category_id: knownOrNull(row.umsatztyp_id, references.categoryIds, skip),
       pending: hasFlag(row.flags, UMSATZ_FLAG_PENDING),
+      bank_reference: null,
     };
   });
   return { rows: mapped, skippedReferences };

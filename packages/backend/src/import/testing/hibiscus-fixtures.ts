@@ -12,6 +12,7 @@ export function konto(overrides: Partial<HibiscusKontoRow> & { id: number }): Hi
     bezeichnung: null,
     waehrung: 'EUR',
     saldo: null,
+    saldo_datum: null,
     iban: null,
     bic: null,
     kategorie: null,

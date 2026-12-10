@@ -101,8 +101,8 @@ Tables of a user database:
 
 | Table               | Purpose                                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `accounts`          | Bank accounts: holder name, label, account number, IBAN/BIC, currency, current balance, account category                             |
-| `transactions`      | Bookings: dates, amount, balance, counterparty, one `purpose` text, SEPA references, comment, category, `pending`                    |
+| `accounts`          | Bank accounts: holder name, label, account number, IBAN/BIC, currency, current balance and its date, account category                |
+| `transactions`      | Bookings: dates, amount, balance, counterparty, one `purpose` text, SEPA and bank references, comment, category, `pending`           |
 | `categories`        | Categories: self-referencing tree (`parent_id`), number, pattern (`is_regex`), `kind`, hex `color`, account scope, `skip_in_reports` |
 | `tax_sections`      | User-maintained tax sections (code, name, form, guidance); the defaults and `St-0` are seeded by the first migration                 |
 | `category_tax_tags` | One tax tag per category; FKs to `categories.id` (cascade) and `tax_sections.code`                                                   |
@@ -129,7 +129,8 @@ only compares `comment`. It runs one `UPDATE ... WHERE` per row, in ascending id
 single DB transaction: if any row does not match its `expected` values, the whole batch is
 rolled back and nothing is saved. The JSON body limit for this route is 10 MB (`server.ts`). No
 other column of `transactions` is written by the API: the bank data (amount, dates, counterparty,
-purpose) is imported, not edited. Category updates (`expected`/`next`) compare every column, in
+purpose) is imported, not edited. The CAMT import inserts new rows and replaces pending rows; it
+never changes a stored booked row (see Bank sync). Category updates (`expected`/`next`) compare every column, in
 one DB transaction with the category's tax tag, under the same `409` guard.
 
 ## API (v1)
@@ -165,6 +166,8 @@ other route answers `409` `{ error: 'database-not-configured' }` until the user 
 | `GET /api/import/status`                 | Whether a Hibiscus import may start (`ImportStatus`): only while the database holds no accounts, transactions or categories; `reason` `not-empty` or `demo-mode` otherwise                                                                                                                                                                                                                                              |
 | `POST /api/import/hibiscus/test`         | Connect to a Hibiscus MariaDB without importing (`HibiscusSource` → `HibiscusTestResponse`: row counts and which old `hf_*` tables exist); `400` `host-not-allowed`                                                                                                                                                                                                                                                     |
 | `POST /api/import/hibiscus`              | Import it into the empty database in one transaction (`HibiscusImportResult`); `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`                                                                                                                                                                                                                                                    |
+| `POST /api/import/camt/preview`          | What importing CAMT files would do, nothing written (`StatementImportRequest` → `StatementPreviewResponse`: per statement the target account or `create`, period, entries, new, duplicates, pending); `400` `invalid-xml`, `unsupported-format`, `invalid-statement` with `file`; `409` `ambiguous-account`, `demo-mode`                                                                                                |
+| `POST /api/import/camt`                  | Import them in one transaction (`StatementImportResult`); same errors plus `409` `busy`                                                                                                                                                                                                                                                                                                                                 |
 
 ### Shared contracts
 
@@ -406,9 +409,41 @@ named in the export's scope lines.
 
 ### Bank sync
 
-Removed for now. The former FinTS/MT940 sync imitated Hibiscus (its checksums and tables); it is
-in the git history. It will be rebuilt on CAMT against this schema. The rule stays: the sync is
-**read-only** — it fetches statements and balances and never sends an order to the bank.
+Built on CAMT against Malva's own schema (ADR 0004). The rule: the sync is **read-only** — it
+fetches statements and balances and never sends an order to the bank. The former FinTS/MT940 sync
+imitated Hibiscus (its checksums and tables); it is in the git history.
+
+Two transports share one core in `packages/backend/src/statements/`:
+
+- **CAMT upload** (available now): camt.052 account reports and camt.053 statements
+  (`.001.02`–`.001.08`) exported from online banking, uploaded as XML text in JSON
+  (`/api/import/camt`, 1–20 files; ZIP archives are not accepted). The frontend part is
+  `features/import/camt-import/` on Settings → Import.
+- **FinTS** (planned, once the DK product registration arrives): camt.052 via HKCAZ and HKSAL
+  balances with `lib-fints`.
+
+Pieces:
+
+- `statement.ts` — the transport-neutral `ParsedStatement` (account IBAN/BIC/holder/currency,
+  `report` or `statement`, period, opening and booked closing balance, entries in document order)
+  and `StatementError`.
+- `camt-parser.ts` — `parseCamt(file)` with `fast-xml-parser`, one row per `Ntry`. The counterparty
+  is the creditor for debits and the debtor for credits; `purpose` is the `Ustrd` lines
+  concatenated; `NOTPROVIDED` references become `NULL`; `bank_reference` is the `AcctSvcrRef`.
+  `transactions.balance` is a running balance from the opening balance, `NULL` without one.
+- `statement-merge.ts` — stores one statement for one account inside the caller's transaction,
+  after `LOCK TABLE transactions IN SHARE ROW EXCLUSIVE MODE`, so an upload and a sync of the same
+  database cannot interleave. Within the window from the statement's earliest booking date to its
+  end, a booked entry is a duplicate of a stored row with the same `bank_reference`; otherwise of a
+  row with the same booking date, amount and counterparty account (upper case, no spaces). That
+  fingerprint is counted as a multiset, so identical bookings on one day are kept, and it ignores
+  the purpose, so rows imported from Hibiscus match too. Stored pending rows in the window are
+  replaced by the report's pending entries (their comment and category are lost).
+  `accounts.balance`/`balance_date` follow the closing balance unless a newer one is stored.
+- `statement-service.ts` — preview and import. A statement goes to the one account with its IBAN;
+  without one the account is created from the statement, several → `ambiguous-account`. An import
+  is all files in one transaction, all-or-nothing, marked as a user operation (`busy`). Demo mode
+  is refused.
 
 ## Ribbon toolbar
 

@@ -1,6 +1,7 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { accountLabel } from '../../core/utils/account-label';
 import { ApiService } from '../../core/services/api.service';
@@ -12,7 +13,7 @@ import { TranslationService } from '../../core/services/translation.service';
   templateUrl: './accounts.component.html',
   styleUrl: './accounts.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe],
+  imports: [DatePipe, DecimalPipe, RouterLink],
 })
 export class AccountsComponent {
   private readonly api = inject(ApiService);

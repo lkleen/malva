@@ -24,6 +24,7 @@ const DATASET: DemoDataset = {
       currency: 'EUR',
       balance: 1520.5,
       category: null,
+      balance_date: null,
     },
   ],
   categories: [
@@ -65,6 +66,7 @@ const DATASET: DemoDataset = {
       comment: null,
       category_id: 7,
       pending: false,
+      bank_reference: null,
     },
   ],
   taxTags: [{ category_id: 7, code: 'St-0' }],

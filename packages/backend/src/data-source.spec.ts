@@ -50,6 +50,7 @@ function transaction(id: number, booking_date: string): TransactionRow {
     comment: null,
     category_id: null,
     pending: false,
+    bank_reference: null,
   };
 }
 
@@ -67,6 +68,7 @@ const dataset: DemoDataset = {
       currency: 'EUR',
       balance: 100,
       category: null,
+      balance_date: null,
     },
   ],
   categories: [],

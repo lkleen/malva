@@ -1,0 +1,119 @@
+:host {
+  display: block;
+}
+
+.camt-import {
+  --camt-import-drop-bg: var(--surface-card);
+  --camt-import-drop-border-color: var(--surface-border);
+  --camt-import-drop-radius: var(--radius-base);
+  --camt-import-head-color: var(--text-muted);
+  --camt-import-row-border-color: var(--surface-border);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.camt-import__intro {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.camt-import__drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  background: var(--camt-import-drop-bg);
+  border: 1px dashed var(--camt-import-drop-border-color);
+  border-radius: var(--camt-import-drop-radius);
+  cursor: pointer;
+
+  &--active,
+  &:hover {
+    background: var(--color-accent-subtle);
+    border-color: var(--color-accent);
+  }
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  &:has(input:disabled) {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.camt-import__drop-title {
+  font-weight: 600;
+}
+
+// Visually hidden but focusable: the label is the visible control.
+.camt-import__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.camt-import__scroll {
+  overflow-x: auto;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.camt-import__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+
+  th,
+  td {
+    padding: 0.5rem 0.75rem;
+    text-align: start;
+    vertical-align: top;
+    border-block-end: 1px solid var(--camt-import-row-border-color);
+  }
+
+  th {
+    color: var(--camt-import-head-color);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.camt-import__num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.camt-import__iban {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.camt-import__file {
+  overflow-wrap: anywhere;
+}
+
+.camt-import__table th.camt-import__num {
+  text-align: end;
+}
+
+.camt-import__drop-title + .app-form__hint {
+  margin: 0;
+}

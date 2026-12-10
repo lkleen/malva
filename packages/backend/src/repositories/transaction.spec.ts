@@ -23,6 +23,7 @@ describe('PostgresTransactionRepository', () => {
       currency: 'EUR',
       balance: null,
       category: null,
+      balance_date: null,
     });
   });
 
@@ -63,6 +64,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'big haul',
         category_id: categoryId,
         pending: false,
+        bank_reference: null,
       });
 
       const id2 = await seedTransaction(db, {
@@ -86,6 +88,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: true,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -116,6 +119,7 @@ describe('PostgresTransactionRepository', () => {
         'big haul', // comment
         categoryId, // category_id
         false, // pending
+        null, // bank_reference
       ]);
 
       // Second row
@@ -141,6 +145,7 @@ describe('PostgresTransactionRepository', () => {
         null,
         null,
         true,
+        null,
       ]);
     });
 
@@ -166,6 +171,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -196,6 +202,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -253,6 +260,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'old comment',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -294,6 +302,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'same',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -328,6 +337,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'actual',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -376,6 +386,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: categoryId,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -410,6 +421,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -455,6 +467,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const promise = runWithUserContext({ user: 'test', database: db }, () =>
@@ -506,6 +519,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'c1',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const id2 = await seedTransaction(db, {
@@ -529,6 +543,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'c2',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -576,6 +591,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'keep me',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       await runWithUserContext({ user: 'test', database: db }, () =>
@@ -628,6 +644,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'c1',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const id2 = await seedTransaction(db, {
@@ -651,6 +668,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'c2',
         category_id: categoryId,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -698,6 +716,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'actual1',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const id2 = await seedTransaction(db, {
@@ -721,6 +740,7 @@ describe('PostgresTransactionRepository', () => {
         comment: 'actual2',
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const result = await runWithUserContext({ user: 'test', database: db }, () =>
@@ -769,6 +789,7 @@ describe('PostgresTransactionRepository', () => {
         comment: null,
         category_id: null,
         pending: false,
+        bank_reference: null,
       });
 
       const promise = runWithUserContext({ user: 'test', database: db }, () =>

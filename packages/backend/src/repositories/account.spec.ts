@@ -25,6 +25,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'EUR',
         balance: 100.5,
         category: null,
+        balance_date: null,
       });
       await seedAccount(db, {
         holder_name: 'Alice',
@@ -35,6 +36,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'EUR',
         balance: 500.25,
         category: 'personal',
+        balance_date: null,
       });
       await seedAccount(db, {
         holder_name: 'Bob',
@@ -45,6 +47,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'USD',
         balance: null,
         category: null,
+        balance_date: null,
       });
       await seedAccount(db, {
         holder_name: 'Alice',
@@ -55,6 +58,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'EUR',
         balance: null,
         category: null,
+        balance_date: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -77,6 +81,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'GBP',
         balance: 1234.56,
         category: 'business',
+        balance_date: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -90,6 +95,7 @@ describe('PostgresAccountRepository', () => {
         bic: 'MIDLGB22',
         currency: 'GBP',
         balance: 1234.56,
+        balance_date: null,
         category: 'business',
       });
     });
@@ -104,6 +110,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'EUR',
         balance: 999.99,
         category: null,
+        balance_date: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());

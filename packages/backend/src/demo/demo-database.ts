@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { PgliteDb } from '../db/database';
 import type { Db } from '../db/database';
-import { userMigration0001 } from '../db/migrations/user/0001-initial';
+import { userMigrations } from '../db/migrations/user';
 import { loadDemoDataset } from './demo-dataset';
 import type { DemoDataset } from './demo-dataset';
 import { demoDatePresets } from './demo-date-presets';
@@ -25,8 +25,10 @@ export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
   const pglite: PGlite = await PGlite.create({ dataDir: 'memory://' });
   const db: Db = new PgliteDb(pglite);
 
-  // Run user migrations
-  await userMigration0001.up(db);
+  // Run user migrations, in order
+  for (const migration of userMigrations) {
+    await migration.up(db);
+  }
 
   // Seed all data in one transaction
   await db.transaction(async (tx: Db): Promise<void> => {
@@ -76,7 +78,8 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
     for (const account of batch) {
       values.push(
         `($${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
-          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++})`,
+          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
+          `$${paramIndex++})`,
       );
       params.push(
         account.id,
@@ -87,12 +90,13 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
         account.bic,
         account.currency,
         account.balance,
+        account.balance_date,
         account.category,
       );
     }
 
     await tx.execute(
-      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, category)
+      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category)
        VALUES ${values.join(', ')}`,
       params,
     );
@@ -156,7 +160,8 @@ async function seedTransactions(tx: Db, transactions: readonly TransactionRow[])
           `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
           `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
           `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
-          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++})`,
+          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
+          `$${paramIndex++})`,
       );
       params.push(
         transaction.id,
@@ -180,11 +185,12 @@ async function seedTransactions(tx: Db, transactions: readonly TransactionRow[])
         transaction.comment,
         transaction.category_id,
         transaction.pending,
+        transaction.bank_reference,
       );
     }
 
     await tx.execute(
-      `INSERT INTO transactions (id, account_id, booking_date, value_date, amount, balance, counterparty_name, counterparty_name2, counterparty_account, counterparty_bank_code, purpose, booking_text, transaction_code, end_to_end_id, purpose_code, customer_reference, mandate_id, creditor_id, comment, category_id, pending)
+      `INSERT INTO transactions (id, account_id, booking_date, value_date, amount, balance, counterparty_name, counterparty_name2, counterparty_account, counterparty_bank_code, purpose, booking_text, transaction_code, end_to_end_id, purpose_code, customer_reference, mandate_id, creditor_id, comment, category_id, pending, bank_reference)
        VALUES ${values.join(', ')}`,
       params,
     );

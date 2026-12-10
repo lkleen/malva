@@ -18,6 +18,8 @@ export interface AccountRow {
   /** ISO 4217 code, e.g. `EUR`. */
   currency: string;
   balance: number | null;
+  /** `YYYY-MM-DD`, the date `balance` was reported for. */
+  balance_date: string | null;
   /** Free-text account category; a category can be limited to accounts of one category. */
   category: string | null;
 }

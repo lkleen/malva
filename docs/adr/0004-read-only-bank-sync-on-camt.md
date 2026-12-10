@@ -18,12 +18,18 @@ The sync will come back later, built on CAMT statements against Malva's own sche
 Separately from any transport, the sync's scope is a firm rule: it handles a user's banking
 credentials, so it must never be able to move money.
 
+The FinTS product registration with the Deutsche Kreditwirtschaft has been applied for and is not
+complete yet (2026-12-10); until it is, no FinTS client of Malva may talk to a bank.
+
 ## Decision Drivers
 
 1. The sync can never send an order to the bank.
 2. It fits Malva's own schema, not Hibiscus's checksums and tables.
 3. Structured statement data (CAMT) rather than the line-based MT940 that the former sync parsed.
-4. Previously FinTS with MT940, imitating Hibiscus; removed because it was built for Hibiscus
+4. Useful before the product registration arrives.
+5. Bookings already stored, including those imported from Hibiscus (which carry no bank
+   reference), are never stored twice.
+6. Previously FinTS with MT940, imitating Hibiscus; removed because it was built for Hibiscus
    compatibility, which no longer applies.
 
 ## Considered Options
@@ -32,6 +38,12 @@ credentials, so it must never be able to move money.
   around Hibiscus compatibility.
 - **Remove the sync now and rebuild it on CAMT** — Malva ships without a sync for a while.
 - **No bank sync; import only** — leaves fetching statements to other tools.
+- **Transport: CAMT file upload only** — works without a registration, but every statement is
+  fetched by hand.
+- **Transport: FinTS with CAMT (HKCAZ) only** — automatic, but nothing works until the
+  registration arrives.
+- **Duplicates: only insert bookings after the newest stored one** — simple, but late bookings
+  inside the window are lost.
 
 ## Decision
 
@@ -41,21 +53,31 @@ statements and balances and nothing else, because a sync that can only read cann
 - Never add anything that sends an order to the bank: transfers, standing orders, direct debits,
   scheduled orders. Payments belong to a separate fork.
 - The former implementation stays in the git history.
-- How the CAMT statements are fetched is not decided yet; see
-  `docs/architecture-decisions.md`.
+- **Two transports, one core.** First, camt.052/053 files exported from online banking are
+  uploaded (`/api/import/camt`). Second, once the product registration arrives, a FinTS sync
+  fetches camt.052 (HKCAZ) and balances (HKSAL) with `lib-fints`, using Malva's own product ID
+  (never another product's). Both produce the same statement model and go through the same merge.
+- **Duplicates:** a booking matches a stored one by the bank's reference (`AcctSvcrRef`, stored
+  as `transactions.bank_reference`) when both have one, otherwise by booking date, amount and
+  counterparty account, counted as a multiset so identical bookings on one day are kept. Pending
+  bookings are replaced by each new report.
+- XML is parsed with `fast-xml-parser` (MIT), the parser `lib-fints` uses itself.
 
 ## Consequences
 
 - **Positive:** the sync is designed for Malva's schema from the start; the read-only rule keeps
   the worst case of a compromise to disclosure, not loss of money.
-- **Negative:** until the rebuild, Malva has no bank sync; data comes from the Hibiscus import
-  only.
+- **Negative:** until the product registration arrives, statements are uploaded by hand. The
+  fingerprint ignores the purpose, so two different bookings with the same date, amount and
+  counterparty account are told apart only by their count. A user's comment or category on a
+  pending booking is lost when the next report replaces it.
 - **Neutral:** the encrypted credential handling (`CREDENTIALS_KEY`) now covers only users'
   database passwords.
 
 ## Related
 
 - `docs/architecture.md#bank-sync`
+- `docs/plans/20261210-camt-bank-sync-implementing.md`
 - `docs/plans/20261029-bank-sync-done.md` (the former FinTS sync)
 - `docs/plans/20261205-own-postgres-database-done.md`
 - [0002. Own PostgreSQL schema, embedded PGlite on one machine](0002-own-postgresql-schema-and-pglite.md)

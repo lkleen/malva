@@ -1,5 +1,8 @@
 @if (me.isDemo()) {
   <p class="app-form__notice" role="status">{{ i18n.t('import.unavailable.demo') }}</p>
 } @else {
+  <h2>{{ i18n.t('import.camt.title') }}</h2>
+  <app-camt-import />
+  <h2>{{ i18n.t('import.hibiscus.title') }}</h2>
   <app-hibiscus-import (done)="toOverview()" />
 }

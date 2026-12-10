@@ -227,5 +227,6 @@ function toRow(params: RowParams): TransactionRow {
     comment: booking.kommentar ?? null,
     category_id: params.categoryKey === null ? null : categoryId(params.categoryKey),
     pending: false,
+    bank_reference: null,
   };
 }

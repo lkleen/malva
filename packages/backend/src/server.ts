@@ -21,6 +21,9 @@ import { createCategoriesRouter } from './routes/categories';
 import { createImportRouter } from './routes/import';
 import { createMeRouter } from './routes/me';
 import { createSettingsRouter } from './routes/settings';
+import { createStatementRouter } from './routes/statements';
+import { parseCamt } from './statements/camt-parser';
+import { StatementService } from './statements/statement-service';
 import { createTaxSectionsRouter } from './routes/tax-sections';
 import { createTaxTagsRouter } from './routes/tax-tags';
 import { createTransactionsRouter } from './routes/transactions';
@@ -76,6 +79,13 @@ async function main(): Promise<void> {
   api.use('/settings', createSettingsRouter(repositories));
   api.use('/tax-sections', createTaxSectionsRouter(repositories));
   api.use('/tax-tags', createTaxTagsRouter(repositories));
+  // Before `/import`, so `/import/camt` is not swallowed by it.
+  api.use(
+    '/import/camt',
+    createStatementRouter({
+      statements: new StatementService({ dataSource: config.DATA_SOURCE, parse: parseCamt }),
+    }),
+  );
   api.use(
     '/import',
     createImportRouter({

@@ -7,8 +7,8 @@ import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 /** Seed an account directly with SQL; returns the auto-generated id. */
 export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Promise<number> {
   const rows = await db.query<{ id: number }>(
-    `INSERT INTO accounts (holder_name, label, account_number, iban, bic, currency, balance, category)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO accounts (holder_name, label, account_number, iban, bic, currency, balance, balance_date, category)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id`,
     [
       account.holder_name,
@@ -18,6 +18,7 @@ export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Prom
       account.bic,
       account.currency,
       account.balance,
+      account.balance_date,
       account.category,
     ],
   );
@@ -61,8 +62,8 @@ export async function seedTransaction(
   transaction: Omit<TransactionRow, 'id'>,
 ): Promise<number> {
   const rows = await db.query<{ id: number }>(
-    `INSERT INTO transactions (account_id, booking_date, value_date, amount, balance, counterparty_name, counterparty_name2, counterparty_account, counterparty_bank_code, purpose, booking_text, transaction_code, end_to_end_id, purpose_code, customer_reference, mandate_id, creditor_id, comment, category_id, pending)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    `INSERT INTO transactions (account_id, booking_date, value_date, amount, balance, counterparty_name, counterparty_name2, counterparty_account, counterparty_bank_code, purpose, booking_text, transaction_code, end_to_end_id, purpose_code, customer_reference, mandate_id, creditor_id, comment, category_id, pending, bank_reference)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
      RETURNING id`,
     [
       transaction.account_id,
@@ -85,6 +86,7 @@ export async function seedTransaction(
       transaction.comment,
       transaction.category_id,
       transaction.pending,
+      transaction.bank_reference,
     ],
   );
   const id = rows[0]?.id;

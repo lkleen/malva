@@ -44,6 +44,7 @@ describe('mapAccounts', () => {
           bezeichnung: 'Girokonto',
           waehrung: 'EUR',
           saldo: 1000.005001,
+          saldo_datum: '2026-03-31 18:04:12',
           iban: 'DE02120300000000202051',
           bic: 'BYLADEM1001',
           kategorie: 'Privat',
@@ -59,13 +60,16 @@ describe('mapAccounts', () => {
         bic: 'BYLADEM1001',
         currency: 'EUR',
         balance: 1000.01,
+        balance_date: '2026-03-31',
         category: 'Privat',
       },
     ]);
   });
 
-  it('keeps a null balance null', () => {
-    expect(mapAccounts([konto({ id: 1, saldo: null })])[0]?.balance).toBeNull();
+  it('keeps a null balance and balance date null', () => {
+    const [account] = mapAccounts([konto({ id: 1, saldo: null, saldo_datum: null })]);
+    expect(account?.balance).toBeNull();
+    expect(account?.balance_date).toBeNull();
   });
 });
 
@@ -251,6 +255,7 @@ describe('mapTransactions', () => {
         comment: 'note',
         category_id: 3,
         pending: true,
+        bank_reference: null,
       },
     ]);
   });
