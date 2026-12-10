@@ -1,0 +1,121 @@
+<section class="camt-import" [attr.aria-busy]="busy()">
+  <p class="camt-import__intro">{{ i18n.t('import.camt.intro') }}</p>
+  <p class="camt-import__intro">{{ i18n.t('import.camt.hint') }}</p>
+
+  @if (result(); as done) {
+    <p class="app-form__notice app-form__notice--ok" role="status">
+      {{ i18n.t('import.camt.done', { new: importedNew(), accounts: done.createdAccounts }) }}
+    </p>
+  } @else {
+    <label
+      class="camt-import__drop"
+      [class.camt-import__drop--active]="dragging()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="onDragLeave()"
+      (drop)="onDrop($event)"
+    >
+      <input
+        class="camt-import__input"
+        type="file"
+        multiple
+        accept=".xml,application/xml,text/xml"
+        [disabled]="busy()"
+        (change)="onInput($event)"
+      />
+      <span class="camt-import__drop-title">{{ i18n.t('import.camt.drop') }}</span>
+      <span class="app-form__hint">{{ i18n.t('import.camt.maxFiles', { max: maxFiles }) }}</span>
+    </label>
+  }
+
+  @if (tooMany()) {
+    <p class="app-form__notice app-form__notice--danger" role="alert">
+      {{ i18n.t('import.camt.tooMany', { max: maxFiles }) }}
+    </p>
+  }
+  @if (reading() || previewing()) {
+    <p class="app-form__notice" role="status">{{ i18n.t('import.camt.checking') }}</p>
+  }
+  @if (failure(); as failed) {
+    <p class="app-form__notice app-form__notice--danger" role="alert">
+      {{ i18n.t(failed.key) }}
+      @if (failed.file !== null) {
+        <span class="camt-import__file">{{ failed.file }}</span>
+      }
+    </p>
+  }
+
+  @if (shown(); as statements) {
+    @if (statements.length === 0) {
+      <p class="app-form__notice" role="status">{{ i18n.t('import.camt.noStatements') }}</p>
+    } @else {
+      <div
+        class="camt-import__scroll"
+        tabindex="0"
+        role="region"
+        [attr.aria-label]="i18n.t('import.camt.table')"
+      >
+        <table class="camt-import__table">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('import.camt.col.file') }}</th>
+              <th scope="col">{{ i18n.t('import.camt.col.iban') }}</th>
+              <th scope="col">{{ i18n.t('import.camt.col.account') }}</th>
+              <th scope="col">{{ i18n.t('import.camt.col.period') }}</th>
+              <th scope="col" class="camt-import__num">{{ i18n.t('import.camt.col.entries') }}</th>
+              <th scope="col" class="camt-import__num">{{ i18n.t('import.camt.col.new') }}</th>
+              <th scope="col" class="camt-import__num">
+                {{ i18n.t('import.camt.col.duplicates') }}
+              </th>
+              <th scope="col" class="camt-import__num">{{ i18n.t('import.camt.col.pending') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (statement of statements; track $index) {
+              <tr>
+                <td class="camt-import__file">{{ statement.file }}</td>
+                <td class="camt-import__iban">{{ statement.iban }}</td>
+                <td>{{ targetOf(statement) ?? i18n.t('import.camt.newAccount') }}</td>
+                <td>
+                  {{ statement.from | date: 'mediumDate' : undefined : locale() }} –
+                  {{ statement.to | date: 'mediumDate' : undefined : locale() }}
+                </td>
+                <td class="camt-import__num">
+                  {{ statement.entries | number: '1.0-0' : locale() }}
+                </td>
+                <td class="camt-import__num">{{ statement.new | number: '1.0-0' : locale() }}</td>
+                <td class="camt-import__num">
+                  {{ statement.duplicates | number: '1.0-0' : locale() }}
+                </td>
+                <td class="camt-import__num">
+                  {{ statement.pending | number: '1.0-0' : locale() }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  @if (preview() !== null && result() === null && !canImport() && !busy()) {
+    <p class="app-form__notice" role="status">{{ i18n.t('import.camt.nothingNew') }}</p>
+  }
+
+  @if (preview() !== null || result() !== null) {
+    <div class="app-form__actions">
+      @if (result() === null) {
+        <button
+          type="button"
+          class="app-form__button app-form__button--primary"
+          [disabled]="!canImport()"
+          (click)="runImport()"
+        >
+          {{ i18n.t(importing() ? 'import.camt.importing' : 'import.camt.import') }}
+        </button>
+      }
+      <button type="button" class="app-form__button" [disabled]="importing()" (click)="reset()">
+        {{ i18n.t('import.camt.chooseOther') }}
+      </button>
+    </div>
+  }
+</section>

@@ -95,6 +95,7 @@ export function buildAccounts(balances: FinalBalances): AccountRow[] {
       bic: DEMO_BIC,
       currency: 'EUR',
       balance,
+      balance_date: balances.date,
       category: def.kategorie,
     };
   });

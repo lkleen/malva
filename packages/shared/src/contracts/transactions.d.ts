@@ -40,6 +40,8 @@ export interface TransactionRow {
   category_id: number | null;
   /** `true` while the bank reports the booking as not yet booked. */
   pending: boolean;
+  /** The bank's own reference of the booking (`AcctSvcrRef`); served and not displayed. */
+  bank_reference: string | null;
 }
 
 /** A `TransactionRow` column name — the DB column name. */

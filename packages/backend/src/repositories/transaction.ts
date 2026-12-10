@@ -33,6 +33,7 @@ export const TRANSACTION_COLUMNS: TransactionColumn[] = [
   'comment',
   'category_id',
   'pending',
+  'bank_reference',
 ];
 
 export type TransactionUpdateResult = 'updated' | 'not-found' | 'conflict';

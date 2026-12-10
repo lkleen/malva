@@ -35,6 +35,16 @@
           } @else {
             <span class="account-card__amount account-card__amount--unknown">—</span>
           }
+          @if (account.balance_date) {
+            <span class="account-card__date">{{
+              i18n.t('accounts.balanceDate', {
+                date: (account.balance_date | date: 'mediumDate' : undefined : locale()) ?? '',
+              })
+            }}</span>
+          }
+          <a class="account-card__link" [routerLink]="['/', locale(), 'settings', 'import']">{{
+            i18n.t('accounts.importStatement')
+          }}</a>
         </div>
       </li>
     }

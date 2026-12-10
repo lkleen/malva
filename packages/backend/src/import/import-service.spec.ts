@@ -147,6 +147,7 @@ describe('ImportService.status', () => {
       currency: 'EUR',
       balance: null,
       category: null,
+      balance_date: null,
     });
     expect(await asUser(() => service().status())).toEqual({
       available: false,

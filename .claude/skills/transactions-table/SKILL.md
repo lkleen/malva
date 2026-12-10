@@ -40,7 +40,9 @@ tabs; `transactions-tabs.ts` is the single source for both tab definitions).
   rows in one DB transaction in ascending id order: any row not matching rolls back the whole batch
   (`409` with `conflictIds`, nothing saved). A stale save (the row no longer holds the values the edit
   started from, e.g. changed in another tab or by another user) answers `409`; it is never overwritten.
-  Every other column, bank-imported fields above all, is never written.
+  Every other column, bank-imported fields above all, is never written by the API. The CAMT
+  statement import (`packages/backend/src/statements/`) only inserts new rows and replaces
+  `pending` rows; it never changes a stored booked row. `bank_reference` is served, not displayed.
 
 ## 2. Columns are displayed exactly as stored (frontend)
 

@@ -29,6 +29,7 @@ export function transaction(overrides: Partial<TransactionRow> = {}): Transactio
     creditor_id: null,
     category_id: null,
     pending: false,
+    bank_reference: null,
     ...overrides,
   };
 }
@@ -53,6 +54,7 @@ export function account(overrides: Partial<AccountRow> = {}): AccountRow {
     label: 'Checking',
     currency: 'EUR',
     balance: 100,
+    balance_date: null,
     iban: null,
     bic: 'TESTDEFF',
     category: null,
