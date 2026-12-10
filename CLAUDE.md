@@ -58,6 +58,9 @@ version bump. Raise it, never do it silently.
 
 In addition to `@../claude-config/checklist.md`:
 
+- **GitHub account.** Several GitHub accounts are signed in on this machine and the active one
+  changes regularly. This project belongs to the account `lkleen`: when a push or `gh` call fails
+  with a 403 (or runs as another account), run `gh auth switch --user lkleen` and retry.
 - **Never commit real banking data or credentials.** `*.sql`, `*.sql.gz`, and every `.env*`
   (except `.env.example`) are gitignored as a safety net — keep it that way.
 - **License is AGPL-3.0-only.** Only dependencies compatible with it (permissive, LGPL, GPL-3.0)
