@@ -18,8 +18,11 @@ The sync will come back later, built on CAMT statements against Malva's own sche
 Separately from any transport, the sync's scope is a firm rule: it handles a user's banking
 credentials, so it must never be able to move money.
 
-The FinTS product registration with the Deutsche Kreditwirtschaft has been applied for and is not
-complete yet (2026-12-10); until it is, no FinTS client of Malva may talk to a bank.
+The FinTS product registration with the Deutsche Kreditwirtschaft was applied for on 2026-12-10
+and granted on 2026-12-14, for the product name "Malva". Its terms: the number goes only into
+HKVVB, may be used only in Malva and must not be in the public source; official, unmodified builds
+may contain it if it is not openly visible; whoever builds from source needs their own
+registration. Banks adopt a new number over days to weeks.
 
 ## Decision Drivers
 
@@ -57,6 +60,13 @@ statements and balances and nothing else, because a sync that can only read cann
   uploaded (`/api/import/camt`). Second, once the product registration arrives, a FinTS sync
   fetches camt.052 (HKCAZ) and balances (HKSAL) with `lib-fints`, using Malva's own product ID
   (never another product's). Both produce the same statement model and go through the same merge.
+- **The product ID is a build secret, never in git.** Official release builds (the GHCR image and
+  the release archives, built on a version tag) embed it from the repository secret
+  `FINTS_PRODUCT_ID`, passed as a BuildKit secret and stored XOR-obfuscated in
+  `dist/fints/product-id.embedded.json`. Self-built deployments set `FINTS_PRODUCT_ID` to their own
+  registration's number, registered under another product name. Neither means no FinTS sync;
+  Malva never falls back to another product's ID. Obfuscation, not encryption: the app must read
+  the number, so whoever has the build can recover it; "not openly visible" is what the terms ask.
 - **Duplicates:** a booking matches a stored one by the bank's reference (`AcctSvcrRef`, stored
   as `transactions.bank_reference`) when both have one, otherwise by booking date, amount and
   counterparty account, counted as a multiset so identical bookings on one day are kept. Pending
@@ -71,6 +81,8 @@ statements and balances and nothing else, because a sync that can only read cann
   fingerprint ignores the purpose, so two different bookings with the same date, amount and
   counterparty account are told apart only by their count. A user's comment or category on a
   pending booking is lost when the next report replaces it.
+- **Negative:** every official installation sends the same product ID; if the DK withdrew it,
+  all of them would lose the FinTS sync at once, until a release with a new number.
 - **Neutral:** the encrypted credential handling (`CREDENTIALS_KEY`) now covers only users'
   database passwords.
 

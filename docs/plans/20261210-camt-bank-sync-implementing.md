@@ -140,9 +140,10 @@ Hibiscus `konto.saldo_datum` mapped to `balance_date`; `insertRows` moved to `db
 
 Refined in detail before it starts; the shape, ported from the old sync (`git show afea6df^:…`):
 
-- `lib-fints` (pinned 1.5.3, LGPL-2.1) back as a backend dependency; `sync/fints-session.ts` with
-  `FINTS_PRODUCT_ID: string | null = null` (our own ID, never another product's) — every bank
-  dialog throws while it is `null`; `getAccountStatements(account, from, to, true)` (HKCAZ,
+- `lib-fints` (pinned 1.5.3, LGPL-2.1) back as a backend dependency; `sync/fints-session.ts`
+  takes the `FintsProductId | null` that `server.ts` resolves at startup (`fints/product-id.ts`:
+  `FINTS_PRODUCT_ID`, else the ID an official build embedded; never another product's, never in
+  git) — every bank dialog throws while it is `null`; `getAccountStatements(account, from, to, true)` (HKCAZ,
   camt.052) mapped from lib-fints `Statement` to `ParsedStatement`, then `mergeStatement`;
   balance via HKSAL. Only statement, balance and dialog/TAN segments are ever used.
 - Ported nearly as-is: `pending-tan-registry.ts`, the TAN/order loop, `sync-service.ts`,
@@ -160,7 +161,10 @@ Refined in detail before it starts; the shape, ported from the old sync (`git sh
 - **Started:**
 - **Ended:**
 
-Set `FINTS_PRODUCT_ID`, end-to-end against the user's bank, docs and ADR updated.
+The registration arrived on 2026-12-14. Its handling is done ahead of this phase (branch
+`fints-product-id`): repository secret `FINTS_PRODUCT_ID`, embedded by the release workflow into
+the GHCR image and the archives, `FINTS_PRODUCT_ID` in `local.env` for local runs. Left: end-to-end
+against the user's bank, docs and ADR updated.
 
 ## Execution
 

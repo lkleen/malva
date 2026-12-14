@@ -35,3 +35,6 @@ pnpm-debug.log*
 
 # Release archives
 release/
+
+# FinTS product ID embedded by official release builds — never committed
+product-id.embedded.json
