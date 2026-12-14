@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# Stage 1: Build both packages
-FROM node:22-alpine AS builder
+# Stage 1: Build both packages. Its output is plain JavaScript, so it runs on the build machine's
+# platform even for a multi-platform image.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
 WORKDIR /build
 
 RUN corepack enable
@@ -19,6 +20,15 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store,sharing=locked \
 COPY packages/ packages/
 RUN --mount=type=cache,id=malva-turbo,target=/build/.turbo/cache \
     pnpm exec turbo run build --filter=@malva/backend --filter=@malva/frontend
+
+# Official release builds embed Malva's FinTS product ID (README.md, "FinTS product ID"). It
+# arrives as a BuildKit secret: mounted for this one step only, so it is in no layer metadata,
+# build arg or `docker history`. Without the secret nothing is embedded and the image has no
+# FinTS sync unless `FINTS_PRODUCT_ID` is set at runtime.
+RUN --mount=type=secret,id=fints_product_id \
+    if [ -s /run/secrets/fints_product_id ]; then \
+      node packages/backend/dist/fints/embed-product-id.js /run/secrets/fints_product_id packages/backend/dist; \
+    fi
 
 # Stage 2: Runtime — install backend production deps only
 FROM node:22-alpine

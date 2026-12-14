@@ -419,8 +419,12 @@ Two transports share one core in `packages/backend/src/statements/`:
   (`.001.02`–`.001.08`) exported from online banking, uploaded as XML text in JSON
   (`/api/import/camt`, 1–20 files; ZIP archives are not accepted). The frontend part is
   `features/import/camt-import/` on Settings → Import.
-- **FinTS** (planned, once the DK product registration arrives): camt.052 via HKCAZ and HKSAL
-  balances with `lib-fints`.
+- **FinTS** (planned): camt.052 via HKCAZ and HKSAL balances with `lib-fints`. The DK product
+  registration arrived on 2026-12-14. Its number is never in git: `fints/product-id.ts` resolves
+  it at startup from `FINTS_PRODUCT_ID` (self-built deployments, their own registration) or from
+  `dist/fints/product-id.embedded.json`, which only official release builds write (see
+  [Release packaging](#release-packaging) and README.md, "FinTS product ID"). Neither means no
+  FinTS sync.
 
 Pieces:
 
@@ -658,6 +662,14 @@ The start scripts run the launcher, which asks for demo data or the local databa
 (`DATA_SOURCE=local`, a PGlite folder, by default `~/.malva/data`; flags `--demo`, `--local`,
 `--data-dir`). PGlite is WebAssembly, so every target uses the same `node_modules`.
 
-`.github/workflows/release.yml` runs on a semver tag push: lint, test, build, package, then
-`gh release create` with all archives. `workflow_dispatch` is a dry run that uploads workflow
-artifacts. `NODE_VERSION` is pinned in the workflow.
+`.github/workflows/release.yml` runs on a semver tag push: lint, test, build, package, push the
+image (`linux/amd64`, `linux/arm64`) to `ghcr.io/lkleen/malva`, then `gh release create` with all
+archives. `workflow_dispatch` is a dry run that uploads workflow artifacts and builds the image
+without pushing. `NODE_VERSION` is pinned in the workflow.
+
+Only tag builds embed the FinTS product ID: the workflow writes the repository secret
+`FINTS_PRODUCT_ID` to a runner-only file, `package-release.sh` embeds it via
+`FINTS_PRODUCT_ID_FILE` into the staged `app/dist` (never `packages/backend/dist`), and the
+Dockerfile gets it as the BuildKit secret `fints_product_id` for its embedding step only. The
+image build runs with `no-cache`, and a check after the push fails the release if the image lacks
+the embedded file.

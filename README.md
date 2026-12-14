@@ -83,18 +83,20 @@ startup):
 | `CREDENTIALS_KEY`                                         | The **server key**: base64 of exactly 32 bytes, generate it with `openssl rand -base64 32`. It encrypts the users' database passwords. Keep a copy somewhere safe: losing it means every user enters their database password again.                           |
 | `LOCAL_DB_DIR`                                            | Only with `DATA_SOURCE=local`: the folder of the embedded database (created if missing).                                                                                                                                                                      |
 | `PORT`                                                    | Port the app listens on inside its container, e.g. `3000`.                                                                                                                                                                                                    |
+| `FINTS_PRODUCT_ID`                                        | Optional, and only for builds you make yourself: the product registration number of **your own** FinTS registration. Official images and archives already carry Malva's. See [FinTS product ID](#fints-product-id).                                           |
 
 `DB_*`, `ALLOWED_DB_HOSTS` and `CREDENTIALS_KEY` are only used with `DATA_SOURCE=postgres`.
+`FINTS_PRODUCT_ID` is the only optional variable.
 
 `.env.example` lists all of them with local-development values.
 
-**Run it.** Build the image (`docker build -t malva .`) and put it on an internal
-network that only your proxy shares. A trimmed Compose example, with the secrets in an env file:
+**Run it.** Use the official image `ghcr.io/lkleen/malva:<version>` (or build your own, see
+[Docker](#docker)) and put it on an internal network that only your proxy shares. A trimmed Compose example, with the secrets in an env file:
 
 ```yaml
 services:
   malva:
-    image: malva
+    image: ghcr.io/lkleen/malva:<version>
     restart: unless-stopped
     environment:
       DATA_SOURCE: postgres
@@ -233,9 +235,19 @@ The dev proxy (`packages/frontend/proxy.config.mjs`) signs every request in as
 
 ## Docker
 
+Official images are on the GitHub Container Registry, for `linux/amd64` and `linux/arm64`:
+
+```bash
+docker pull ghcr.io/lkleen/malva:<version>
+```
+
+To build one yourself:
+
 ```bash
 docker build -t malva .
 ```
+
+A self-built image has no FinTS product ID; see [FinTS product ID](#fints-product-id).
 
 The image serves both the API and the built frontend on a single port (`3000`) and expects to
 sit behind a forward-auth proxy on an internal Docker network — see below for a runnable
@@ -244,8 +256,10 @@ reference, and `.env.example` for the full list of required configuration.
 ### Releases
 
 Pushing a semver tag runs `.github/workflows/release.yml`: lint, test and build, then one archive
-per platform is attached to a GitHub release. Running the workflow by hand is a dry run that
-uploads the archives as workflow artifacts. To build an archive locally:
+per platform is attached to a GitHub release, and the image is pushed to
+`ghcr.io/lkleen/malva` as `<version>`, `<major>.<minor>` and `latest`. Running the workflow by hand
+is a dry run: it uploads the archives as workflow artifacts and builds the image without pushing
+it. Neither carries the FinTS product ID. To build an archive locally:
 
 ```bash
 NODE_VERSION=<x> TARGETS=<target> bash scripts/package-release.sh <version>
@@ -254,6 +268,40 @@ NODE_VERSION=<x> TARGETS=<target> bash scripts/package-release.sh <version>
 `TARGETS` is optional and takes a subset of `linux-x64 linux-arm64 darwin-x64 darwin-arm64
 win-x64`. The result is in `release/`. See
 [Release packaging](docs/architecture.md#release-packaging).
+
+### FinTS product ID
+
+A FinTS client must identify itself to the bank with a product registration number from the
+Deutsche Kreditwirtschaft (DK), sent in the field "Produktbezeichnung" of the segment HKVVB. Malva
+has its own registration, for the product name "Malva". The DK's terms set how it may be used:
+
+- It may be used only in Malva, and it **must not be in the public source code**.
+- **Official, unmodified builds may contain it**, as long as it is not openly visible in them.
+  Whoever runs such a build needs no registration of their own.
+- **Whoever builds Malva from source or develops it further needs a registration of their own.**
+
+So Malva's number is in no file of this repository, and this is how it gets into official builds:
+
+- It is the repository secret `FINTS_PRODUCT_ID`. Only the release workflow on a version tag reads
+  it; pull requests, forks and dry runs never get it.
+- The workflow writes it to a file only the runner can read. The Dockerfile receives it as a
+  BuildKit secret (`--mount=type=secret,id=fints_product_id`), mounted for the one build step that
+  embeds it, so it is in no build arg, image label, `ENV` or `docker history`. The release
+  archives get it through `FINTS_PRODUCT_ID_FILE` in `scripts/package-release.sh`.
+- `packages/backend/src/fints/embed-product-id.ts` writes it into the built backend as
+  `dist/fints/product-id.embedded.json`, XORed with a random key. That is obfuscation, not
+  encryption: the app has to read the number to send it to the bank, so anyone who has the image
+  can recover it. It meets the "not openly visible" requirement; real secrecy is impossible for
+  software that runs on the user's own machine.
+- At startup the backend logs where its ID comes from (`FINTS_PRODUCT_ID`, the build, or none),
+  never the ID itself.
+
+**Building your own image or archive?** Register your own product with the DK
+(registrierung@hbci-zka.de) under **a product name other than "Malva"**, and set your own number
+as `FINTS_PRODUCT_ID` when you run the app, or embed it as the `fints_product_id` build secret
+(`docker build --secret id=fints_product_id,src=<file> …`). Never use Malva's number, nor
+another product's, in your build. Without a number Malva runs as usual, but without a FinTS sync:
+statements are then uploaded as CAMT files exported from online banking.
 
 ## Trying the auth contract with a real IdP
 

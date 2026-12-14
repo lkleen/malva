@@ -9,6 +9,8 @@ import type { Config } from './config/config';
 import { createDataSource } from './data-source';
 import type { DataSourceParts } from './data-source';
 import { demoDataFilePath } from './demo/demo-dataset';
+import { resolveFintsProductId } from './fints/product-id';
+import type { FintsProductId } from './fints/product-id';
 import { createAuthMiddleware } from './middleware/auth';
 import { createUserDbMiddleware } from './middleware/user-db';
 import type { UserDatabases } from './db/user-databases';
@@ -31,6 +33,15 @@ import { createUserDatabaseRouter } from './routes/user-database';
 
 async function main(): Promise<void> {
   const config: Config = loadConfig();
+  // Resolved at startup so a corrupt embedded ID fails here. Only its source is logged, never the
+  // ID. The FinTS sync (plan Phase E) takes it from here; `null` means no FinTS sync.
+  const fintsProductId: FintsProductId | null = resolveFintsProductId({
+    fromEnvironment: config.FINTS_PRODUCT_ID,
+    embeddedDir: join(__dirname, 'fints'),
+  });
+  console.log(
+    `[malva-backend] FinTS product ID: ${fintsProductId === null ? 'none (FinTS sync unavailable)' : `from the ${fintsProductId.source}`}`,
+  );
   // The only place the data sources differ; everything below is the same for all three.
   const dataSource: DataSourceParts = await createDataSource({
     config,

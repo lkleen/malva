@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { FINTS_PRODUCT_ID_PATTERN } from '../fints/product-id';
 
 /** One `ALLOWED_DB_HOSTS` entry. `port: null` allows every port of the host. */
 export interface AllowedDbHost {
@@ -52,6 +53,19 @@ const CommonConfigSchema = z.object({
       'ALLOWED_USERS must contain at least one username after parsing',
     ),
   INTERNAL_PROXY_SECRET: z.string().min(1, 'INTERNAL_PROXY_SECRET is required'),
+  /**
+   * The only optional value, on purpose: Malva's own FinTS product ID is embedded by official
+   * builds, never committed. Set it only when you build Malva yourself, with the ID of your own
+   * registration (see README.md, "FinTS product ID"). Neither set nor embedded means no FinTS
+   * sync. Deployment-scoped: each self-built deployment brings its own registration.
+   */
+  FINTS_PRODUCT_ID: z
+    .string()
+    .regex(
+      FINTS_PRODUCT_ID_PATTERN,
+      'FINTS_PRODUCT_ID must be a 25-character FinTS product registration number',
+    )
+    .optional(),
 });
 
 /**
@@ -116,8 +130,9 @@ const DATA_SOURCES: readonly string[] = [
 
 /**
  * All runtime configuration and secrets for this app. Built once, in this module, from
- * `process.env` — no other module reads `process.env` directly. Every field here is required:
- * a missing or invalid value is a startup failure (thrown below), never a silent default.
+ * `process.env` — no other module reads `process.env` directly. Every field here except
+ * `FINTS_PRODUCT_ID` is required: a missing or invalid value is a startup failure (thrown below),
+ * never a silent default.
  *
  * `DATA_SOURCE` picks the shape. It is deployment-scoped: the same build serves all three, and
  * each launch picks one.

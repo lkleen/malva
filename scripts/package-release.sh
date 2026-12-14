@@ -8,6 +8,10 @@
 #   TARGETS       optional, space-separated list of targets to build. This only selects what to
 #                 build; when unset all of linux-x64 linux-arm64 darwin-x64 darwin-arm64 win-x64
 #                 are built.
+#   FINTS_PRODUCT_ID_FILE
+#                 optional, a file holding Malva's FinTS product ID. Set only by the official
+#                 release workflow; the ID is embedded into the archives' backend, never into
+#                 packages/backend/dist. Unset: the archives have no FinTS product ID.
 #
 # Output: release/malva-<version>-<target>.(tar.gz|zip); downloads cached in
 # release/.cache.
@@ -127,6 +131,9 @@ mkdir -p "$APP_STAGE/demo-data" "$APP_STAGE/launcher"
 cp "$DEPLOY_DIR/package.json" "$APP_STAGE/package.json"
 cp -R "$DEPLOY_DIR/node_modules" "$APP_STAGE/node_modules"
 cp -R "$ROOT_DIR/packages/backend/dist" "$APP_STAGE/dist"
+if [ -n "${FINTS_PRODUCT_ID_FILE:-}" ]; then
+  node "$APP_STAGE/dist/fints/embed-product-id.js" "$FINTS_PRODUCT_ID_FILE" "$APP_STAGE/dist"
+fi
 cp -R "$ROOT_DIR/packages/frontend/dist/frontend/browser" "$APP_STAGE/public"
 cp "$DEMO_DATA" "$APP_STAGE/demo-data/"
 cp -R "$ROOT_DIR/packages/launcher/dist" "$APP_STAGE/launcher/dist"
