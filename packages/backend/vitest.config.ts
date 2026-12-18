@@ -6,5 +6,10 @@ export default defineConfig({
     // (which compiles *.spec.ts to CommonJS *.spec.js since specs aren't excluded from the
     // production tsconfig's `include`) gets picked up too and fails to import under Vitest.
     include: ['src/**/*.spec.ts'],
+    // Many specs start in-memory PGlite databases (WebAssembly), which is CPU-bound: on a
+    // 2-core CI runner running the spec files in parallel, one start alone can take several
+    // seconds, so Vitest's 5 s default fails tests that pass locally.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });
