@@ -236,6 +236,7 @@ The dev proxy (`packages/frontend/proxy.config.mjs`) signs every request in as
 ## Docker
 
 Official images are on the GitHub Container Registry, for `linux/amd64` and `linux/arm64`:
+`<version>` for releases, `latest` for the newest state of `main`.
 
 ```bash
 docker pull ghcr.io/lkleen/malva:<version>
@@ -253,11 +254,19 @@ The image serves both the API and the built frontend on a single port (`3000`) a
 sit behind a forward-auth proxy on an internal Docker network — see below for a runnable
 reference, and `.env.example` for the full list of required configuration.
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: format check,
+lint, typecheck and the frontend, backend and launcher tests (which build first). These are the
+checks of the pre-push hook (`.githooks/pre-push`). After they pass, a push to `main` builds the
+image (with the FinTS product ID) and pushes it to `ghcr.io/lkleen/malva` as `latest` and
+`sha-<commit>`. Pull requests build no image.
+
 ### Releases
 
 Pushing a semver tag runs `.github/workflows/release.yml`: lint, test and build, then one archive
 per platform is attached to a GitHub release, and the image is pushed to
-`ghcr.io/lkleen/malva` as `<version>`, `<major>.<minor>` and `latest`. Running the workflow by hand
+`ghcr.io/lkleen/malva` as `<version>` and `<major>.<minor>` (`latest` follows `main`). Running the workflow by hand
 is a dry run: it uploads the archives as workflow artifacts and builds the image without pushing
 it. Neither carries the FinTS product ID. To build an archive locally:
 
@@ -282,8 +291,10 @@ has its own registration, for the product name "Malva". The DK's terms set how i
 
 So Malva's number is in no file of this repository, and this is how it gets into official builds:
 
-- It is the repository secret `FINTS_PRODUCT_ID`. Only the release workflow on a version tag reads
-  it; pull requests, forks and dry runs never get it.
+- It is the repository secret `FINTS_PRODUCT_ID`. Only official builds read it: the image built
+  on a push to `main` and everything built on a version tag. Pull requests, forks and dry runs
+  never get it. The image build lives in `.github/workflows/image.yml`, which both `ci.yml` and
+  `release.yml` call.
 - The workflow writes it to a file only the runner can read. The Dockerfile receives it as a
   BuildKit secret (`--mount=type=secret,id=fints_product_id`), mounted for the one build step that
   embeds it, so it is in no build arg, image label, `ENV` or `docker history`. The release

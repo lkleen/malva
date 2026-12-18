@@ -1,0 +1,89 @@
+name: Image
+
+# Builds the container image for linux/amd64 and linux/arm64. Called by ci.yml (pushes to main)
+# and release.yml (version tags and dry runs); never triggered on its own.
+#
+# An official build embeds Malva's FinTS product ID (README.md, "FinTS product ID") and pushes to
+# ghcr.io. Only pushes to main and version tags are official: pull requests, forks and dry runs
+# never get the ID, because their output can be downloaded by anyone who can read the repository.
+on:
+  workflow_call:
+    inputs:
+      official:
+        description: Embed the FinTS product ID and push the image.
+        type: boolean
+        required: true
+      tags:
+        description: Tag rules for docker/metadata-action, one per line.
+        type: string
+        required: true
+    secrets:
+      FINTS_PRODUCT_ID:
+        required: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # The ID goes into a file readable only by the runner, never into an argument, build arg or
+      # log.
+      - name: Provide the FinTS product ID
+        if: inputs.official
+        env:
+          FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}
+        run: |
+          if [ -z "$FINTS_PRODUCT_ID" ]; then
+            echo "::error::The repository secret FINTS_PRODUCT_ID is not set"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$FINTS_PRODUCT_ID" > "$RUNNER_TEMP/fints_product_id"
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the GitHub Container Registry
+        if: inputs.official
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: ${{ inputs.tags }}
+
+      # `no-cache`: a cached layer from a build without the secret must never stand in for the
+      # embedding step.
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: ${{ inputs.official }}
+          no-cache: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          secret-files: ${{ inputs.official && format('fints_product_id={0}/fints_product_id', runner.temp) || '' }}
+
+      - name: Check that the image carries the FinTS product ID
+        if: inputs.official
+        env:
+          TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: docker run --rm --entrypoint test "$TAG" -s dist/fints/product-id.embedded.json
+
+      - name: Remove the FinTS product ID file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fints_product_id"
