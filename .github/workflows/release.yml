@@ -9,15 +9,47 @@ on:
 env:
   # Single source for the bundled Node runtime (exact v22 LTS release).
   NODE_VERSION: 22.23.4
-  IMAGE: ghcr.io/${{ github.repository }}
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 jobs:
-  release:
+  checks:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm test
+
+  # Tag builds push `<version>` and `<major>.<minor>`; `latest` follows main (ci.yml). A dry run
+  # builds without the FinTS product ID and pushes nothing.
+  image:
+    needs: checks
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/image.yml
+    with:
+      official: ${{ github.ref_type == 'tag' }}
+      tags: |
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=sha,enable=${{ github.ref_type != 'tag' }}
+    secrets:
+      FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}
+
+  release:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -29,14 +61,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm lint
-      - run: pnpm test
 
-      # Only tag builds are official builds and get Malva's FinTS product ID (README.md, "FinTS
-      # product ID"). Dry runs never do: their artifacts can be downloaded by anyone who can read
-      # the repository. The ID goes into a file readable only by the runner, never into an
-      # argument, build arg or log.
+      # Only tag builds are official and get the FinTS product ID (see image.yml for why). It goes
+      # into a file readable only by the runner, never into an argument or log.
       - name: Provide the FinTS product ID
         if: github.ref_type == 'tag'
         env:
@@ -65,48 +92,6 @@ jobs:
             VERSION="0.0.0-dryrun-${SHA::7}"
           fi
           bash scripts/package-release.sh "$VERSION"
-
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-
-      - name: Log in to the GitHub Container Registry
-        if: github.ref_type == 'tag'
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Image tags
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
-            type=sha,enable=${{ github.ref_type != 'tag' }}
-
-      # A dry run builds the image without the secret and pushes nothing. `no-cache`: a cached
-      # layer from a build without the secret must never stand in for the embedding step.
-      - name: Build and push the image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.ref_type == 'tag' }}
-          no-cache: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          secret-files: ${{ github.ref_type == 'tag' && format('fints_product_id={0}/fints_product_id', runner.temp) || '' }}
-
-      - name: Check that the image carries the FinTS product ID
-        if: github.ref_type == 'tag'
-        env:
-          VERSION: ${{ github.ref_name }}
-        run: |
-          docker run --rm --entrypoint test "$IMAGE:$VERSION" -s dist/fints/product-id.embedded.json
 
       - name: Create GitHub release
         if: github.ref_type == 'tag'

@@ -60,8 +60,8 @@ statements and balances and nothing else, because a sync that can only read cann
   uploaded (`/api/import/camt`). Second, once the product registration arrives, a FinTS sync
   fetches camt.052 (HKCAZ) and balances (HKSAL) with `lib-fints`, using Malva's own product ID
   (never another product's). Both produce the same statement model and go through the same merge.
-- **The product ID is a build secret, never in git.** Official release builds (the GHCR image and
-  the release archives, built on a version tag) embed it from the repository secret
+- **The product ID is a build secret, never in git.** Official builds (the GHCR image built on a
+  push to `main` or a version tag, and the release archives) embed it from the repository secret
   `FINTS_PRODUCT_ID`, passed as a BuildKit secret and stored XOR-obfuscated in
   `dist/fints/product-id.embedded.json`. Self-built deployments set `FINTS_PRODUCT_ID` to their own
   registration's number, registered under another product name. Neither means no FinTS sync;

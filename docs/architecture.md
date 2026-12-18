@@ -662,14 +662,20 @@ The start scripts run the launcher, which asks for demo data or the local databa
 (`DATA_SOURCE=local`, a PGlite folder, by default `~/.malva/data`; flags `--demo`, `--local`,
 `--data-dir`). PGlite is WebAssembly, so every target uses the same `node_modules`.
 
-`.github/workflows/release.yml` runs on a semver tag push: lint, test, build, package, push the
-image (`linux/amd64`, `linux/arm64`) to `ghcr.io/lkleen/malva`, then `gh release create` with all
-archives. `workflow_dispatch` is a dry run that uploads workflow artifacts and builds the image
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request: format check,
+lint, typecheck and tests (with the build they depend on), the same as the pre-push hook. On a
+push to `main` it then calls `.github/workflows/image.yml` to build the image with the FinTS
+product ID and push it as `latest` and `sha-<commit>`; pull requests build no image.
+
+`.github/workflows/release.yml` runs on a semver tag push: lint and test, then the image
+(`linux/amd64`, `linux/arm64`, via `image.yml`) pushed to `ghcr.io/lkleen/malva` as `<version>` and
+`<major>.<minor>`, then package and `gh release create` with all archives. `workflow_dispatch` is a dry run that uploads workflow artifacts and builds the image
 without pushing. `NODE_VERSION` is pinned in the workflow.
 
-Only tag builds embed the FinTS product ID: the workflow writes the repository secret
+Only official builds (pushes to `main`, version tags) embed the FinTS product ID: the workflow
+writes the repository secret
 `FINTS_PRODUCT_ID` to a runner-only file, `package-release.sh` embeds it via
 `FINTS_PRODUCT_ID_FILE` into the staged `app/dist` (never `packages/backend/dist`), and the
 Dockerfile gets it as the BuildKit secret `fints_product_id` for its embedding step only. The
-image build runs with `no-cache`, and a check after the push fails the release if the image lacks
+image build runs with `no-cache`, and a check after the push fails the run if the image lacks
 the embedded file.
