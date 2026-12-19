@@ -101,7 +101,7 @@ Tables of a user database:
 
 | Table               | Purpose                                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `accounts`          | Bank accounts: holder name, label, account number, IBAN/BIC, currency, current balance and its date, account category                |
+| `accounts`          | Bank accounts: holder name, label, account number, IBAN/BIC, currency, current balance and its date, account category, `type`        |
 | `transactions`      | Bookings: dates, amount, balance, counterparty, one `purpose` text, SEPA and bank references, comment, category, `pending`           |
 | `categories`        | Categories: self-referencing tree (`parent_id`), number, pattern (`is_regex`), `kind`, hex `color`, account scope, `skip_in_reports` |
 | `tax_sections`      | User-maintained tax sections (code, name, form, guidance); the defaults and `St-0` are seeded by the first migration                 |
@@ -147,6 +147,7 @@ other route answers `409` `{ error: 'database-not-configured' }` until the user 
 | `PUT /api/user/database`                 | Save host, port, name, user and optionally the password (`UserDatabaseUpdateRequest`); the connection is tested first, and on success Malva creates or updates its tables; `204`; `400` `host-not-allowed`, a failed test, or a database holding other tables (`schema: 'other'`); `409` `schema-too-new`; `409` `busy` while an operation of the user runs; `409` `database-in-use` when another user has the database |
 | `POST /api/user/database/test`           | Test a connection without saving (`UserDatabaseTestResponse`: `ok`, `schema` — `empty`, `malva` or `other` —, `error`); the allowlist applies; `409` `schema-too-new`                                                                                                                                                                                                                                                   |
 | `GET /api/accounts`                      | List `accounts` rows, as stored (`AccountRow`)                                                                                                                                                                                                                                                                                                                                                                          |
+| `PUT /api/accounts/:id/type`             | Set the account's `type` (`AccountTypeUpdateRequest`: `expected`, `next`; `null` = not set); `204`; `400` invalid id/body or unknown type; `404` no such account; `409` if the account no longer holds `expected`                                                                                                                                                                                                       |
 | `GET /api/transactions`                  | Every `transactions` row, as stored, unfiltered and unpaged — columnar (`TransactionsResponse`)                                                                                                                                                                                                                                                                                                                         |
 | `PATCH /api/transactions/:id`            | Change `comment` and/or `category_id` (`TransactionUpdateRequest`: `expected`, `next`); `204`; `400` invalid id/body or unknown category; `404` no such row; `409` if the row no longer holds `expected`                                                                                                                                                                                                                |
 | `POST /api/transactions/assign-category` | Set `category_id` on 1–10,000 selected rows (`TransactionAssignRequest`: `items` of `{ id, expected: { comment, category_id } }`, `category_id`); one DB transaction, all-or-nothing; `204`; `400` invalid body or unknown category; `409` `{ error: 'conflict', conflictIds }` if any row no longer holds its `expected`, nothing saved                                                                                |
@@ -195,6 +196,10 @@ comes from the translations.
 
 `GET /api/accounts` does the same for `accounts` (`AccountRow`). `holder_name` is the account
 _holder_ (the same on every account of a person); an account's own label is `label`.
+`type` (`checking`, `savings`, `credit_card`, `securities`, `loan`, `other`, or `NULL` = not set)
+is the user's choice: imports leave it `NULL`, because neither Hibiscus nor the banks report a type
+that can be trusted (comdirect reports every account as "Miscellaneous"). Malva may suggest one,
+but only the user sets it — on the Accounts page, one dropdown per account.
 
 The transactions table shows every meaningful `transactions` column as stored — the ids are the
 only values it resolves: `account_id` to the account's holder, BIC, account number and label (four

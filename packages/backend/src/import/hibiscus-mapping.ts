@@ -157,6 +157,8 @@ export function mapAccounts(rows: readonly HibiscusKontoRow[]): AccountRow[] {
     balance: roundOrNull(row.saldo),
     balance_date: row.saldo_datum === null ? null : datePart(row.saldo_datum),
     category: row.kategorie,
+    // Hibiscus has no account type; the user chooses one in Malva.
+    type: null,
   }));
 }
 

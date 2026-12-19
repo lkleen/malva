@@ -92,6 +92,7 @@ describe('PostgresCategoryRepository', () => {
         balance: null,
         category: 'business',
         balance_date: null,
+        type: null,
       });
 
       const parentId = await seedCategory(db, {

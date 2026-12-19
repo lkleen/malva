@@ -5,7 +5,8 @@ import type { AccountRepository } from '../repositories/account';
 import { createAccountsRouter } from './accounts';
 
 const listAccounts = vi.fn<AccountRepository['list']>();
-const accounts: AccountRepository = { list: listAccounts };
+const updateType = vi.fn<AccountRepository['updateType']>();
+const accounts: AccountRepository = { list: listAccounts, updateType };
 
 let server: ReturnType<Express['listen']>;
 let baseUrl: string;
@@ -14,6 +15,7 @@ beforeAll(
   () =>
     new Promise<void>((resolve) => {
       const app: Express = express();
+      app.use(express.json());
       app.use('/accounts', createAccountsRouter({ accounts }));
       /* eslint-disable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       app.use(
@@ -63,6 +65,7 @@ describe('accounts router GET /', () => {
         balance: 1234.56,
         category: null,
         balance_date: null,
+        type: null,
       },
     ];
     listAccounts.mockResolvedValueOnce(rows);
@@ -77,5 +80,42 @@ describe('accounts router GET /', () => {
     listAccounts.mockRejectedValueOnce(new Error('boom'));
 
     expect((await fetch(`${baseUrl}/accounts`)).status).toBe(500);
+  });
+});
+
+describe('accounts router PUT /:id/type', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function put(id: string, body: unknown): Promise<Response> {
+    return fetch(`${baseUrl}/accounts/${id}/type`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('answers 204 and passes the id and body on', async () => {
+    updateType.mockResolvedValueOnce('updated');
+
+    const response: Response = await put('7', { expected: null, next: 'savings' });
+
+    expect(response.status).toBe(204);
+    expect(updateType).toHaveBeenCalledWith(7, { expected: null, next: 'savings' });
+  });
+
+  it('answers 404 for an unknown account and 409 for a changed type', async () => {
+    updateType.mockResolvedValueOnce('not-found').mockResolvedValueOnce('conflict');
+
+    expect((await put('7', { expected: null, next: 'loan' })).status).toBe(404);
+    expect((await put('7', { expected: null, next: 'loan' })).status).toBe(409);
+  });
+
+  it('answers 400 for an unknown type, a missing field or a bad id', async () => {
+    expect((await put('7', { expected: null, next: 'crypto' })).status).toBe(400);
+    expect((await put('7', { next: 'loan' })).status).toBe(400);
+    expect((await put('x', { expected: null, next: 'loan' })).status).toBe(400);
+    expect(updateType).not.toHaveBeenCalled();
   });
 });

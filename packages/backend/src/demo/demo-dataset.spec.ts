@@ -25,6 +25,7 @@ const DATASET: DemoDataset = {
       balance: 1520.5,
       category: null,
       balance_date: null,
+      type: null,
     },
   ],
   categories: [

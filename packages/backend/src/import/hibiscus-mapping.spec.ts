@@ -62,6 +62,7 @@ describe('mapAccounts', () => {
         balance: 1000.01,
         balance_date: '2026-03-31',
         category: 'Privat',
+        type: null,
       },
     ]);
   });

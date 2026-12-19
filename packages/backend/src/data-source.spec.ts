@@ -69,6 +69,7 @@ const dataset: DemoDataset = {
       balance: 100,
       category: null,
       balance_date: null,
+      type: null,
     },
   ],
   categories: [],

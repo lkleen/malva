@@ -4,6 +4,7 @@ import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
 import { PostgresAccountRepository } from './account';
 import { seedAccount } from './testing/seed';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 
 describe('PostgresAccountRepository', () => {
   let db: Db;
@@ -26,6 +27,7 @@ describe('PostgresAccountRepository', () => {
         balance: 100.5,
         category: null,
         balance_date: null,
+        type: null,
       });
       await seedAccount(db, {
         holder_name: 'Alice',
@@ -37,6 +39,7 @@ describe('PostgresAccountRepository', () => {
         balance: 500.25,
         category: 'personal',
         balance_date: null,
+        type: null,
       });
       await seedAccount(db, {
         holder_name: 'Bob',
@@ -48,6 +51,7 @@ describe('PostgresAccountRepository', () => {
         balance: null,
         category: null,
         balance_date: null,
+        type: null,
       });
       await seedAccount(db, {
         holder_name: 'Alice',
@@ -59,6 +63,7 @@ describe('PostgresAccountRepository', () => {
         balance: null,
         category: null,
         balance_date: null,
+        type: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -82,6 +87,7 @@ describe('PostgresAccountRepository', () => {
         balance: 1234.56,
         category: 'business',
         balance_date: null,
+        type: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -96,6 +102,7 @@ describe('PostgresAccountRepository', () => {
         currency: 'GBP',
         balance: 1234.56,
         balance_date: null,
+        type: null,
         category: 'business',
       });
     });
@@ -111,6 +118,7 @@ describe('PostgresAccountRepository', () => {
         balance: 999.99,
         category: null,
         balance_date: null,
+        type: null,
       });
 
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
@@ -123,6 +131,52 @@ describe('PostgresAccountRepository', () => {
       const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
 
       expect(accounts).toEqual([]);
+    });
+  });
+  describe('updateType', () => {
+    const fields: Omit<AccountRow, 'id'> = {
+      holder_name: 'Dana',
+      label: 'Giro',
+      account_number: '1',
+      iban: null,
+      bic: null,
+      currency: 'EUR',
+      balance: null,
+      category: null,
+      balance_date: null,
+      type: null,
+    };
+
+    it('sets the type while the account still holds the expected one', async () => {
+      const id: number = await seedAccount(db, fields);
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.updateType(id, { expected: null, next: 'checking' }),
+      );
+
+      expect(result).toBe('updated');
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      expect(accounts[0]!.type).toBe('checking');
+    });
+
+    it('answers conflict when the type changed meanwhile, and leaves it', async () => {
+      const id: number = await seedAccount(db, { ...fields, type: 'savings' });
+
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.updateType(id, { expected: null, next: 'checking' }),
+      );
+
+      expect(result).toBe('conflict');
+      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      expect(accounts[0]!.type).toBe('savings');
+    });
+
+    it('answers not-found for an unknown account', async () => {
+      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.updateType(999, { expected: null, next: 'loan' }),
+      );
+
+      expect(result).toBe('not-found');
     });
   });
 });
