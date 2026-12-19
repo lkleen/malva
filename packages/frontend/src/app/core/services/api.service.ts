@@ -26,7 +26,7 @@ import type {
   StatementImportResult,
   StatementPreviewResponse,
 } from '@malva/shared/contracts/statements';
-import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { AccountRow, AccountTypeUpdateRequest } from '@malva/shared/contracts/accounts';
 import type {
   CategoryCreateRequest,
   CategoryRow,
@@ -75,6 +75,11 @@ export class ApiService {
 
   getAccounts(): Observable<AccountRow[]> {
     return this.http.get<AccountRow[]>('/api/accounts');
+  }
+
+  /** `409` when the account's type is no longer `request.expected`. */
+  updateAccountType(id: number, request: AccountTypeUpdateRequest): Observable<void> {
+    return this.http.put<void>(`/api/accounts/${id}/type`, request);
   }
 
   getTransactions(): Observable<TransactionRow[]> {

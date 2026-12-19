@@ -79,7 +79,7 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
       values.push(
         `($${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
           `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
-          `$${paramIndex++})`,
+          `$${paramIndex++}, $${paramIndex++})`,
       );
       params.push(
         account.id,
@@ -92,11 +92,12 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
         account.balance,
         account.balance_date,
         account.category,
+        account.type,
       );
     }
 
     await tx.execute(
-      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category)
+      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type)
        VALUES ${values.join(', ')}`,
       params,
     );

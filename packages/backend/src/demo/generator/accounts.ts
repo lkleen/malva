@@ -1,4 +1,4 @@
-import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { AccountRow, AccountType } from '@malva/shared/contracts/accounts';
 import { hashText } from './random';
 
 export type AccountKey = 'giro' | 'tagesgeld' | 'kreditkarte' | 'gemeinschaft' | 'baufi';
@@ -16,6 +16,7 @@ interface AccountDef {
   readonly holder: string;
   readonly bezeichnung: string;
   readonly kategorie: string;
+  readonly type: AccountType;
   /** Balance before the first booking, in cents. */
   readonly openingCents: number;
 }
@@ -26,6 +27,7 @@ export const ACCOUNTS: Record<AccountKey, AccountDef> = {
     kontonummer: '0004711001',
     holder: 'Tobias Testmann',
     bezeichnung: 'Girokonto',
+    type: 'checking',
     kategorie: 'Privat',
     openingCents: 124_317,
   },
@@ -34,6 +36,7 @@ export const ACCOUNTS: Record<AccountKey, AccountDef> = {
     kontonummer: '0004711002',
     holder: 'Tobias Testmann',
     bezeichnung: 'Tagesgeld',
+    type: 'savings',
     kategorie: 'Sparen',
     openingCents: 820_000,
   },
@@ -42,6 +45,7 @@ export const ACCOUNTS: Record<AccountKey, AccountDef> = {
     kontonummer: '0004711003',
     holder: 'Tobias Testmann',
     bezeichnung: 'Kreditkarte',
+    type: 'credit_card',
     kategorie: 'Privat',
     openingCents: 0,
   },
@@ -50,6 +54,7 @@ export const ACCOUNTS: Record<AccountKey, AccountDef> = {
     kontonummer: '0004711004',
     holder: 'Tobias und Sabine Testmann',
     bezeichnung: 'Gemeinschaftskonto',
+    type: 'checking',
     kategorie: 'Gemeinsam',
     openingCents: 0,
   },
@@ -58,6 +63,7 @@ export const ACCOUNTS: Record<AccountKey, AccountDef> = {
     kontonummer: '0004711005',
     holder: 'Tobias und Sabine Testmann',
     bezeichnung: 'Baufinanzierung Altbau',
+    type: 'loan',
     kategorie: 'Gemeinsam',
     openingCents: 0,
   },
@@ -97,6 +103,7 @@ export function buildAccounts(balances: FinalBalances): AccountRow[] {
       balance,
       balance_date: balances.date,
       category: def.kategorie,
+      type: def.type,
     };
   });
 }

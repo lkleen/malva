@@ -58,6 +58,7 @@ export function account(overrides: Partial<AccountRow> = {}): AccountRow {
     iban: null,
     bic: 'TESTDEFF',
     category: null,
+    type: null,
     ...overrides,
   };
 }

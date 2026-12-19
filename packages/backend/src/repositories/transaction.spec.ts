@@ -24,6 +24,7 @@ describe('PostgresTransactionRepository', () => {
       balance: null,
       category: null,
       balance_date: null,
+      type: null,
     });
   });
 

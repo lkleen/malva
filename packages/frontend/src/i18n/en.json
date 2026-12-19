@@ -517,5 +517,14 @@
   "import.camt.error.busy": "An import or a database change is already running. Try again in a moment.",
   "import.camt.error.failed": "The files could not be checked or imported. Nothing was imported; please try again.",
   "accounts.balanceDate": "as of {date}",
-  "accounts.importStatement": "Import statement"
+  "accounts.type.label": "Account type for {account}",
+  "accounts.type.unset": "Type not set",
+  "accounts.type.checking": "Checking",
+  "accounts.type.savings": "Savings",
+  "accounts.type.credit_card": "Credit card",
+  "accounts.type.securities": "Securities",
+  "accounts.type.loan": "Loan",
+  "accounts.type.other": "Other",
+  "accounts.type.saveError": "The account type could not be saved. Please try again.",
+  "accounts.type.conflict": "The account type was changed elsewhere. The list now shows the current state."
 }

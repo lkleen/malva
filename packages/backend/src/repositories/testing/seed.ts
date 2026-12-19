@@ -7,8 +7,8 @@ import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 /** Seed an account directly with SQL; returns the auto-generated id. */
 export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Promise<number> {
   const rows = await db.query<{ id: number }>(
-    `INSERT INTO accounts (holder_name, label, account_number, iban, bic, currency, balance, balance_date, category)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO accounts (holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id`,
     [
       account.holder_name,
@@ -20,6 +20,7 @@ export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Prom
       account.balance,
       account.balance_date,
       account.category,
+      account.type,
     ],
   );
   const id = rows[0]?.id;

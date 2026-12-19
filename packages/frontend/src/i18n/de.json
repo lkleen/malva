@@ -517,5 +517,14 @@
   "import.camt.error.busy": "Ein Import oder eine Datenbankänderung läuft bereits. Versuche es gleich noch einmal.",
   "import.camt.error.failed": "Die Dateien konnten nicht geprüft oder importiert werden. Es wurde nichts importiert; bitte versuche es erneut.",
   "accounts.balanceDate": "Stand {date}",
-  "accounts.importStatement": "Kontoauszug importieren"
+  "accounts.type.label": "Kontoart für {account}",
+  "accounts.type.unset": "Kontoart nicht gesetzt",
+  "accounts.type.checking": "Girokonto",
+  "accounts.type.savings": "Sparkonto",
+  "accounts.type.credit_card": "Kreditkarte",
+  "accounts.type.securities": "Depot",
+  "accounts.type.loan": "Kredit",
+  "accounts.type.other": "Sonstiges",
+  "accounts.type.saveError": "Die Kontoart konnte nicht gespeichert werden. Bitte versuche es erneut.",
+  "accounts.type.conflict": "Die Kontoart wurde an anderer Stelle geändert. Die Liste zeigt jetzt den aktuellen Stand."
 }
