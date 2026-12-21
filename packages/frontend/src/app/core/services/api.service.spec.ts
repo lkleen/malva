@@ -67,6 +67,198 @@ describe('ApiService', () => {
     req.flush([]);
   });
 
+  describe('bank connections', () => {
+    interface RouteCase {
+      name: string;
+      call: () => void;
+      method: string;
+      url: string;
+      body: unknown;
+    }
+
+    const cases: () => RouteCase[] = () => [
+      {
+        name: 'starts a setup',
+        call: () =>
+          service
+            .startBankSetup({
+              bank_code: '12345678',
+              bank_name: 'Testbank',
+              server_url: 'https://bank.test/fints',
+              login_name: 'jane',
+              customer_id: null,
+              pin: 'secret',
+            })
+            .subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/setup',
+        body: {
+          bank_code: '12345678',
+          bank_name: 'Testbank',
+          server_url: 'https://bank.test/fints',
+          login_name: 'jane',
+          customer_id: null,
+          pin: 'secret',
+        },
+      },
+      {
+        name: 'reads the setup',
+        call: () => service.getBankSetup().subscribe(),
+        method: 'GET',
+        url: '/api/bank-connections/setup',
+        body: null,
+      },
+      {
+        name: 'chooses the setup TAN method',
+        call: () =>
+          service.chooseBankSetupTanMethod({ tan_method: '902', tan_medium: null }).subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/setup/tan-method',
+        body: { tan_method: '902', tan_medium: null },
+      },
+      {
+        name: 'answers the setup TAN',
+        call: () => service.answerBankSetupTan({}).subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/setup/tan',
+        body: {},
+      },
+      {
+        name: 'completes the setup',
+        call: () =>
+          service
+            .completeBankSetup({
+              links: [],
+              sync_interval: 'off',
+              store_pin: false,
+              first_sync: 'all',
+            })
+            .subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/setup/complete',
+        body: { links: [], sync_interval: 'off', store_pin: false, first_sync: 'all' },
+      },
+      {
+        name: 'cancels the setup',
+        call: () => service.cancelBankSetup().subscribe(),
+        method: 'DELETE',
+        url: '/api/bank-connections/setup',
+        body: null,
+      },
+      {
+        name: 'lists the TAN methods',
+        call: () => service.getBankConnectionTanMethods(3).subscribe(),
+        method: 'GET',
+        url: '/api/bank-connections/3/tan-methods',
+        body: null,
+      },
+      {
+        name: 'saves the settings',
+        call: () =>
+          service
+            .updateBankConnectionSettings(3, {
+              expected: { sync_interval: 'off', tan_method: '902', tan_medium: null },
+              next: { sync_interval: 'daily', tan_method: '902', tan_medium: null },
+            })
+            .subscribe(),
+        method: 'PUT',
+        url: '/api/bank-connections/3/settings',
+        body: {
+          expected: { sync_interval: 'off', tan_method: '902', tan_medium: null },
+          next: { sync_interval: 'daily', tan_method: '902', tan_medium: null },
+        },
+      },
+      {
+        name: 'stores a PIN',
+        call: () => service.setBankConnectionPin(3, { pin: 'secret' }).subscribe(),
+        method: 'PUT',
+        url: '/api/bank-connections/3/pin',
+        body: { pin: 'secret' },
+      },
+      {
+        name: 'forgets the PIN',
+        call: () => service.forgetBankConnectionPin(3).subscribe(),
+        method: 'DELETE',
+        url: '/api/bank-connections/3/pin',
+        body: null,
+      },
+      {
+        name: 'lists the bank accounts',
+        call: () => service.getBankConnectionAccounts(3).subscribe(),
+        method: 'GET',
+        url: '/api/bank-connections/3/accounts',
+        body: null,
+      },
+      {
+        name: 'saves the account links',
+        call: () =>
+          service
+            .updateBankConnectionAccounts(3, { links: [{ key: '1/', target: { kind: 'skip' } }] })
+            .subscribe(),
+        method: 'PUT',
+        url: '/api/bank-connections/3/accounts',
+        body: { links: [{ key: '1/', target: { kind: 'skip' } }] },
+      },
+      {
+        name: 'starts a sync',
+        call: () => service.syncBankConnection(3, { pin: 'secret' }).subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/3/sync',
+        body: { pin: 'secret' },
+      },
+      {
+        name: 'reads the sync state',
+        call: () => service.getBankConnectionSync(3).subscribe(),
+        method: 'GET',
+        url: '/api/bank-connections/3/sync',
+        body: null,
+      },
+      {
+        name: 'answers the sync TAN',
+        call: () => service.answerBankConnectionSyncTan(3, { tan: '123456' }).subscribe(),
+        method: 'POST',
+        url: '/api/bank-connections/3/sync/tan',
+        body: { tan: '123456' },
+      },
+      {
+        name: 'lists the runs',
+        call: () => service.getBankConnectionRuns(3).subscribe(),
+        method: 'GET',
+        url: '/api/bank-connections/3/runs',
+        body: null,
+      },
+      {
+        name: 'removes a connection',
+        call: () => service.deleteBankConnection(3).subscribe(),
+        method: 'DELETE',
+        url: '/api/bank-connections/3',
+        body: null,
+      },
+    ];
+
+    it('searches the bank directory with the query as a param', () => {
+      service.searchBanks('Spark & Co').subscribe();
+
+      const req = httpMock.expectOne(
+        (r) => r.url === '/api/banks' && r.params.get('q') === 'Spark & Co',
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush([]);
+    });
+
+    it.each(cases().map((c: RouteCase): [string, RouteCase] => [c.name, c]))(
+      '%s',
+      (_name: string, route: RouteCase) => {
+        route.call();
+
+        const req = httpMock.expectOne(route.url);
+        expect(req.request.method).toBe(route.method);
+        expect(req.request.body).toEqual(route.body);
+        req.flush(null);
+      },
+    );
+  });
+
   it('requests every transaction at once, without paging or filter params', () => {
     service.getTransactions().subscribe();
 

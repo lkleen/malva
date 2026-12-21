@@ -1,0 +1,87 @@
+<ul class="account-links">
+  @for (proposal of proposals(); track proposal.key; let index = $index) {
+    <li class="account-links__row" [class.account-links__row--unsupported]="!proposal.syncable">
+      <div class="account-links__bank">
+        <span class="account-links__name" [id]="'account-link-name-' + index">{{
+          proposalName(proposal)
+        }}</span>
+        <span class="account-links__number">
+          @if (proposal.iban) {
+            {{ proposal.iban }}
+          } @else {
+            {{ i18n.t('bankConnections.links.accountNumber', { number: proposal.account_number }) }}
+          }
+        </span>
+      </div>
+      @if (proposal.syncable) {
+        <div class="account-links__controls">
+          <select
+            class="account-links__select"
+            [attr.aria-label]="
+              i18n.t('bankConnections.links.targetLabel', { account: proposalName(proposal) })
+            "
+            [attr.aria-invalid]="isDuplicate(proposal) ? 'true' : null"
+            [attr.aria-describedby]="'account-link-hint-' + index"
+            (change)="onChoice(proposal, $event)"
+          >
+            @for (account of accounts(); track account.id) {
+              <option
+                [value]="accountValue(account)"
+                [selected]="choiceOf(proposal) === accountValue(account)"
+              >
+                {{ i18n.t('bankConnections.links.existing', { account: accountLabel(account) }) }}
+              </option>
+            }
+            <option [value]="newValue" [selected]="choiceOf(proposal) === newValue">
+              {{ i18n.t('bankConnections.links.new') }}
+            </option>
+            <option [value]="skipValue" [selected]="choiceOf(proposal) === skipValue">
+              {{ i18n.t('bankConnections.links.skip') }}
+            </option>
+          </select>
+          @if (choiceOf(proposal) === newValue) {
+            <select
+              class="account-links__select"
+              [attr.aria-label]="
+                i18n.t('bankConnections.links.typeLabel', { account: proposalName(proposal) })
+              "
+              (change)="onType(proposal, $event)"
+            >
+              <option [value]="unset" [selected]="newType(proposal) === unset">
+                {{ i18n.t('accounts.type.unset') }}
+              </option>
+              @for (type of accountTypes; track type) {
+                <option [value]="type" [selected]="newType(proposal) === type">
+                  {{ i18n.t(typeLabelKeys[type]) }}
+                </option>
+              }
+            </select>
+          }
+          <span
+            class="account-links__hint"
+            [class.account-links__hint--error]="isDuplicate(proposal)"
+            [id]="'account-link-hint-' + index"
+          >
+            @if (isDuplicate(proposal)) {
+              {{ i18n.t('bankConnections.links.duplicate') }}
+            } @else if (proposal.account_id !== null) {
+              {{ i18n.t('bankConnections.links.matched') }}
+            } @else if (proposal.suggested_type; as suggested) {
+              {{
+                i18n.t('bankConnections.links.suggested', {
+                  type: i18n.t(typeLabelKeys[suggested]),
+                })
+              }}
+            } @else {
+              {{ i18n.t('bankConnections.links.unmatched') }}
+            }
+          </span>
+        </div>
+      } @else {
+        <span class="account-links__unsupported">{{
+          i18n.t('bankConnections.links.unsupported')
+        }}</span>
+      }
+    </li>
+  }
+</ul>

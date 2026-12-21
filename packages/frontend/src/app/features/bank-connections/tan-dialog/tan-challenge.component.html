@@ -1,0 +1,62 @@
+<div class="tan-challenge">
+  @if (challenge().message; as message) {
+    <p class="tan-challenge__message">{{ message }}</p>
+  }
+  @if (challenge().kind === 'decoupled') {
+    <div class="tan-challenge__waiting" role="status">
+      <span class="tan-challenge__spinner" aria-hidden="true"></span>
+      <div class="tan-challenge__waiting-text">
+        <strong>{{ i18n.t('bankConnections.tan.decoupledTitle') }}</strong>
+        <span>{{ i18n.t('bankConnections.tan.decoupledHint') }}</span>
+      </div>
+    </div>
+    <div class="tan-challenge__actions">
+      <button
+        type="button"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="busy()"
+        (click)="approved()"
+      >
+        {{ i18n.t('bankConnections.tan.approved') }}
+      </button>
+    </div>
+  } @else {
+    @if (challenge().kind === 'phototan') {
+      @if (challenge().image; as image) {
+        <img
+          class="tan-challenge__image"
+          [src]="image"
+          [alt]="i18n.t('bankConnections.tan.imageAlt')"
+        />
+      }
+      <p class="tan-challenge__hint">{{ i18n.t('bankConnections.tan.photoTanHint') }}</p>
+    } @else {
+      <p class="tan-challenge__hint">{{ i18n.t('bankConnections.tan.tanHint') }}</p>
+    }
+    <form class="tan-challenge__form" (submit)="submit($event)">
+      <div class="app-form__field">
+        <label class="app-dialog__label" [for]="tanId">{{
+          i18n.t('bankConnections.tan.label')
+        }}</label>
+        <input
+          class="app-form__input app-form__input--mono"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          spellcheck="false"
+          required
+          [id]="tanId"
+          [value]="tan()"
+          (input)="onInput($event)"
+        />
+      </div>
+      <button
+        type="submit"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="!canSubmit()"
+      >
+        {{ i18n.t('bankConnections.tan.submit') }}
+      </button>
+    </form>
+  }
+</div>

@@ -13,7 +13,8 @@ product registration from the Deutsche Kreditwirtschaft, which Malva has not app
 
 When Malva moved to its own schema (ADR 0002), the reason to imitate Hibiscus went away. On
 2026-12-05 the sync, the bank connections and the user key that encrypted the PINs were removed.
-The sync will come back later, built on CAMT statements against Malva's own schema.
+The sync came back, built on CAMT statements against Malva's own schema: CAMT upload and, since
+2026-12-21, a FinTS sync with bank connections in the Accounts view.
 
 Separately from any transport, the sync's scope is a firm rule: it handles a user's banking
 credentials, so it must never be able to move money.
@@ -50,15 +51,15 @@ registration. Banks adopt a new number over days to weeks.
 
 ## Decision
 
-The bank sync is **removed for now and rebuilt on CAMT**, and it is **read-only**: it fetches
+The bank sync was removed and **rebuilt on CAMT**, and it is **read-only**: it fetches
 statements and balances and nothing else, because a sync that can only read cannot move money.
 
 - Never add anything that sends an order to the bank: transfers, standing orders, direct debits,
   scheduled orders. Payments belong to a separate fork.
 - The former implementation stays in the git history.
 - **Two transports, one core.** First, camt.052/053 files exported from online banking are
-  uploaded (`/api/import/camt`). Second, once the product registration arrives, a FinTS sync
-  fetches camt.052 (HKCAZ) and balances (HKSAL) with `lib-fints`, using Malva's own product ID
+  uploaded (`/api/import/camt`). Second, a FinTS sync (live) fetches camt.052 (HKCAZ), credit
+  card statements (DKKKU) and balances (HKSAL) with `lib-fints`, using Malva's own product ID
   (never another product's). Both produce the same statement model and go through the same merge.
 - **The product ID is a build secret, never in git.** Official builds (the GHCR image built on a
   push to `main` or a version tag, and the release archives) embed it from the repository secret
@@ -71,20 +72,24 @@ statements and balances and nothing else, because a sync that can only read cann
   as `transactions.bank_reference`) when both have one, otherwise by booking date, amount and
   counterparty account, counted as a multiset so identical bookings on one day are kept. Pending
   bookings are replaced by each new report.
+- **The PIN is stored for automatic sync**, AES-256-GCM encrypted with `CREDENTIALS_KEY`, never
+  returned by the API and never logged; TANs and photoTAN images stay in memory. Without a stored
+  PIN there is no automatic sync, the user enters it per run. `local` mode therefore has a real
+  key too, which the launcher keeps in `<dataDir>/credentials.key`.
 - XML is parsed with `fast-xml-parser` (MIT), the parser `lib-fints` uses itself.
 
 ## Consequences
 
 - **Positive:** the sync is designed for Malva's schema from the start; the read-only rule keeps
   the worst case of a compromise to disclosure, not loss of money.
-- **Negative:** until the product registration arrives, statements are uploaded by hand. The
-  fingerprint ignores the purpose, so two different bookings with the same date, amount and
+- **Negative:** a stored PIN makes `CREDENTIALS_KEY` worth protecting and backing up: with the
+  key, the encrypted PINs can be read. The fingerprint ignores the purpose, so two different bookings with the same date, amount and
   counterparty account are told apart only by their count. A user's comment or category on a
   pending booking is lost when the next report replaces it.
 - **Negative:** every official installation sends the same product ID; if the DK withdrew it,
   all of them would lose the FinTS sync at once, until a release with a new number.
-- **Neutral:** the encrypted credential handling (`CREDENTIALS_KEY`) now covers only users'
-  database passwords.
+- **Neutral:** `CREDENTIALS_KEY` covers users' database passwords (`postgres`) and the bank PINs
+  (`postgres` and `local`). CAMT upload stays available for banks without FinTS access.
 
 ## Related
 

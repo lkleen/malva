@@ -1,0 +1,18 @@
+// The sheet, header and body come from the shared dialog styles (`styles/_dialog.scss`).
+
+.tan-dialog__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.tan-dialog__subtitle {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.tan-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+}

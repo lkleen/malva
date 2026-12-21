@@ -1,6 +1,6 @@
 # Bank connections and the FinTS sync
 
-Status: implementing (PR 1 started 2026-12-20). Takes over Phases E–F of `20261210-camt-bank-sync-done.md` and builds them
+Status: implementing (PR 1 merged 2026-12-21; PR 2 started 2026-12-21). Takes over Phases E–F of `20261210-camt-bank-sync-done.md` and builds them
 together with the bank connections UI from the mockup.
 
 ## Context
@@ -88,9 +88,9 @@ The user accepted every proposal below; the plan is built on them.
 
 ### Phase B — FinTS session (backend, against a fake)
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-21 12:10
+- **Ended:** 2026-12-21 12:25
 
 - `lib-fints` 1.5.3 is already a dependency (probe). `fints/fints-session.ts` wraps it and exposes
   only: `synchronize()` (BPD/UPD, accounts, TAN methods), `selectTanMethod()`, `getStatements(account,
@@ -107,9 +107,9 @@ from, to)` (HKCAZ camt.052, parsed with our `parseCamt` when `lib-fints` hands o
 
 ### Phase C — Setup flow, sync service, scheduler (backend)
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-21 12:20
+- **Ended:** 2026-12-21 12:45
 
 - `bank-connections/setup-service.ts`: a setup session per user in memory (expires after 15 min,
   one at a time per user): start (bank, URL, login, PIN) → TAN methods → TAN challenge → bank
@@ -133,9 +133,9 @@ busy` otherwise), inside `whileUserBusy`. Window: from the last booked transacti
 
 ### Phase D — API
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-21 12:50
+- **Ended:** 2026-12-21 13:15
 
 `routes/bank-connections.ts`, all refusing `demo-mode`, zod-validated, errors mapped like
 `routes/statements.ts`:
@@ -177,9 +177,9 @@ Route specs in the style of `routes/statements.spec.ts` with the fake bank.
 
 ### Phase F — Wizard and connection settings (frontend)
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-21 12:10
+- **Ended:** 2026-12-21 13:05
 
 - `features/bank-connections/setup-wizard/`: CDK dialog, five steps as in the mockup, focus moved
   to each step's heading, the step list as `aria-current`. Step 3 shows the photoTAN image, a
@@ -193,8 +193,8 @@ Route specs in the style of `routes/statements.spec.ts` with the fake bank.
 
 ### Phase G — Docs, live tests, release
 
-- **Status:** todo
-- **Started:**
+- **Status:** in progress (docs done; live tests with comdirect and the second bank open)
+- **Started:** 2026-12-21 13:20
 - **Ended:**
 
 - `docs/architecture.md`: data model, API table, Bank sync section (FinTS transport, setup,
@@ -219,6 +219,23 @@ Deviations decided when PR 1 started (2026-12-20):
 - No `bank-connections.service.ts` yet: the Accounts page loads accounts and connections itself
   (`forkJoin`); the service with polling comes with "Sync now" in PR 2. `fints/pin-crypto.ts` was
   not needed: the repository takes and returns `EncryptedSecret` from `db/credential-crypto.ts`.
+
+Deviations decided when PR 2 started (2026-12-21):
+
+- `lib-fints` parses CAMT itself and hands out `Statement` objects, not the XML, so the session
+  maps them to `StatementEntry`; `parseCamt` is not reused. Credit cards use
+  `getCreditCardStatements` (DKKKU), which `lib-fints` 1.5.3 offers read-only.
+- The setup routes all answer one `BankConnectionSetupState` (`connecting`, `tan-method`, `tan`,
+  `accounts`, `failed`), and `GET /api/bank-connections/setup` replaces the separate
+  `setup/challenge` and `setup/accounts` routes; the wizard polls it while a bank dialog runs.
+- A running sync is read with `GET /api/bank-connections/:id/sync` (`ConnectionSyncState`) and
+  answered with `POST /api/bank-connections/:id/sync/tan`; `GET /:id/tan-methods` and
+  `GET /:id/accounts` serve the settings dialog from the stored BPD/UPD.
+- The internal session interface is `fints/fints-session.ts`; `lib-fints-session.ts` implements
+  it and `fake-bank.ts` is the spec double. The TAN registry is keyed by a caller-built string
+  (`<user>:setup`, `<user>:run:<id>`), since setup and sync both ask through it.
+- Execution: B is split into B1 (`lib-fints-session`) and B2 (registry, fake bank); F starts in
+  wave 1 against the contract; C follows in wave 2, D and the bank directory in wave 3.
 
 - **PR 1** (branch `bank-connections-schema`): Phases A and E — schema, repositories, grouped
   Accounts view. Useful without FinTS: accounts can already be grouped once connections exist.

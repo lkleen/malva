@@ -1,0 +1,74 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.connection-actions__button {
+  gap: 0.4rem;
+
+  &--icon {
+    padding-inline: 0.5rem;
+
+    @media (pointer: coarse) {
+      min-inline-size: 2.75rem;
+      justify-content: center;
+    }
+  }
+}
+
+.connection-actions__icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.connection-actions__menu {
+  --connection-actions-menu-bg: var(--surface-overlay);
+  --connection-actions-menu-shadow: var(--shadow-overlay);
+  --connection-actions-menu-border-color: var(--surface-border);
+
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem;
+  background: var(--connection-actions-menu-bg);
+  border: 1px solid var(--connection-actions-menu-border-color);
+  border-radius: var(--radius-base);
+  box-shadow: var(--connection-actions-menu-shadow);
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.connection-actions__item {
+  --connection-actions-item-bg: transparent;
+  --connection-actions-item-color: var(--text-color);
+
+  min-inline-size: 10rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--connection-actions-item-bg);
+  color: var(--connection-actions-item-color);
+  border: none;
+  border-radius: var(--radius-base);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    --connection-actions-item-bg: var(--surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+
+  &--danger {
+    --connection-actions-item-color: var(--color-danger);
+  }
+
+  @media (pointer: coarse) {
+    min-block-size: 2.75rem;
+  }
+}

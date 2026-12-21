@@ -1,0 +1,197 @@
+// The sheet, header, body and footer come from the shared dialog styles (`styles/_dialog.scss`).
+
+.setup-wizard__steps {
+  --setup-wizard-step-color: var(--text-muted);
+  --setup-wizard-step-current-color: var(--color-accent);
+  --setup-wizard-step-done-color: var(--text-color);
+  --setup-wizard-number-bg: var(--surface-subtle);
+  --setup-wizard-number-color: var(--text-muted);
+  --setup-wizard-number-current-bg: var(--color-accent);
+  --setup-wizard-number-current-color: var(--text-on-accent);
+  --setup-wizard-number-done-bg: var(--color-accent-subtle);
+  --setup-wizard-number-done-color: var(--color-accent);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  flex: none;
+  margin: 0;
+  padding: 0.75rem 1.5rem;
+  list-style: none;
+  border-block-end: 1px solid var(--surface-border);
+  font-size: var(--text-sm);
+}
+
+.setup-wizard__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--setup-wizard-step-color);
+
+  &--done {
+    --setup-wizard-step-color: var(--setup-wizard-step-done-color);
+    --setup-wizard-number-bg: var(--setup-wizard-number-done-bg);
+    --setup-wizard-number-color: var(--setup-wizard-number-done-color);
+  }
+
+  &[aria-current='step'] {
+    --setup-wizard-step-color: var(--setup-wizard-step-current-color);
+    --setup-wizard-number-bg: var(--setup-wizard-number-current-bg);
+    --setup-wizard-number-color: var(--setup-wizard-number-current-color);
+
+    font-weight: 600;
+  }
+}
+
+.setup-wizard__step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  background: var(--setup-wizard-number-bg);
+  color: var(--setup-wizard-number-color);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+
+// Narrow sheets show only the current step's label; the numbers tell where the others are.
+.setup-wizard__step:not([aria-current='step']) .setup-wizard__step-label {
+  display: none;
+
+  @media (min-width: 640px) {
+    // --ds-breakpoint-sm
+    display: inline;
+  }
+}
+
+.setup-wizard__heading {
+  margin: 0;
+  font-size: var(--text-md);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.setup-wizard__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.setup-wizard__intervals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.setup-wizard__choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.setup-wizard__choice-name {
+  font-weight: 600;
+}
+
+.setup-wizard__choice-meta {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.setup-wizard__link {
+  --setup-wizard-link-color: var(--color-accent);
+
+  align-self: flex-start;
+  padding: 0.25rem 0;
+  background: none;
+  border: none;
+  color: var(--setup-wizard-link-color);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    min-block-size: 2.75rem;
+  }
+}
+
+.setup-wizard__notice-line {
+  margin: 0;
+
+  & + & {
+    margin-block-start: 0.5rem;
+  }
+}
+
+.setup-wizard__connecting {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--color-accent-subtle);
+  border-radius: var(--radius-base);
+  font-size: var(--text-sm);
+}
+
+.setup-wizard__spinner {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border: 3px solid var(--surface-border);
+  border-block-start-color: var(--color-accent);
+  border-radius: 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: setup-wizard-spin 1s linear infinite;
+  }
+}
+
+@keyframes setup-wizard-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.setup-wizard__summary {
+  --setup-wizard-summary-bg: var(--surface-subtle);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--setup-wizard-summary-bg);
+  border-radius: var(--radius-base);
+  font-size: var(--text-sm);
+}
+
+.setup-wizard__summary-title {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.setup-wizard__summary-line {
+  margin: 0;
+}
+
+.setup-wizard__summary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}

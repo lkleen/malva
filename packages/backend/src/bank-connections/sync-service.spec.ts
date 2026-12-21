@@ -1,0 +1,303 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  BankConnection,
+  ConnectionSyncState,
+  SyncRun,
+} from '@malva/shared/contracts/bank-connections';
+import type { StatementFile } from '@malva/shared/contracts/statements';
+import type { PendingChallenge } from '../fints/fints-session';
+import type { ParsedStatement } from '../statements/statement';
+import { StatementService } from '../statements/statement-service';
+import { seedTransaction } from '../repositories/testing/seed';
+import { BankConnectionServiceError } from './bank-connection-error';
+import { SyncService } from './sync-service';
+import {
+  CHECKING,
+  PIN,
+  TODAY,
+  USER,
+  bankScript,
+  createHarness,
+  entry,
+  gate,
+  seedConnection,
+} from './testing/fixtures';
+import type { Harness } from './testing/fixtures';
+
+const PHOTO_CHALLENGE: PendingChallenge = {
+  kind: 'phototan',
+  message: 'Scan the image',
+  image: { mimeType: 'image/png', bytes: new Uint8Array([1]) },
+  pollDelayMs: null,
+};
+
+async function expectCode(action: () => Promise<unknown>, code: string): Promise<void> {
+  await expect(action()).rejects.toSatisfy(
+    (error: unknown): boolean => error instanceof BankConnectionServiceError && error.code === code,
+  );
+}
+
+async function waitUntilIdle(harness: Harness, connectionId: number): Promise<SyncRun> {
+  await vi.waitFor(async () => {
+    const state: ConnectionSyncState = await harness.run(() =>
+      harness.sync.state({ user: USER, connectionId }),
+    );
+    expect(state.running).toBe(false);
+  });
+  const [last] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
+  if (last === undefined) throw new Error('No run recorded');
+  return last;
+}
+
+async function countTransactions(harness: Harness, accountId: number): Promise<number> {
+  const rows = await harness.db.query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM transactions WHERE account_id = $1',
+    [accountId],
+  );
+  return rows[0]?.count ?? 0;
+}
+
+describe('SyncService', () => {
+  it('stores statements and balances of the linked syncable accounts, then dedupes', async () => {
+    const harness: Harness = await createHarness(bankScript());
+    const { connectionId, checkingId, visaId } = await seedConnection(harness);
+    await harness.run(() => harness.bankConnections.setPaused(connectionId, 'tan-required'));
+
+    const { run_id } = await harness.run(() =>
+      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+    );
+    const first: SyncRun = await waitUntilIdle(harness, connectionId);
+
+    expect(first).toMatchObject({ id: run_id, status: 'ok', new_count: 2, error_code: null });
+    expect(await countTransactions(harness, checkingId)).toBe(1);
+    expect(await countTransactions(harness, visaId)).toBe(1);
+    const balances = await harness.db.query<{ balance: number | null; balance_date: string }>(
+      'SELECT balance, balance_date FROM accounts WHERE id = $1',
+      [checkingId],
+    );
+    // HKSAL's balance wins over the statement's closing balance.
+    expect(balances[0]).toEqual({ balance: 987.5, balance_date: TODAY });
+    const connection: BankConnection | null = await harness.run(() =>
+      harness.bankConnections.get(connectionId),
+    );
+    expect(connection).toMatchObject({ paused_reason: null, last_sync_status: 'ok' });
+    // The PIN came from the stored, encrypted one.
+    expect(harness.bank.calls.logins[0]?.pin).toBe(PIN);
+    expect(harness.requests.map((request) => request.from)).toEqual([null, null]);
+
+    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    const second: SyncRun = await waitUntilIdle(harness, connectionId);
+
+    expect(second).toMatchObject({ status: 'ok', new_count: 0 });
+    // From the newest booked transaction minus ten days, to today.
+    expect(harness.requests.slice(2)).toEqual([
+      expect.objectContaining({ from: '2026-12-08', to: TODAY }),
+      expect.objectContaining({ from: '2026-12-09', to: TODAY }),
+    ]);
+  });
+
+  it('answers busy for a second sync of the same connection', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({ gates: { getStatements: held.promise } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    const first = harness.run(() =>
+      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+    );
+    const second = harness.run(() =>
+      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+    );
+
+    await expect(first).resolves.toEqual({ run_id: expect.any(Number) });
+    await expectCode(() => second, 'busy');
+    held.open();
+    expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
+  });
+
+  it('asks for the TAN of a manual run and goes on with the answer', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ tans: { getStatements: { challenge: PHOTO_CHALLENGE } } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+    await expectCode(
+      () => harness.run(() => harness.sync.answerTan({ user: USER, connectionId }, { tan: '1' })),
+      'no-challenge',
+    );
+
+    const { run_id } = await harness.run(() =>
+      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+    );
+    await vi.waitFor(async () => {
+      const state: ConnectionSyncState = await harness.run(() =>
+        harness.sync.state({ user: USER, connectionId }),
+      );
+      expect(state).toMatchObject({ running: true, run_id, challenge: { kind: 'phototan' } });
+    });
+    await harness.run(() =>
+      harness.sync.answerTan({ user: USER, connectionId }, { tan: '424242' }),
+    );
+    await vi.waitFor(async () => {
+      const state: ConnectionSyncState = await harness.run(() =>
+        harness.sync.state({ user: USER, connectionId }),
+      );
+      expect(state.challenge).toMatchObject({ kind: 'phototan' });
+    });
+    // The second account asks again (the fake asks on every statement request).
+    await harness.run(() =>
+      harness.sync.answerTan({ user: USER, connectionId }, { tan: '434343' }),
+    );
+
+    expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
+    expect(harness.bank.calls.tans).toEqual(['424242', '434343']);
+  });
+
+  it('pauses the connection when a scheduled run needs a TAN', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ tans: { getStatements: { challenge: PHOTO_CHALLENGE } } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+
+    const [run] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
+    expect(run).toMatchObject({
+      trigger: 'scheduled',
+      status: 'tan-required',
+      error_code: 'tan-required',
+    });
+    const connection: BankConnection | null = await harness.run(() =>
+      harness.bankConnections.get(connectionId),
+    );
+    expect(connection?.paused_reason).toBe('tan-required');
+    expect(harness.registry.challenge(`${USER}:run:${connectionId}`)).toBeNull();
+  });
+
+  it('pauses with pin-rejected; a successful manual run with a new PIN lifts it', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ failures: { getStatements: 'pin-rejected' } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+
+    const [failed] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
+    expect(failed).toMatchObject({ status: 'failed', error_code: 'pin-rejected' });
+    expect(
+      (await harness.run(() => harness.bankConnections.get(connectionId)))?.paused_reason,
+    ).toBe('pin-rejected');
+
+    const healthy: Harness = await createHarness(bankScript());
+    const seeded = await seedConnection(healthy);
+    await healthy.run(() => healthy.bankConnections.setPaused(seeded.connectionId, 'pin-rejected'));
+    await healthy.run(() =>
+      healthy.sync.syncNow({
+        user: USER,
+        connectionId: seeded.connectionId,
+        pin: 'typed-pin',
+        trigger: 'manual',
+      }),
+    );
+    expect((await waitUntilIdle(healthy, seeded.connectionId)).status).toBe('ok');
+    expect(healthy.bank.calls.logins[0]?.pin).toBe('typed-pin');
+    expect(
+      (await healthy.run(() => healthy.bankConnections.get(seeded.connectionId)))?.paused_reason,
+    ).toBeNull();
+  });
+
+  it('needs a PIN when none is stored, refuses unknown connections and demo mode', async () => {
+    const harness: Harness = await createHarness(bankScript());
+    const { connectionId } = await seedConnection(harness, { pin: false });
+
+    await expectCode(
+      () =>
+        harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' })),
+      'pin-required',
+    );
+    await expectCode(
+      () =>
+        harness.run(() =>
+          harness.sync.syncNow({ user: USER, connectionId: 999, trigger: 'manual' }),
+        ),
+      'not-found',
+    );
+    // A failed start frees the slot again.
+    await harness.run(() =>
+      harness.sync.syncNow({ user: USER, connectionId, pin: PIN, trigger: 'manual' }),
+    );
+    expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
+
+    const demo: SyncService = new SyncService({
+      dataSource: 'demo',
+      sessions: harness.bank.factory,
+      registry: harness.registry,
+      crypto: harness.crypto,
+      bankConnections: harness.bankConnections,
+      syncRuns: harness.syncRuns,
+      now: (): Date => new Date(),
+    });
+    await expectCode(
+      () => harness.run(() => demo.syncNow({ user: USER, connectionId, trigger: 'manual' })),
+      'demo-mode',
+    );
+  });
+
+  it('stores a booking a CAMT upload brought in during the sync only once', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({ gates: { getStatements: held.promise } }),
+    );
+    const { connectionId, checkingId } = await seedConnection(harness);
+    const upload: ParsedStatement = {
+      account: { iban: CHECKING.iban ?? '', bic: null, holderName: null, currency: 'EUR' },
+      kind: 'statement',
+      from: '2026-12-18',
+      to: '2026-12-18',
+      openingBalance: null,
+      closingBalance: null,
+      entries: [entry({ date: '2026-12-18', amount: -12.5, reference: 'REF-1' })],
+    };
+    const statements: StatementService = new StatementService({
+      dataSource: 'local',
+      parse: (): ParsedStatement[] => [upload],
+    });
+    const file: StatementFile = { name: 'upload.xml', xml: '' };
+
+    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+    // The sync waits at the bank; the upload goes through the same merge meanwhile.
+    await harness.run(() => statements.importFiles([file]));
+    held.open();
+    const run: SyncRun = await waitUntilIdle(harness, connectionId);
+
+    expect(run).toMatchObject({ status: 'ok', new_count: 1 });
+    expect(await countTransactions(harness, checkingId)).toBe(1);
+  });
+
+  it('merges only into accounts still linked when the merge starts', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({ gates: { getStatements: held.promise } }),
+    );
+    const { connectionId, checkingId, visaId } = await seedConnection(harness);
+    await seedTransaction(harness.db, {
+      ...entry({ date: '2026-12-01', amount: 1, reference: null }),
+      account_id: visaId,
+      comment: null,
+      category_id: null,
+    });
+
+    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+    await harness.db.execute(
+      'UPDATE accounts SET bank_connection_id = NULL, bank_account_number = NULL WHERE id = $1',
+      [checkingId],
+    );
+    held.open();
+    const run: SyncRun = await waitUntilIdle(harness, connectionId);
+
+    expect(run).toMatchObject({ status: 'ok', new_count: 1 });
+    expect(await countTransactions(harness, checkingId)).toBe(0);
+  });
+});

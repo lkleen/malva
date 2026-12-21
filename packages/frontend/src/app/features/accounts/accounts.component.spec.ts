@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,6 +6,8 @@ import { provideRouter } from '@angular/router';
 import type { TestRequest } from '@angular/common/http/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
+import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
+import { MeService } from '../../core/services/me.service';
 import { account } from '../transactions/testing/transaction-fixture';
 import { AccountsComponent } from './accounts.component';
 
@@ -184,6 +187,158 @@ describe('AccountsComponent', () => {
       fixture.detectChanges();
 
       expect(el.querySelector('.status-text--error')).not.toBeNull();
+    });
+  });
+  describe('connection actions', () => {
+    beforeEach(() => installMutationObserverMock());
+
+    afterEach(() => {
+      TestBed.inject(Dialog).closeAll();
+      vi.unstubAllGlobals();
+    });
+
+    function reload(connections: BankConnection[]): void {
+      fixture.destroy();
+      fixture = TestBed.createComponent(AccountsComponent);
+      fixture.detectChanges();
+      el = fixture.nativeElement;
+      flushLoad([account({ id: 1, bank_connection_id: 1 })], connections);
+    }
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      fixture.detectChanges();
+    }
+
+    function button(label: string, root: ParentNode = el): HTMLButtonElement {
+      const found: HTMLButtonElement | undefined = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('button'),
+      ).find((b: HTMLButtonElement) => b.textContent?.trim() === label);
+      if (!found) throw new Error(`button "${label}" not rendered`);
+      return found;
+    }
+
+    it('offers "Add bank connection" and opens the wizard', async () => {
+      button('Add bank connection').click();
+      await settle();
+
+      expect(document.querySelector('app-setup-wizard')).not.toBeNull();
+      httpMock.expectOne('/api/accounts').flush([]);
+    });
+
+    it('hides "Add bank connection" in demo mode', () => {
+      TestBed.inject(MeService).refresh().subscribe();
+      httpMock
+        .expectOne('/api/me')
+        .flush({ user: 'demo', database: 'configured', dataSource: 'demo' });
+      fixture.detectChanges();
+
+      expect(el.textContent).not.toContain('Add bank connection');
+    });
+
+    it('starts a sync and shows it running', async () => {
+      reload([connection({ id: 1 })]);
+
+      button('Sync now').click();
+      fixture.detectChanges();
+      const start: TestRequest = httpMock.expectOne('/api/bank-connections/1/sync');
+      expect(start.request.method).toBe('POST');
+      expect(start.request.body).toEqual({});
+      start.flush({ run_id: 7 }, { status: 202, statusText: 'Accepted' });
+      fixture.detectChanges();
+
+      expect(el.querySelector('.account-group__chip--syncing')).not.toBeNull();
+      expect(button('Sync now').disabled).toBe(true);
+      await settle();
+      httpMock
+        .expectOne('/api/bank-connections/1/sync')
+        .flush({ running: false, run_id: 7, challenge: null });
+      httpMock
+        .expectOne('/api/bank-connections')
+        .flush([connection({ id: 1, last_sync_status: 'ok' })]);
+      httpMock.expectOne('/api/accounts').flush([account({ id: 1, bank_connection_id: 1 })]);
+      fixture.detectChanges();
+
+      expect(el.querySelector('.account-group__chip--ok')).not.toBeNull();
+      expect(button('Sync now').disabled).toBe(false);
+    });
+
+    it('opens the TAN dialog when a followed sync asks for a TAN', async () => {
+      reload([connection({ id: 1 })]);
+
+      button('Sync now').click();
+      httpMock
+        .expectOne('/api/bank-connections/1/sync')
+        .flush({ run_id: 7 }, { status: 202, statusText: 'Accepted' });
+      await settle();
+      httpMock.expectOne('/api/bank-connections/1/sync').flush({
+        running: true,
+        run_id: 7,
+        challenge: { kind: 'decoupled', message: null, image: null },
+      });
+      await settle();
+
+      expect(document.querySelector('app-tan-dialog')?.textContent).toContain('I approved it');
+    });
+
+    it('asks for the PIN in the TAN dialog when none is stored', async () => {
+      reload([connection({ id: 1, has_pin: false })]);
+
+      button('Sync now').click();
+      await settle();
+
+      httpMock.expectNone('/api/bank-connections/1/sync');
+      expect(document.querySelector('app-tan-dialog #tan-dialog-pin')).not.toBeNull();
+    });
+
+    it('shows why "Sync now" failed', () => {
+      reload([connection({ id: 1 })]);
+
+      button('Sync now').click();
+      httpMock
+        .expectOne('/api/bank-connections/1/sync')
+        .flush({ error: 'fints-unavailable' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('no FinTS product ID');
+    });
+
+    it('renews the TAN from the paused notice', async () => {
+      reload([connection({ id: 1, paused_reason: 'consent-expired' })]);
+
+      button('Enter TAN').click();
+      await settle();
+
+      expect(document.querySelector('app-tan-dialog')).not.toBeNull();
+      httpMock
+        .expectOne('/api/bank-connections/1/sync')
+        .flush({ run_id: 8 }, { status: 202, statusText: 'Accepted' });
+      await settle();
+      httpMock
+        .expectOne('/api/bank-connections/1/sync')
+        .flush({ running: false, run_id: 8, challenge: null });
+      httpMock.expectOne('/api/bank-connections').flush([connection({ id: 1 })]);
+      httpMock.expectOne('/api/accounts').flush([account({ id: 1, bank_connection_id: 1 })]);
+    });
+
+    it('opens the settings from the menu and reloads when they close', async () => {
+      reload([connection({ id: 1 })]);
+
+      el.querySelector<HTMLButtonElement>('[aria-label="More actions for Testbank"]')?.click();
+      await settle();
+      button('Settings', document).click();
+      await settle();
+
+      expect(document.querySelector('app-connection-settings')).not.toBeNull();
+      httpMock.expectOne('/api/bank-connections/1/tan-methods').flush([]);
+      httpMock.expectOne('/api/accounts').flush([]);
+      httpMock.expectOne('/api/bank-connections/1/runs').flush([]);
+      await settle();
+
+      button('Close', document).click();
+      await settle();
+      flushLoad([account({ id: 1, bank_connection_id: null })], []);
     });
   });
 });

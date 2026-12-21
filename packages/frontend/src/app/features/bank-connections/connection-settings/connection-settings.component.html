@@ -1,0 +1,336 @@
+<header class="app-dialog__header">
+  <div class="connection-settings__heading">
+    <h2 class="app-dialog__title" [id]="titleId">{{ connection().bank_name }}</h2>
+    <span class="connection-settings__subtitle">
+      {{
+        i18n.t('bankConnections.settings.since', {
+          date: (connection().created_at | date: 'mediumDate' : undefined : locale()) ?? '',
+        })
+      }}
+      @if (connection().consent_valid_until; as until) {
+        ·
+        {{
+          i18n.t('bankConnections.settings.consentUntil', {
+            date: (until | date: 'mediumDate' : undefined : locale()) ?? '',
+          })
+        }}
+      }
+    </span>
+  </div>
+  <button type="button" class="app-dialog__close" (click)="close()">
+    {{ i18n.t('bankConnections.close') }}
+  </button>
+</header>
+
+<div class="app-dialog__body app-form connection-settings">
+  <section class="connection-settings__section" aria-labelledby="connection-settings-login">
+    <h3 class="connection-settings__title" id="connection-settings-login">
+      {{ i18n.t('bankConnections.settings.login') }}
+    </h3>
+    <p class="connection-settings__line">
+      {{ i18n.t('bankConnections.login.userId') }}:
+      <span class="connection-settings__mono">{{ connection().login_name }}</span>
+    </p>
+    @if (connection().customer_id; as customerId) {
+      <p class="connection-settings__line">
+        {{ i18n.t('bankConnections.login.customerId') }}:
+        <span class="connection-settings__mono">{{ customerId }}</span>
+      </p>
+    }
+    <div class="app-dialog__current">
+      <p class="app-dialog__current-label">
+        {{
+          i18n.t(connection().has_pin ? 'bankConnections.pin.stored' : 'bankConnections.pin.none')
+        }}
+      </p>
+      @if (!editingPin()) {
+        <button
+          type="button"
+          class="app-dialog__button"
+          [disabled]="pinBusy()"
+          (click)="startPinEdit()"
+        >
+          {{
+            i18n.t(
+              connection().has_pin ? 'bankConnections.pin.change' : 'bankConnections.pin.store'
+            )
+          }}
+        </button>
+        @if (connection().has_pin) {
+          <button
+            type="button"
+            class="app-dialog__button"
+            [disabled]="pinBusy()"
+            (click)="forgetPin()"
+          >
+            {{ i18n.t('bankConnections.pin.forget') }}
+          </button>
+        }
+      }
+    </div>
+    @if (editingPin()) {
+      <form class="connection-settings__pin" (submit)="savePin($event)">
+        <div class="app-form__field">
+          <label class="app-dialog__label" for="connection-settings-pin">{{
+            i18n.t('bankConnections.login.pin')
+          }}</label>
+          <input
+            id="connection-settings-pin"
+            class="app-form__input"
+            type="password"
+            autocomplete="current-password"
+            required
+            [value]="pin()"
+            (input)="onPinInput($event)"
+          />
+        </div>
+        <button type="button" class="app-dialog__button" (click)="cancelPinEdit()">
+          {{ i18n.t('bankConnections.cancel') }}
+        </button>
+        <button
+          type="submit"
+          class="app-dialog__button app-dialog__button--primary"
+          [disabled]="pin() === '' || pinBusy()"
+        >
+          {{ i18n.t('bankConnections.pin.save') }}
+        </button>
+      </form>
+    }
+    @if (pinFailure(); as problem) {
+      <p class="app-form__notice app-form__notice--danger" role="alert">
+        {{ i18n.t(problem.key) }}
+      </p>
+    } @else if (pinMessage(); as message) {
+      <p class="app-form__notice app-form__notice--ok" role="status">{{ i18n.t(message) }}</p>
+    }
+  </section>
+
+  <section class="connection-settings__section" aria-labelledby="connection-settings-sync">
+    <h3 class="connection-settings__title" id="connection-settings-sync">
+      {{ i18n.t('bankConnections.settings.sync') }}
+    </h3>
+    <div class="app-form__field">
+      <label class="app-dialog__label" for="connection-settings-method">{{
+        i18n.t('bankConnections.tanMethod.label')
+      }}</label>
+      @if (tanMethods(); as methods) {
+        <select
+          id="connection-settings-method"
+          class="app-dialog__select"
+          (change)="chooseMethod($event)"
+        >
+          @for (method of methods; track method.id) {
+            <option
+              [value]="method.id"
+              [disabled]="!method.supported"
+              [selected]="tanMethod() === method.id"
+            >
+              {{ methodLabel(method) }}
+            </option>
+          }
+        </select>
+        @if (selectedMethod(); as method) {
+          @if (method.media_required) {
+            <label class="app-dialog__label" for="connection-settings-medium">{{
+              i18n.t('bankConnections.tanMethod.medium')
+            }}</label>
+            <select
+              id="connection-settings-medium"
+              class="app-dialog__select"
+              (change)="tanMedium.set(valueOf($event))"
+            >
+              @for (medium of method.media; track medium) {
+                <option [value]="medium" [selected]="tanMedium() === medium">{{ medium }}</option>
+              }
+            </select>
+          }
+        }
+      } @else {
+        <p class="app-dialog__hint" id="connection-settings-method">{{ methodName() }}</p>
+      }
+    </div>
+    <fieldset class="connection-settings__fieldset">
+      <legend class="app-dialog__label">{{ i18n.t('bankConnections.interval.legend') }}</legend>
+      <div class="connection-settings__intervals">
+        @for (choice of intervals; track choice) {
+          <label class="app-form__choice">
+            <input
+              type="radio"
+              name="connection-settings-interval"
+              [checked]="interval() === choice"
+              [disabled]="choice !== 'off' && !connection().has_pin"
+              (change)="chooseInterval(choice)"
+            />
+            <span>{{ i18n.t(intervalLabelKeys[choice]) }}</span>
+          </label>
+        }
+      </div>
+      @if (!connection().has_pin) {
+        <p class="app-dialog__hint">{{ i18n.t('bankConnections.settings.intervalNeedsPin') }}</p>
+      }
+    </fieldset>
+    @if (settingsFailure(); as problem) {
+      <p class="app-form__notice app-form__notice--danger" role="alert">
+        {{ i18n.t(problem.key) }}
+      </p>
+    } @else if (saved()) {
+      <p class="app-form__notice app-form__notice--ok" role="status">
+        {{ i18n.t('bankConnections.settings.saved') }}
+      </p>
+    }
+    <div class="connection-settings__actions">
+      <button
+        type="button"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="!canSave()"
+        (click)="save()"
+      >
+        {{ i18n.t(saving() ? 'bankConnections.settings.saving' : 'bankConnections.settings.save') }}
+      </button>
+    </div>
+  </section>
+
+  <section class="connection-settings__section" aria-labelledby="connection-settings-accounts">
+    <div class="connection-settings__title-row">
+      <h3 class="connection-settings__title" id="connection-settings-accounts">
+        {{ i18n.t('bankConnections.settings.accounts') }}
+      </h3>
+      @if (proposals() === null) {
+        <button
+          type="button"
+          class="app-dialog__button"
+          [disabled]="linksBusy()"
+          (click)="editLinks()"
+        >
+          {{ i18n.t('bankConnections.settings.changeAccounts') }}
+        </button>
+      }
+    </div>
+    @if (proposals(); as list) {
+      <app-account-links [proposals]="list" [accounts]="linkable()" [(links)]="links" />
+      <div class="connection-settings__actions">
+        <button type="button" class="app-dialog__button" (click)="cancelLinks()">
+          {{ i18n.t('bankConnections.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="app-dialog__button app-dialog__button--primary"
+          [disabled]="linksBusy() || !linksValid()"
+          (click)="saveLinks()"
+        >
+          {{ i18n.t('bankConnections.settings.saveAccounts') }}
+        </button>
+      </div>
+    } @else if (accounts() !== null) {
+      @if (linked().length === 0) {
+        <p class="app-dialog__hint">{{ i18n.t('bankConnections.settings.noAccounts') }}</p>
+      } @else {
+        <ul class="connection-settings__list">
+          @for (account of linked(); track account.id) {
+            <li class="connection-settings__list-item">
+              <span>{{ accountLabel(account) }}</span>
+              @if (account.iban) {
+                <span class="connection-settings__mono connection-settings__muted">{{
+                  account.iban
+                }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+    @if (linksFailure(); as problem) {
+      <p class="app-form__notice app-form__notice--danger" role="alert">
+        {{ i18n.t(problem.key) }}
+      </p>
+    }
+  </section>
+
+  <section class="connection-settings__section" aria-labelledby="connection-settings-runs">
+    <h3 class="connection-settings__title" id="connection-settings-runs">
+      {{ i18n.t('bankConnections.runs.title') }}
+    </h3>
+    @if (runsFailed()) {
+      <p class="app-form__notice app-form__notice--danger">
+        {{ i18n.t('bankConnections.runs.loadError') }}
+      </p>
+    } @else if (runs(); as list) {
+      @if (list.length === 0) {
+        <p class="app-dialog__hint">{{ i18n.t('bankConnections.runs.empty') }}</p>
+      } @else {
+        <ul class="connection-settings__list">
+          @for (run of list; track run.id) {
+            <li class="connection-settings__run">
+              <span class="connection-settings__run-date">{{
+                run.started_at | date: 'short' : undefined : locale()
+              }}</span>
+              @if (run.status; as status) {
+                <span
+                  class="connection-settings__run-status"
+                  [class.connection-settings__run-status--failed]="status !== 'ok'"
+                  >{{ i18n.t(runStatusKeys[status]) }}</span
+                >
+                <span class="connection-settings__muted">
+                  @if (run.error_code !== null) {
+                    {{ i18n.t(runErrorKey(run)) }}
+                  } @else if (run.new_count === 0) {
+                    {{ i18n.t('bankConnections.runs.noChanges') }}
+                  } @else {
+                    {{ i18n.t('bankConnections.runs.newCount', { count: run.new_count }) }}
+                  }
+                </span>
+              } @else {
+                <span class="connection-settings__run-status">{{
+                  i18n.t('bankConnections.runs.status.running')
+                }}</span>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+
+  <section class="connection-settings__section" [attr.aria-labelledby]="removeId">
+    <h3 class="connection-settings__title" tabindex="-1" #removeHeading [id]="removeId">
+      {{ i18n.t('bankConnections.remove.title') }}
+    </h3>
+    <p class="app-dialog__hint">{{ i18n.t('bankConnections.remove.explanation') }}</p>
+    @if (removeFailure(); as problem) {
+      <p class="app-form__notice app-form__notice--danger" role="alert">
+        {{ i18n.t(problem.key) }}
+      </p>
+    }
+    <div class="connection-settings__actions">
+      @if (confirmingRemove()) {
+        <p class="connection-settings__confirm" role="status">
+          {{ i18n.t('bankConnections.remove.confirm', { bank: connection().bank_name }) }}
+        </p>
+        <button
+          type="button"
+          class="app-dialog__button"
+          [disabled]="removing()"
+          (click)="cancelRemove()"
+        >
+          {{ i18n.t('bankConnections.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="app-dialog__button connection-settings__remove"
+          [disabled]="removing()"
+          (click)="remove()"
+        >
+          {{ i18n.t('bankConnections.remove.confirmButton') }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="app-dialog__button connection-settings__remove"
+          (click)="askRemove()"
+        >
+          {{ i18n.t('bankConnections.remove.button') }}
+        </button>
+      }
+    </div>
+  </section>
+</div>

@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import type { DatePresetList, TableDensities } from '@malva/shared/contracts/user-settings';
@@ -27,7 +27,24 @@ import type {
   StatementPreviewResponse,
 } from '@malva/shared/contracts/statements';
 import type { AccountRow, AccountTypeUpdateRequest } from '@malva/shared/contracts/accounts';
-import type { BankConnection } from '@malva/shared/contracts/bank-connections';
+import type {
+  BankAccountLinksRequest,
+  BankAccountProposal,
+  BankConnection,
+  BankConnectionPinRequest,
+  BankConnectionSettingsRequest,
+  BankConnectionSetupCompleteRequest,
+  BankConnectionSetupCompleteResponse,
+  BankConnectionSetupStartRequest,
+  BankConnectionSetupState,
+  BankDirectoryEntry,
+  ConnectionSyncState,
+  SyncNowRequest,
+  SyncRun,
+  TanAnswerRequest,
+  TanMethodChoiceRequest,
+  TanMethodOption,
+} from '@malva/shared/contracts/bank-connections';
 import type {
   CategoryCreateRequest,
   CategoryRow,
@@ -80,6 +97,114 @@ export class ApiService {
 
   getBankConnections(): Observable<BankConnection[]> {
     return this.http.get<BankConnection[]>('/api/bank-connections');
+  }
+
+  // --- Bank connections: every failure carries a `BankConnectionError` body. -----------------
+
+  /** The bank directory: name, BLZ or BIC search. */
+  searchBanks(query: string): Observable<BankDirectoryEntry[]> {
+    return this.http.get<BankDirectoryEntry[]>('/api/banks', {
+      params: new HttpParams().set('q', query),
+    });
+  }
+
+  /** Starts a setup session; the PIN stays in server memory only. `409` `busy`, `demo-mode`. */
+  startBankSetup(request: BankConnectionSetupStartRequest): Observable<BankConnectionSetupState> {
+    return this.http.post<BankConnectionSetupState>('/api/bank-connections/setup', request);
+  }
+
+  /** The current setup state; polled while it is `connecting`. `404` `no-setup`. */
+  getBankSetup(): Observable<BankConnectionSetupState> {
+    return this.http.get<BankConnectionSetupState>('/api/bank-connections/setup');
+  }
+
+  chooseBankSetupTanMethod(request: TanMethodChoiceRequest): Observable<BankConnectionSetupState> {
+    return this.http.post<BankConnectionSetupState>(
+      '/api/bank-connections/setup/tan-method',
+      request,
+    );
+  }
+
+  /** Answers the setup's TAN challenge; an empty body confirms a decoupled approval. */
+  answerBankSetupTan(request: TanAnswerRequest): Observable<BankConnectionSetupState> {
+    return this.http.post<BankConnectionSetupState>('/api/bank-connections/setup/tan', request);
+  }
+
+  /** Saves the connection and its links and starts the first sync; answers `201`. */
+  completeBankSetup(
+    request: BankConnectionSetupCompleteRequest,
+  ): Observable<BankConnectionSetupCompleteResponse> {
+    return this.http.post<BankConnectionSetupCompleteResponse>(
+      '/api/bank-connections/setup/complete',
+      request,
+    );
+  }
+
+  /** Cancels the setup session; answers `204`. */
+  cancelBankSetup(): Observable<void> {
+    return this.http.delete<void>('/api/bank-connections/setup');
+  }
+
+  getBankConnectionTanMethods(id: number): Observable<TanMethodOption[]> {
+    return this.http.get<TanMethodOption[]>(`/api/bank-connections/${id}/tan-methods`);
+  }
+
+  /** Answers the updated connection; `409` `conflict` when `request.expected` is stale. */
+  updateBankConnectionSettings(
+    id: number,
+    request: BankConnectionSettingsRequest,
+  ): Observable<BankConnection> {
+    return this.http.put<BankConnection>(`/api/bank-connections/${id}/settings`, request);
+  }
+
+  /** Stores a new PIN, encrypted; answers `204`. */
+  setBankConnectionPin(id: number, request: BankConnectionPinRequest): Observable<void> {
+    return this.http.put<void>(`/api/bank-connections/${id}/pin`, request);
+  }
+
+  /** Forgets the stored PIN; the interval becomes `off`. Answers `204`. */
+  forgetBankConnectionPin(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/bank-connections/${id}/pin`);
+  }
+
+  getBankConnectionAccounts(id: number): Observable<BankAccountProposal[]> {
+    return this.http.get<BankAccountProposal[]>(`/api/bank-connections/${id}/accounts`);
+  }
+
+  /** Replaces the connection's links; answers `204`. */
+  updateBankConnectionAccounts(id: number, request: BankAccountLinksRequest): Observable<void> {
+    return this.http.put<void>(`/api/bank-connections/${id}/accounts`, request);
+  }
+
+  /**
+   * "Sync now"; answers `202` once the run started (follow it with `getBankConnectionSync`).
+   * `409` `busy`, `400` `pin-required`.
+   */
+  syncBankConnection(id: number, request: SyncNowRequest): Observable<void> {
+    return this.http
+      .post<unknown>(`/api/bank-connections/${id}/sync`, request)
+      .pipe(map((): void => undefined));
+  }
+
+  getBankConnectionSync(id: number): Observable<ConnectionSyncState> {
+    return this.http.get<ConnectionSyncState>(`/api/bank-connections/${id}/sync`);
+  }
+
+  /** Answers the running sync's TAN challenge; an empty body confirms a decoupled approval. */
+  answerBankConnectionSyncTan(
+    id: number,
+    request: TanAnswerRequest,
+  ): Observable<ConnectionSyncState> {
+    return this.http.post<ConnectionSyncState>(`/api/bank-connections/${id}/sync/tan`, request);
+  }
+
+  getBankConnectionRuns(id: number): Observable<SyncRun[]> {
+    return this.http.get<SyncRun[]>(`/api/bank-connections/${id}/runs`);
+  }
+
+  /** Removes the login, PIN and history; the accounts stay. Answers `204`. */
+  deleteBankConnection(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/bank-connections/${id}`);
   }
 
   /** `409` when the account's type is no longer `request.expected`. */
