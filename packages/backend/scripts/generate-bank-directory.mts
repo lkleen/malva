@@ -1,5 +1,5 @@
 /**
- * Generates `src/banks/bank-directory.json` from the Bundesbank's BLZ file ("Bankleitzahlendateien",
+ * Generates `src/banks/bundesbank-banks.json` from the Bundesbank's BLZ file ("Bankleitzahlendateien",
  * the fixed-width text variant), which you download yourself from bundesbank.de. This script never
  * downloads anything.
  *
@@ -35,7 +35,7 @@ interface BankRecord {
 }
 
 const MIN_LINE_LENGTH = 150;
-const OUTPUT: URL = new URL('../src/banks/bank-directory.json', import.meta.url);
+const OUTPUT: URL = new URL('../src/banks/bundesbank-banks.json', import.meta.url);
 
 function field(line: string, from: number, to: number): string {
   return line.slice(from - 1, to).trim();
