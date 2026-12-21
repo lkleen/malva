@@ -51,7 +51,8 @@ Requirements (decided 2026-12-21, `log-consumer` skill §1):
 
 Stack: **VictoriaLogs** (store) + **Fluent Bit** (collector), only in `docker-compose.auth-demo.yml`
 behind the Compose profile `logs` (off by default; without it, stdout plus the size caps above
-apply unchanged). Skills: `victorialogs`, `victorialogs-query`, `fluent-bit`.
+apply unchanged). Skills: `victorialogs`, `victorialogs-query`, `fluent-bit`; analysing a trace:
+`log-trace-analysis` (with the store running; otherwise `docker compose logs app` and `jq`).
 
 | What                      | Value                                                                                                       | Set in                                                             |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
