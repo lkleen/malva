@@ -13,8 +13,18 @@
 # does. There is no way to reach the app except through Keycloak's login — see README.md for
 # how to prove that to yourself.
 # Log size cap for every service (see .claude/skills/logging-project): 5 × 10 MB per container.
-# Docker caps only size; the 14-day age limit is enforced on the host (README, "Logs").
+# Without the `logs` profile, Docker caps only size; the 14-day age limit is then enforced on the
+# host (README, "Logs"). The tag marks Malva's containers for the log collector.
 x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+    tag: 'malva/{{.Name}}'
+
+# The same cap without the tag, for the log services themselves: the collector must never collect
+# its own output.
+x-logging-uncollected: &uncollected-logging
   driver: json-file
   options:
     max-size: '10m'
@@ -147,6 +157,43 @@ services:
       - '127.0.0.1:8080:8080'
     networks:
       - internal
+
+  # Optional log consumer — `docker compose -f docker-compose.auth-demo.yml --profile logs up -d`.
+  # VictoriaLogs keeps 14 days, at most 50 MiB (.claude/skills/logging-project). No UI and no
+  # published port: query it from the internal network (README, "Logs").
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    logging: *uncollected-logging
+    restart: unless-stopped
+    profiles: ['logs']
+    command:
+      - -storageDataPath=/vlogs
+      - -retentionPeriod=14d
+      - -retention.maxDiskSpaceUsageBytes=50MiB
+    volumes:
+      - victorialogs-data:/vlogs
+    networks:
+      - internal
+
+  # Reads Malva's container logs from Docker's log files (read-only) — no Docker socket.
+  fluent-bit:
+    image: cr.fluentbit.io/fluent/fluent-bit:5.2.2
+    logging: *uncollected-logging
+    restart: unless-stopped
+    profiles: ['logs']
+    command: ['-c', '/fluent-bit/etc/fluent-bit.yaml']
+    depends_on:
+      - victorialogs
+    volumes:
+      - ./docker/fluent-bit/fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - fluent-bit-state:/fluent-bit/state
+    networks:
+      - internal
+
+volumes:
+  victorialogs-data:
+  fluent-bit-state:
 
 networks:
   internal:

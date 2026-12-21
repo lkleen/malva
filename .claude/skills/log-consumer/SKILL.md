@@ -23,7 +23,10 @@ missing). Do not invent values.
 3. **Volume per day** (helper below).
 4. **Weight budget**: RAM, CPU and number of containers the host can spare.
 5. **Licence constraints** (e.g. no AGPL, OSI-approved only).
-6. **UI needed**: search only, dashboards, alerting.
+6. **UI needed**: none, search only, dashboards, alerting. "None" is a valid answer: the store is
+   then queried through its HTTP API or CLI, e.g. by a log-analysis skill that follows a
+   `traceId` across services. The store must then offer a documented query API, and the UI
+   authentication question does not apply.
 7. **UI authentication**: it must sit behind the project's auth proxy; no own published port
    where the project forbids it.
 8. **Host access**: is mounting the Docker socket acceptable (default: no)?

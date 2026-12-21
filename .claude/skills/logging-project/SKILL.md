@@ -1,6 +1,6 @@
 ---
 name: logging-project
-description: Malva logging configuration — storage location, retention (14 days) and size cap (50 MB) per run mode (Docker Compose, launcher, start:local), log level, redact list, and the log-consumer setup (none yet). Use when changing Malva's log storage, retention, levels, redaction or log consumer.
+description: Malva logging configuration — storage location, retention (14 days) and size cap (50 MB) per run mode (Docker Compose, launcher, start:local), log level, redact list, and the optional log consumer (VictoriaLogs + Fluent Bit, Compose profile `logs`). Use when changing Malva's log storage, retention, levels, redaction or log consumer.
 ---
 
 # Logging — Malva
@@ -36,6 +36,38 @@ minimisation). 50 MB is ample for a single-user app at `info` level.
 
 ## Log consumer (optional)
 
-None yet — logs go to stdout plus the size caps above. Choosing one (e.g. as a Compose profile) is
-a follow-up driven by the `log-consumer` skill; the UI must sit behind the fronting proxy, since
-the app's Compose files publish no port except the proxy's.
+Requirements (decided 2026-12-21, `log-consumer` skill §1):
+
+| Requirement | Value                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| Retention   | 14 days                                                                                  |
+| Size cap    | 50 MB                                                                                    |
+| Volume      | ~1 MB/day (≈ 2,000 requests × 1 line × ~400 B), so ~14 MB over the retention             |
+| Weight      | Minimal: at most 2 extra containers, ~200 MB RAM                                         |
+| Licences    | Any OSI licence                                                                          |
+| UI          | None: queried over the store's HTTP API (by a person with curl, or a log-analysis skill) |
+| Host access | No Docker socket                                                                         |
+| Later needs | Logs only                                                                                |
+
+Stack: **VictoriaLogs** (store) + **Fluent Bit** (collector), only in `docker-compose.auth-demo.yml`
+behind the Compose profile `logs` (off by default; without it, stdout plus the size caps above
+apply unchanged). Skills: `victorialogs`, `victorialogs-query`, `fluent-bit`.
+
+| What                      | Value                                                                                                       | Set in                                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Store retention, disk cap | `-retentionPeriod=14d`, `-retention.maxDiskSpaceUsageBytes=50MiB`                                           | `victorialogs` service `command` in `docker-compose.auth-demo.yml` |
+| Store data                | named volume `victorialogs-data`                                                                            | Compose file                                                       |
+| Store address             | `http://victorialogs:9428` on network `malva_auth_demo_internal`, no published port                         | Compose file                                                       |
+| Collected containers      | those whose log tag starts with `malva/` (`x-logging` anchor); the log services use `x-logging-uncollected` | Compose file; `grep` filter in `docker/fluent-bit/fluent-bit.yaml` |
+| Collector config          | tails `/var/lib/docker/containers` read-only; stream field `container`                                      | `docker/fluent-bit/fluent-bit.yaml`                                |
+
+Even with the store, the container logs themselves keep the size caps above; the store does not
+replace the host's age limit for them.
+
+Query example (trace of one request):
+
+```bash
+docker run --rm --network malva_auth_demo_internal curlimages/curl:8.11.1 -s \
+  --data-urlencode 'query=_time:1d traceId:"<traceId>"' \
+  'http://victorialogs:9428/select/logsql/query' | jq -c '{_time, container, level, _msg}'
+```

@@ -1,0 +1,56 @@
+# Log collector for the `logs` profile of docker-compose.auth-demo.yml (see
+# .claude/skills/logging-project and the fluent-bit skill). Reads the json-file logs of Malva's
+# containers from a read-only mount — no Docker socket — and ships them to VictoriaLogs.
+service:
+  flush: 1
+  log_level: warn
+parsers:
+  # The backend writes one JSON object per line (time, level, traceId, msg).
+  - name: app_json
+    format: json
+  # Every other line (Postgres, Keycloak, Caddy, ...): the text without its trailing newline.
+  - name: plain_text
+    format: regex
+    regex: '^(?<msg>.*?)\s*$'
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/lib/docker/containers/*/*-json.log
+      multiline.parser: docker
+      db: /fluent-bit/state/tail.db
+      read_from_head: true
+      # Look for new containers' log files every 10 s (default 60 s).
+      refresh_interval: 10
+      tag: docker
+  filters:
+    # The mount shows every container of the host: keep only Malva's, which carry the log tag
+    # `malva/<container>` (x-logging in the Compose file). Fluent Bit and VictoriaLogs have no
+    # tag, so their own output is never collected.
+    - name: grep
+      match: docker
+      regex: $attrs['tag'] ^malva/
+    - name: nest
+      match: docker
+      operation: lift
+      nested_under: attrs
+    - name: modify
+      match: docker
+      rename: tag container
+    - name: parser
+      match: docker
+      key_name: log
+      parser: app_json
+      reserve_data: on
+    - name: parser
+      match: docker
+      key_name: log
+      parser: plain_text
+      reserve_data: on
+  outputs:
+    - name: http
+      match: docker
+      host: victorialogs
+      port: 9428
+      uri: /insert/jsonline?_stream_fields=container&_msg_field=msg&_time_field=time
+      format: json_lines
+      json_date_key: false

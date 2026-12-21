@@ -271,11 +271,11 @@ The backend writes one JSON line per event to stdout, each with an ISO timestamp
 and the backend lines of the same request share one `traceId`. PINs, TANs, secrets and request
 bodies are never logged. Logs are kept for **14 days** and capped at **50 MB**:
 
-| How Malva runs           | Where the logs are                                     | Limits                                                          |
-| ------------------------ | ------------------------------------------------------ | --------------------------------------------------------------- |
-| Docker Compose           | Docker's `json-file` log of each container             | 5 × 10 MB per container (Compose `x-logging`); age: see below   |
-| Launcher (`start.sh`)    | `<data dir>/logs/malva-YYYY-MM-DD.log`, plus terminal  | 14 days, 50 MB in total, pruned by the launcher                 |
-| `pnpm start:local` (dev) | Terminal only, pretty-printed                          | Not stored                                                      |
+| How Malva runs           | Where the logs are                                    | Limits                                                        |
+| ------------------------ | ----------------------------------------------------- | ------------------------------------------------------------- |
+| Docker Compose           | Docker's `json-file` log of each container            | 5 × 10 MB per container (Compose `x-logging`); age: see below |
+| Launcher (`start.sh`)    | `<data dir>/logs/malva-YYYY-MM-DD.log`, plus terminal | 14 days, 50 MB in total, pruned by the launcher               |
+| `pnpm start:local` (dev) | Terminal only, pretty-printed                         | Not stored                                                    |
 
 Docker's `json-file` driver caps size but not age: on a quiet installation 50 MB can hold more
 than 14 days. To enforce the 14 days on a systemd host, set the Compose `x-logging` anchor to
@@ -289,6 +289,20 @@ SystemMaxUse=500M
 ```
 
 (`SystemMaxUse` caps the whole host journal; size it for everything else the host logs.)
+
+**Optional log store.** The `logs` profile of `docker-compose.auth-demo.yml` adds VictoriaLogs
+(keeps 14 days, at most 50 MiB) and Fluent Bit, which reads Malva's container logs from Docker's
+log files (read-only; no Docker socket). Neither has a UI or a published port; query the store from
+the internal network, e.g. every line of one request:
+
+```bash
+docker compose -f docker-compose.auth-demo.yml --profile logs up -d
+docker run --rm --network malva_auth_demo_internal curlimages/curl:8.11.1 -s \
+  --data-urlencode 'query=_time:1d traceId:"<traceId>"' \
+  'http://victorialogs:9428/select/logsql/query'
+```
+
+The `traceId` is in the `traceparent` response header of every API call (its second field).
 
 ### Continuous integration
 

@@ -725,6 +725,10 @@ Table density tab and its demo table were removed; density is chosen in each pag
   `X-Internal-Auth-Secret` headers, and `pin`/`tan`/`password`/`credentialsKey` fields (redacted).
 - **Storage and retention** per run mode (14 days, 50 MB): `.claude/skills/logging-project` and
   the README section "Logs".
+- **Optional log store** (Compose profile `logs` in `docker-compose.auth-demo.yml`): Fluent Bit
+  reads the containers' Docker log files read-only (no Docker socket) and ships them to
+  VictoriaLogs on the internal network; no UI, no published port, queried by `traceId` over its
+  HTTP API.
 
 ## Local development
 
