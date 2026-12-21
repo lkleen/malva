@@ -1,13 +1,86 @@
-:host {
-  display: block;
-}
-
 .status-text {
   color: var(--text-muted);
 
   &--error {
     color: var(--color-danger);
   }
+}
+
+.account-group {
+  --account-group-title-color: var(--text-color);
+  --account-group-meta-color: var(--text-muted);
+  --account-group-chip-bg: var(--surface-border);
+  --account-group-chip-color: var(--text-muted);
+  --account-group-chip-radius: var(--radius-base);
+  --account-group-notice-bg: var(--color-danger-subtle);
+  --account-group-notice-color: var(--text-color);
+  --account-group-notice-radius: var(--radius-base);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.account-group__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.account-group__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account-group__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  color: var(--account-group-title-color);
+}
+
+.account-group__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--account-group-meta-color);
+}
+
+.account-group__chip {
+  padding: 0.125rem 0.65rem;
+  font-size: var(--text-sm);
+  background: var(--account-group-chip-bg);
+  color: var(--account-group-chip-color);
+  border-radius: var(--account-group-chip-radius);
+
+  &--ok {
+    --account-group-chip-bg: var(--color-accent-subtle);
+    --account-group-chip-color: var(--color-positive);
+  }
+
+  &--failed,
+  &--paused {
+    --account-group-chip-bg: var(--color-danger-subtle);
+    --account-group-chip-color: var(--color-danger);
+  }
+}
+
+.account-group__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  font-size: var(--text-sm);
+  background: var(--account-group-notice-bg);
+  color: var(--account-group-notice-color);
+  border-radius: var(--account-group-notice-radius);
 }
 
 .account-list {

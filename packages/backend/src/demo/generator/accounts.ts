@@ -104,6 +104,9 @@ export function buildAccounts(balances: FinalBalances): AccountRow[] {
       balance_date: balances.date,
       category: def.kategorie,
       type: def.type,
+      bank_connection_id: null,
+      bank_account_number: null,
+      bank_subaccount: null,
     };
   });
 }

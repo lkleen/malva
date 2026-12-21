@@ -59,6 +59,14 @@ describe('ApiService', () => {
     req.flush([]);
   });
 
+  it('requests /api/bank-connections', () => {
+    service.getBankConnections().subscribe();
+
+    const req = httpMock.expectOne('/api/bank-connections');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
   it('requests every transaction at once, without paging or filter params', () => {
     service.getTransactions().subscribe();
 

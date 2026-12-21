@@ -526,5 +526,19 @@
   "accounts.type.loan": "Loan",
   "accounts.type.other": "Other",
   "accounts.type.saveError": "The account type could not be saved. Please try again.",
-  "accounts.type.conflict": "The account type was changed elsewhere. The list now shows the current state."
+  "accounts.type.conflict": "The account type was changed elsewhere. The list now shows the current state.",
+  "accounts.connections.meta": "User ID {login} · Last synced {date} · Auto sync {interval}",
+  "accounts.connections.metaNever": "User ID {login} · Never synced · Auto sync {interval}",
+  "accounts.connections.interval.off": "off",
+  "accounts.connections.interval.6h": "every 6 h",
+  "accounts.connections.interval.daily": "daily",
+  "accounts.connections.interval.weekly": "weekly",
+  "accounts.connections.status.ok": "Up to date",
+  "accounts.connections.status.failed": "Sync failed",
+  "accounts.connections.status.paused": "Paused",
+  "accounts.connections.paused.tan": "The bank needs a new TAN",
+  "accounts.connections.paused.pin": "The bank rejected the PIN",
+  "accounts.connections.paused.explanation": "Automatic sync is paused until this is resolved.",
+  "accounts.connections.other.title": "Other accounts",
+  "accounts.connections.other.subtitle": "Not linked to a bank connection. Updated by CAMT upload or Hibiscus import."
 }

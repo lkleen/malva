@@ -63,6 +63,9 @@ describe('mapAccounts', () => {
         balance_date: '2026-03-31',
         category: 'Privat',
         type: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
       },
     ]);
   });

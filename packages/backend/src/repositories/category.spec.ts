@@ -92,6 +92,9 @@ describe('PostgresCategoryRepository', () => {
         balance: null,
         category: 'business',
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
 

@@ -5,6 +5,8 @@ import type { TaxTagRepository } from './tax-tag';
 import type { TransactionRepository } from './transaction';
 import type { CategoryRepository } from './category';
 import type { SettingRepository } from './setting';
+import type { BankConnectionRepository } from './bank-connection';
+import type { SyncRunRepository } from './sync-run';
 
 /**
  * Every repository the app works with, built once at startup for the configured data source
@@ -19,4 +21,6 @@ export interface Repositories {
   readonly taxSections: TaxSectionRepository;
   readonly taxTags: TaxTagRepository;
   readonly settings: SettingRepository;
+  readonly bankConnections: BankConnectionRepository;
+  readonly syncRuns: SyncRunRepository;
 }

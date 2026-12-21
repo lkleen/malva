@@ -526,5 +526,19 @@
   "accounts.type.loan": "Kredit",
   "accounts.type.other": "Sonstiges",
   "accounts.type.saveError": "Die Kontoart konnte nicht gespeichert werden. Bitte versuche es erneut.",
-  "accounts.type.conflict": "Die Kontoart wurde an anderer Stelle geändert. Die Liste zeigt jetzt den aktuellen Stand."
+  "accounts.type.conflict": "Die Kontoart wurde an anderer Stelle geändert. Die Liste zeigt jetzt den aktuellen Stand.",
+  "accounts.connections.meta": "Benutzerkennung {login} · Zuletzt abgerufen {date} · Automatischer Abruf {interval}",
+  "accounts.connections.metaNever": "Benutzerkennung {login} · Noch nie abgerufen · Automatischer Abruf {interval}",
+  "accounts.connections.interval.off": "aus",
+  "accounts.connections.interval.6h": "alle 6 Std.",
+  "accounts.connections.interval.daily": "täglich",
+  "accounts.connections.interval.weekly": "wöchentlich",
+  "accounts.connections.status.ok": "Aktuell",
+  "accounts.connections.status.failed": "Abruf fehlgeschlagen",
+  "accounts.connections.status.paused": "Pausiert",
+  "accounts.connections.paused.tan": "Die Bank verlangt eine neue TAN",
+  "accounts.connections.paused.pin": "Die Bank hat die PIN abgelehnt",
+  "accounts.connections.paused.explanation": "Der automatische Abruf ist pausiert, bis das behoben ist.",
+  "accounts.connections.other.title": "Weitere Konten",
+  "accounts.connections.other.subtitle": "Nicht mit einer Bankverbindung verknüpft. Wird per CAMT-Upload oder Hibiscus-Import aktualisiert."
 }

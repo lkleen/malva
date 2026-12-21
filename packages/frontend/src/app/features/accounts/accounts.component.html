@@ -10,58 +10,122 @@
   @if (typeMessage(); as message) {
     <p class="status-text status-text--error" role="alert">{{ i18n.t(message) }}</p>
   }
-  <ul class="account-list">
-    @for (account of accounts(); track account.id) {
-      <li class="account-card">
-        <div class="account-card__main">
-          <span class="account-card__name">{{ accountLabel(account) }}</span>
-          @if (account.iban) {
-            <span class="account-card__iban">{{ account.iban }}</span>
-          }
-        </div>
-        <select
-          class="account-card__type"
-          [attr.aria-label]="i18n.t('accounts.type.label', { account: accountLabel(account) })"
-          [disabled]="savingIds().has(account.id)"
-          (change)="changeType(account, $event)"
-        >
-          <option [value]="unset" [selected]="account.type === null">
-            {{ i18n.t('accounts.type.unset') }}
-          </option>
-          @for (type of accountTypes; track type) {
-            <option [value]="type" [selected]="account.type === type">
-              {{ i18n.t(typeLabelKeys[type]) }}
-            </option>
-          }
-        </select>
-        <div class="account-card__balance">
-          @if (account.balance !== null) {
-            <span
-              class="account-card__amount"
-              [class.account-card__amount--negative]="account.balance < 0"
-              [class.account-card__amount--positive]="account.balance > 0"
-            >
-              <span class="account-card__amount-signed">{{
-                account.balance | number: '1.2-2' : locale()
-              }}</span>
-              <span class="account-card__amount-paren">{{
-                (account.balance < 0 ? -account.balance : account.balance)
-                  | number: '1.2-2' : locale()
-              }}</span>
-              {{ account.currency }}
-            </span>
+  @for (group of groups(); track group.connection?.id ?? 'other'; let index = $index) {
+    <section
+      class="account-group"
+      [attr.aria-labelledby]="hasHeaders() ? 'account-group-' + index : null"
+    >
+      @if (hasHeaders()) {
+        <header class="account-group__header">
+          @if (group.connection; as connection) {
+            <div class="account-group__heading">
+              <h2 class="account-group__title" [id]="'account-group-' + index">
+                {{ connection.bank_name }}
+              </h2>
+              @if (connection.paused_reason) {
+                <span class="account-group__chip account-group__chip--paused">{{
+                  i18n.t('accounts.connections.status.paused')
+                }}</span>
+              } @else if (connection.last_sync_status === 'ok') {
+                <span class="account-group__chip account-group__chip--ok">{{
+                  i18n.t('accounts.connections.status.ok')
+                }}</span>
+              } @else if (connection.last_sync_status === 'failed') {
+                <span class="account-group__chip account-group__chip--failed">{{
+                  i18n.t('accounts.connections.status.failed')
+                }}</span>
+              }
+            </div>
+            <p class="account-group__meta">
+              @if (connection.last_sync_at; as syncedAt) {
+                {{
+                  i18n.t('accounts.connections.meta', {
+                    login: connection.login_name,
+                    date: (syncedAt | date: 'medium' : undefined : locale()) ?? '',
+                    interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
+                  })
+                }}
+              } @else {
+                {{
+                  i18n.t('accounts.connections.metaNever', {
+                    login: connection.login_name,
+                    interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
+                  })
+                }}
+              }
+            </p>
+            @if (connection.paused_reason; as reason) {
+              <div class="account-group__notice">
+                <strong class="account-group__notice-title">{{
+                  i18n.t(pauseLabelKeys[reason])
+                }}</strong>
+                <span>{{ i18n.t('accounts.connections.paused.explanation') }}</span>
+              </div>
+            }
           } @else {
-            <span class="account-card__amount account-card__amount--unknown">—</span>
+            <h2 class="account-group__title" [id]="'account-group-' + index">
+              {{ i18n.t('accounts.connections.other.title') }}
+            </h2>
+            <p class="account-group__meta">
+              {{ i18n.t('accounts.connections.other.subtitle') }}
+            </p>
           }
-          @if (account.balance_date) {
-            <span class="account-card__date">{{
-              i18n.t('accounts.balanceDate', {
-                date: (account.balance_date | date: 'mediumDate' : undefined : locale()) ?? '',
-              })
-            }}</span>
-          }
-        </div>
-      </li>
-    }
-  </ul>
+        </header>
+      }
+      <ul class="account-list">
+        @for (account of group.accounts; track account.id) {
+          <li class="account-card">
+            <div class="account-card__main">
+              <span class="account-card__name">{{ accountLabel(account) }}</span>
+              @if (account.iban) {
+                <span class="account-card__iban">{{ account.iban }}</span>
+              }
+            </div>
+            <select
+              class="account-card__type"
+              [attr.aria-label]="i18n.t('accounts.type.label', { account: accountLabel(account) })"
+              [disabled]="savingIds().has(account.id)"
+              (change)="changeType(account, $event)"
+            >
+              <option [value]="unset" [selected]="account.type === null">
+                {{ i18n.t('accounts.type.unset') }}
+              </option>
+              @for (type of accountTypes; track type) {
+                <option [value]="type" [selected]="account.type === type">
+                  {{ i18n.t(typeLabelKeys[type]) }}
+                </option>
+              }
+            </select>
+            <div class="account-card__balance">
+              @if (account.balance !== null) {
+                <span
+                  class="account-card__amount"
+                  [class.account-card__amount--negative]="account.balance < 0"
+                  [class.account-card__amount--positive]="account.balance > 0"
+                >
+                  <span class="account-card__amount-signed">{{
+                    account.balance | number: '1.2-2' : locale()
+                  }}</span>
+                  <span class="account-card__amount-paren">{{
+                    (account.balance < 0 ? -account.balance : account.balance)
+                      | number: '1.2-2' : locale()
+                  }}</span>
+                  {{ account.currency }}
+                </span>
+              } @else {
+                <span class="account-card__amount account-card__amount--unknown">—</span>
+              }
+              @if (account.balance_date) {
+                <span class="account-card__date">{{
+                  i18n.t('accounts.balanceDate', {
+                    date: (account.balance_date | date: 'mediumDate' : undefined : locale()) ?? '',
+                  })
+                }}</span>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  }
 }

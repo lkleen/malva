@@ -6,7 +6,7 @@ const KEY_BYTES = 32;
 /** 96-bit IV, the size GCM is specified for; a fresh one for every encryption. */
 const IV_BYTES = 12;
 
-/** A secret as stored in `hf_bank_connection.pin_ciphertext` / `pin_iv` / `pin_tag`. */
+/** A secret as stored in ciphertext / IV / tag columns, e.g. `bank_connections.pin_*`. */
 export interface EncryptedSecret {
   readonly ciphertext: Buffer;
   readonly iv: Buffer;
@@ -14,8 +14,8 @@ export interface EncryptedSecret {
 }
 
 /**
- * AES-256-GCM encryption of the bank PINs with the `BANK_CREDENTIALS_KEY`. The plaintext never
- * leaves this class except as the return value of `decrypt`, which only the FinTS session uses.
+ * AES-256-GCM encryption of users' database passwords and bank PINs with the `CREDENTIALS_KEY`.
+ * The plaintext never leaves this class except as the return value of `decrypt`.
  */
 export class CredentialCrypto {
   private readonly key: Buffer;

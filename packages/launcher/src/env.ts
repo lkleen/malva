@@ -5,6 +5,8 @@ export interface BackendEnvParams {
   dataDir: string;
   backendPort: number;
   proxySecret: string;
+  /** Required for `local`: encrypts the bank PINs. Not passed for `demo`. */
+  credentialsKey?: string;
 }
 
 export const LOCAL_USER = 'local@localhost';
@@ -39,7 +41,10 @@ export function buildBackendEnv(
   env['ALLOWED_USERS'] = LOCAL_USER;
   env['INTERNAL_PROXY_SECRET'] = params.proxySecret;
   if (params.mode === 'local') {
+    if (params.credentialsKey === undefined)
+      throw new Error('credentialsKey is required for local');
     env['LOCAL_DB_DIR'] = params.dataDir;
+    env['CREDENTIALS_KEY'] = params.credentialsKey;
   }
   return env;
 }

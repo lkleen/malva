@@ -27,6 +27,7 @@ import type {
   StatementPreviewResponse,
 } from '@malva/shared/contracts/statements';
 import type { AccountRow, AccountTypeUpdateRequest } from '@malva/shared/contracts/accounts';
+import type { BankConnection } from '@malva/shared/contracts/bank-connections';
 import type {
   CategoryCreateRequest,
   CategoryRow,
@@ -75,6 +76,10 @@ export class ApiService {
 
   getAccounts(): Observable<AccountRow[]> {
     return this.http.get<AccountRow[]>('/api/accounts');
+  }
+
+  getBankConnections(): Observable<BankConnection[]> {
+    return this.http.get<BankConnection[]>('/api/bank-connections');
   }
 
   /** `409` when the account's type is no longer `request.expected`. */

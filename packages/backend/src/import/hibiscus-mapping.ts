@@ -159,6 +159,10 @@ export function mapAccounts(rows: readonly HibiscusKontoRow[]): AccountRow[] {
     category: row.kategorie,
     // Hibiscus has no account type; the user chooses one in Malva.
     type: null,
+    // Not linked to a bank connection yet; Hibiscus does not know Malva's connections.
+    bank_connection_id: null,
+    bank_account_number: null,
+    bank_subaccount: null,
   }));
 }
 

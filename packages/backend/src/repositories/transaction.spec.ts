@@ -24,6 +24,9 @@ describe('PostgresTransactionRepository', () => {
       balance: null,
       category: null,
       balance_date: null,
+      bank_connection_id: null,
+      bank_account_number: null,
+      bank_subaccount: null,
       type: null,
     });
   });

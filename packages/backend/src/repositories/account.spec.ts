@@ -27,6 +27,9 @@ describe('PostgresAccountRepository', () => {
         balance: 100.5,
         category: null,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
       await seedAccount(db, {
@@ -39,6 +42,9 @@ describe('PostgresAccountRepository', () => {
         balance: 500.25,
         category: 'personal',
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
       await seedAccount(db, {
@@ -51,6 +57,9 @@ describe('PostgresAccountRepository', () => {
         balance: null,
         category: null,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
       await seedAccount(db, {
@@ -63,6 +72,9 @@ describe('PostgresAccountRepository', () => {
         balance: null,
         category: null,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
 
@@ -87,6 +99,9 @@ describe('PostgresAccountRepository', () => {
         balance: 1234.56,
         category: 'business',
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
 
@@ -102,6 +117,9 @@ describe('PostgresAccountRepository', () => {
         currency: 'GBP',
         balance: 1234.56,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
         category: 'business',
       });
@@ -118,6 +136,9 @@ describe('PostgresAccountRepository', () => {
         balance: 999.99,
         category: null,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       });
 
@@ -144,6 +165,9 @@ describe('PostgresAccountRepository', () => {
       balance: null,
       category: null,
       balance_date: null,
+      bank_connection_id: null,
+      bank_account_number: null,
+      bank_subaccount: null,
       type: null,
     };
 

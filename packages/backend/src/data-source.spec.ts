@@ -69,6 +69,9 @@ const dataset: DemoDataset = {
       balance: 100,
       category: null,
       balance_date: null,
+      bank_connection_id: null,
+      bank_account_number: null,
+      bank_subaccount: null,
       type: null,
     },
   ],
@@ -158,6 +161,7 @@ describe('createDataSource with the local database', () => {
     DATA_SOURCE: 'local',
     ALLOWED_USERS: ['alice@example.com'],
     LOCAL_DB_DIR: dbDir,
+    CREDENTIALS_KEY: Buffer.alloc(32, 7),
   });
 
   it('opens the folder, migrates it and keeps the data across restarts', async () => {

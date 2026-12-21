@@ -16,7 +16,7 @@ export class PostgresAccountRepository implements AccountRepository {
   async list(): Promise<AccountRow[]> {
     const db = getDb();
     const rows = await db.query<AccountRow>(
-      `SELECT id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type
+      `SELECT id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type, bank_connection_id, bank_account_number, bank_subaccount
        FROM accounts
        ORDER BY label NULLS LAST, id`,
     );

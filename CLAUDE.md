@@ -66,10 +66,15 @@ In addition to `@../claude-config/checklist.md`:
 - **License is AGPL-3.0-only.** Only dependencies compatible with it (permissive, LGPL, GPL-3.0)
   may be added. Code ported from Hibiscus keeps its GPL-2.0-or-later SPDX header and copyright
   line.
-- **The bank sync is read-only.** (It is removed for now and comes back on CAMT.) It fetches
-  statements and balances, nothing else. Never add anything that sends an order to the bank
-  (transfers, standing orders, direct debits, scheduled orders); payments belong to a separate
+- **The bank sync is part of Malva, and it is read-only.** CAMT upload is in; the FinTS sync with
+  bank connections in the Accounts view is being built (`docs/plans/20261219-bank-connections-implementing.md`).
+  It fetches statements and balances, nothing else. Never add anything that sends an order to the
+  bank (transfers, standing orders, direct debits, scheduled orders); payments belong to a separate
   fork. See `docs/architecture.md#bank-sync`.
+- **Banking credentials never leave the backend.** The PIN is stored only AES-256-GCM encrypted
+  (`CREDENTIALS_KEY`), never returned by the API, never logged; TANs and photoTAN images live in
+  memory only. The FinTS product ID stays out of git, docs, tests and logs (see README.md,
+  "FinTS product ID").
 - **Never weaken the auth contract.** The backend must refuse every request without both a valid
   identity header and a matching `INTERNAL_PROXY_SECRET`, unconditionally — no `APP_ENV` (or any
   other) flag may add a bypass. See `docs/architecture.md#authentication`.

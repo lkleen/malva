@@ -29,6 +29,20 @@ const AllowedDbHostSchema = z
   );
 
 /**
+ * The server key (AES-256-GCM): base64 of exactly 32 bytes (`openssl rand -base64 32`). Shared by
+ * `postgres` (encrypts the users' database passwords) and `local` (encrypts the bank PINs; the
+ * launcher creates it). Losing it means re-entering every stored password and PIN.
+ */
+const CredentialsKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'CREDENTIALS_KEY must be base64')
+  .transform((value: string): Buffer => Buffer.from(value, 'base64'))
+  .refine(
+    (key: Buffer): boolean => key.length === 32,
+    'CREDENTIALS_KEY must decode to exactly 32 bytes',
+  );
+
+/**
  * The values every data source needs.
  *
  * Note: `INTERNAL_PROXY_SECRET` is validated here, but the *header name* it arrives on
@@ -94,27 +108,18 @@ const PostgresConfigSchema = CommonConfigSchema.extend({
         .filter((entry: string): boolean => entry.length > 0),
     )
     .pipe(z.array(AllowedDbHostSchema).min(1, 'ALLOWED_DB_HOSTS must contain at least one host')),
-  /**
-   * The server key (AES-256-GCM) that encrypts database passwords at rest: base64 of exactly 32
-   * bytes (`openssl rand -base64 32`). Losing it means re-entering every password.
-   */
-  CREDENTIALS_KEY: z
-    .string()
-    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'CREDENTIALS_KEY must be base64')
-    .transform((value: string): Buffer => Buffer.from(value, 'base64'))
-    .refine(
-      (key: Buffer): boolean => key.length === 32,
-      'CREDENTIALS_KEY must decode to exactly 32 bytes',
-    ),
+  CREDENTIALS_KEY: CredentialsKeySchema,
 });
 
 /**
  * `DATA_SOURCE=local`: one embedded PGlite database in a local folder. Exactly one user is
- * allowed; no server key needed (no passwords to encrypt).
+ * allowed. The server key encrypts the bank PINs.
  */
 const LocalConfigSchema = CommonConfigSchema.extend({
   DATA_SOURCE: z.literal('local'),
   LOCAL_DB_DIR: z.string().min(1, 'LOCAL_DB_DIR is required'),
+  /** Encrypts the bank PINs. The launcher creates it in its data folder. */
+  CREDENTIALS_KEY: CredentialsKeySchema,
 });
 
 /** `DATA_SOURCE=demo`: the bundled demo data in memory; no database is configured or reached. */

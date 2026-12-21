@@ -27,6 +27,14 @@ export interface AccountRow {
    * one (banks often report no usable type), but only the user sets it.
    */
   type: AccountType | null;
+  /** The bank connection this account syncs through; `null` = not linked ("Other accounts"). */
+  bank_connection_id: number | null;
+  /**
+   * The bank's own identity of the account at that connection (FinTS account number and
+   * sub-account), also for accounts without an IBAN such as credit cards. `null` when not linked.
+   */
+  bank_account_number: string | null;
+  bank_subaccount: string | null;
 }
 
 /** The kinds of account the user can choose from. */

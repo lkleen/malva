@@ -30,9 +30,9 @@ export interface DataSourceParts {
   readonly repositories: Repositories;
   readonly databases: UserDatabases;
   /**
-   * The server key instance (`CREDENTIALS_KEY`) that encrypts the users' database passwords. With
-   * local/demo data nothing is ever encrypted (the settings cannot be saved), so it holds a random
-   * key that lives only as long as the process.
+   * The server key instance (`CREDENTIALS_KEY`): it encrypts the users' database passwords
+   * (`postgres`) and the stored bank PINs (`postgres`, `local`). Demo data stores neither, so there
+   * it holds a random key that lives only as long as the process.
    */
   readonly crypto: CredentialCrypto;
   /** For `/api/user/database`: the hosts users may name; none with local/demo data. */
@@ -73,7 +73,7 @@ class NoAppUserRepository implements AppUserRepository {
   }
 }
 
-/** The process-lifetime key of local/demo mode, where nothing is encrypted. */
+/** The process-lifetime key of demo mode, where nothing is encrypted. */
 function throwawayCrypto(): CredentialCrypto {
   return new CredentialCrypto(randomBytes(32));
 }
@@ -128,7 +128,7 @@ async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
   return {
     repositories: createRepositories(new NoAppUserRepository('local')),
     databases: await LocalUserDatabases.open(config.LOCAL_DB_DIR, allowedUser),
-    crypto: throwawayCrypto(),
+    crypto: new CredentialCrypto(config.CREDENTIALS_KEY),
     allowedDbHosts: [],
     testDatabase: refuseTest('in local mode'),
   };

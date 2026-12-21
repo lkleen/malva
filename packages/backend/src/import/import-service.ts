@@ -59,6 +59,9 @@ const ACCOUNT_COLUMNS: readonly (keyof AccountRow)[] = [
   'balance_date',
   'category',
   'type',
+  'bank_connection_id',
+  'bank_account_number',
+  'bank_subaccount',
 ];
 
 /** `parent_id` is set in a second pass, so the insert order does not matter. */

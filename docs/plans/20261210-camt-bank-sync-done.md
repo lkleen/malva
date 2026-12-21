@@ -1,6 +1,8 @@
 # CAMT bank sync — statement upload first, FinTS (HKCAZ) once the product ID arrives
 
-Status: implementing. PR 1 = Phases A–D, PR 2 = Phases E–F.
+Status: done. PR 1 = Phases A–D. Phases E–F (the FinTS sync) moved on 2026-12-19 to
+`docs/plans/20261219-bank-connections-implementing.md`, which builds them together with the bank
+connections UI.
 
 ## Context
 
@@ -134,9 +136,9 @@ Hibiscus `konto.saldo_datum` mapped to `balance_date`; `insertRows` moved to `db
 
 ### Phase E — FinTS transport against a fake (PR 2, after PR 1 is merged)
 
-- **Status:** todo
+- **Status:** skipped (moved to `20261219-bank-connections-implementing.md`)
 - **Started:**
-- **Ended:**
+- **Ended:** 2026-12-19 17:45
 
 Refined in detail before it starts; the shape, ported from the old sync (`git show afea6df^:…`):
 
@@ -157,9 +159,9 @@ Refined in detail before it starts; the shape, ported from the old sync (`git sh
 
 ### Phase F — Live sync once the product ID arrives
 
-- **Status:** todo
+- **Status:** skipped (moved to `20261219-bank-connections-implementing.md`)
 - **Started:**
-- **Ended:**
+- **Ended:** 2026-12-19 17:45
 
 The registration arrived on 2026-12-14. Its handling is done ahead of this phase (branch
 `fints-product-id`): repository secret `FINTS_PRODUCT_ID`, embedded by the release workflow into
