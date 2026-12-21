@@ -511,7 +511,7 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   logging it (`server.ts`), since it can carry a PIN. `local` mode uses a key the launcher keeps
   in `<dataDir>/credentials.key`. A connection without a stored PIN asks for it on each manual
   run.
-- **Bank directory** — `banks/bank-directory.json` is generated from the Bundesbank BLZ file by
+- **Bank directory** — `banks/bundesbank-banks.json` is generated from the Bundesbank BLZ file by
   `scripts/generate-bank-directory.mts` (head offices only); `banks/known-servers.ts` holds the
   hand-maintained FinTS URLs. `banks/bank-directory.ts` serves `GET /api/banks`.
 - **Single-process limits** — open TAN dialogs and running setups live in memory of one process;

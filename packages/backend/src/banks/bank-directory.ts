@@ -1,5 +1,5 @@
 import type { BankDirectoryEntry } from '@malva/shared/contracts/bank-connections';
-import bankDirectoryData from './bank-directory.json';
+import bankDirectoryData from './bundesbank-banks.json';
 import { KNOWN_BANK_SERVERS } from './known-servers';
 import type { KnownBankServer } from './known-servers';
 
@@ -69,7 +69,7 @@ export class BankDirectory {
   }
 }
 
-/** The directory of the shipped `bank-directory.json`. */
+/** The directory of the shipped `bundesbank-banks.json`. */
 export function loadBankDirectory(): BankDirectory {
   return new BankDirectory(bankDirectoryData as readonly BankDirectoryRecord[]);
 }

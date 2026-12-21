@@ -252,7 +252,7 @@ database containers (their data persists in named volumes either way).
 
 ### Regenerating the bank directory
 
-The bank search in "Add bank connection" reads `packages/backend/src/banks/bank-directory.json`,
+The bank search in "Add bank connection" reads `packages/backend/src/banks/bundesbank-banks.json`,
 generated from the Bundesbank's BLZ file (the text variant, [download page](https://www.bundesbank.de/de/aufgaben/unbarer-zahlungsverkehr/serviceangebot/bankleitzahlen/download-bankleitzahlen-602592)).
 After each Bundesbank release, run `node scripts/generate-bank-directory.mts <BLZ text file>` in
 `packages/backend`.
