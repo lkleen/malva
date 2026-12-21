@@ -42,7 +42,6 @@ const LOCAL_ENV: Record<string, string | undefined> = {
   DB_USER: undefined,
   DB_PASSWORD: undefined,
   ALLOWED_DB_HOSTS: undefined,
-  CREDENTIALS_KEY: undefined,
 };
 
 afterEach(() => {
@@ -93,15 +92,25 @@ describe('loadConfig DATA_SOURCE', () => {
     expect(config.PORT).toBe(3000);
   });
 
-  it('needs only LOCAL_DB_DIR for local, no database values and no server key', () => {
+  it('needs only LOCAL_DB_DIR for local, no database values but the server key', () => {
     withEnv({ ...LOCAL_ENV, DB_PASSWORD: 'leftover' });
 
     const config: Config = loadConfig();
 
     expect(config.DATA_SOURCE).toBe('local');
     expect((config as LocalConfig).LOCAL_DB_DIR).toBe('/var/lib/malva');
+    expect((config as LocalConfig).CREDENTIALS_KEY.equals(Buffer.alloc(32, 7))).toBe(true);
     expect(config).not.toHaveProperty('DB_PASSWORD');
   });
+
+  it.each(['missing', 'not base64!', Buffer.alloc(16).toString('base64')])(
+    'fails startup for local with the invalid server key %s',
+    (value: string) => {
+      withEnv({ ...LOCAL_ENV, CREDENTIALS_KEY: value === 'missing' ? undefined : value });
+
+      expect(() => loadConfig()).toThrow('Invalid environment variables');
+    },
+  );
 
   it('fails startup for local without LOCAL_DB_DIR', () => {
     withEnv({ ...LOCAL_ENV, LOCAL_DB_DIR: undefined });

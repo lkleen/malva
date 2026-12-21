@@ -1,8 +1,21 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { AccountRow, AccountType } from '@malva/shared/contracts/accounts';
+import type {
+  BankConnection,
+  BankConnectionPauseReason,
+  SyncInterval,
+} from '@malva/shared/contracts/bank-connections';
+import { forkJoin } from 'rxjs';
 import type { TranslationKey } from '../../core/models/translation.model';
 import { accountLabel } from '../../core/utils/account-label';
 import { ApiService } from '../../core/services/api.service';
@@ -21,6 +34,25 @@ const TYPE_LABEL_KEYS: Record<AccountType, TranslationKey> = {
 
 /** The `<select>` value for "not set"; every other value is an `AccountType`. */
 const UNSET = '';
+
+const INTERVAL_LABEL_KEYS: Record<SyncInterval, TranslationKey> = {
+  off: 'accounts.connections.interval.off',
+  '6h': 'accounts.connections.interval.6h',
+  daily: 'accounts.connections.interval.daily',
+  weekly: 'accounts.connections.interval.weekly',
+};
+
+const PAUSE_LABEL_KEYS: Record<BankConnectionPauseReason, TranslationKey> = {
+  'tan-required': 'accounts.connections.paused.tan',
+  'consent-expired': 'accounts.connections.paused.tan',
+  'pin-rejected': 'accounts.connections.paused.pin',
+};
+
+/** The accounts of one connection; `connection` is `null` for accounts without one. */
+export interface AccountGroup {
+  connection: BankConnection | null;
+  accounts: AccountRow[];
+}
 
 type TypeMessage = 'accounts.type.saveError' | 'accounts.type.conflict';
 
@@ -44,6 +76,30 @@ export class AccountsComponent {
   protected readonly typeLabelKeys: Record<AccountType, TranslationKey> = TYPE_LABEL_KEYS;
   protected readonly unset: string = UNSET;
   protected readonly accounts = signal<AccountRow[]>([]);
+  protected readonly connections = signal<BankConnection[]>([]);
+  protected readonly intervalLabelKeys: Record<SyncInterval, TranslationKey> = INTERVAL_LABEL_KEYS;
+  protected readonly pauseLabelKeys: Record<BankConnectionPauseReason, TranslationKey> =
+    PAUSE_LABEL_KEYS;
+  /**
+   * One group per connection in API order (also when it has no accounts), then the accounts
+   * without a connection. Without any connection a single header-less group.
+   */
+  protected readonly groups = computed<AccountGroup[]>(() => {
+    const accounts: AccountRow[] = this.accounts();
+    const connections: BankConnection[] = this.connections();
+    const unlinked: AccountRow[] = accounts.filter(
+      (account: AccountRow) => account.bank_connection_id === null,
+    );
+    const groups: AccountGroup[] = connections.map((connection: BankConnection) => ({
+      connection,
+      accounts: accounts.filter(
+        (account: AccountRow) => account.bank_connection_id === connection.id,
+      ),
+    }));
+    if (unlinked.length > 0) groups.push({ connection: null, accounts: unlinked });
+    return groups;
+  });
+  protected readonly hasHeaders = computed<boolean>(() => this.connections().length > 0);
   protected readonly loading = signal(true);
   protected readonly error = signal(false);
   /** Accounts whose type is being saved; their select is disabled so no second write can race. */
@@ -93,12 +149,12 @@ export class AccountsComponent {
   }
 
   private load(): void {
-    this.api
-      .getAccounts()
+    forkJoin({ accounts: this.api.getAccounts(), connections: this.api.getBankConnections() })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (accounts: AccountRow[]) => {
-          this.accounts.set(accounts);
+        next: (result: { accounts: AccountRow[]; connections: BankConnection[] }) => {
+          this.accounts.set(result.accounts);
+          this.connections.set(result.connections);
           this.loading.set(false);
         },
         error: () => {

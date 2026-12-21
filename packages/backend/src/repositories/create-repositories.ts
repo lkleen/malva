@@ -6,6 +6,8 @@ import { PostgresCategoryRepository } from './category';
 import { PostgresTaxSectionRepository } from './tax-section';
 import { PostgresTaxTagRepository } from './tax-tag';
 import { PostgresSettingRepository } from './setting';
+import { PostgresBankConnectionRepository } from './bank-connection';
+import { PostgresSyncRunRepository } from './sync-run';
 
 /**
  * Create repository instances for the Postgres/PGlite backend. `appUsers` is the data source's own
@@ -21,5 +23,7 @@ export function createRepositories(appUsers: AppUserRepository): Repositories {
     taxSections: new PostgresTaxSectionRepository(),
     taxTags: new PostgresTaxTagRepository(),
     settings: new PostgresSettingRepository(),
+    bankConnections: new PostgresBankConnectionRepository(),
+    syncRuns: new PostgresSyncRunRepository(),
   };
 }

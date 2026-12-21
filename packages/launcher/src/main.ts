@@ -3,6 +3,7 @@ import type { ChildProcess } from 'node:child_process';
 import type { Server } from 'node:http';
 import { defaultAppDir, parseArgs, USAGE, type LauncherArgs, type LauncherMode } from './args';
 import { startBackend, waitForPort } from './backend-process';
+import { loadOrCreateCredentialsKey } from './credentials-key';
 import { buildBackendEnv } from './env';
 import { openBrowser } from './open-browser';
 import { findFreePort, listenOnFreePort } from './ports';
@@ -27,6 +28,8 @@ async function main(): Promise<void> {
   }
 
   const proxySecret: string = randomBytes(32).toString('hex');
+  const credentialsKey: string | undefined =
+    mode === 'local' ? loadOrCreateCredentialsKey(args.dataDir) : undefined;
   const backendPort: number = await findFreePort();
 
   const running: { proxy?: Server; backend?: ChildProcess } = {};
@@ -45,7 +48,10 @@ async function main(): Promise<void> {
 
   running.backend = startBackend({
     appDir: args.appDir,
-    env: buildBackendEnv({ mode, dataDir: args.dataDir, backendPort, proxySecret }, process.env),
+    env: buildBackendEnv(
+      { mode, dataDir: args.dataDir, backendPort, proxySecret, credentialsKey },
+      process.env,
+    ),
     onExit: (code: number) => {
       if (!stopping) process.stderr.write(`Backend exited with code ${code}\n`);
       shutdown(code);

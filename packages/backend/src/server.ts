@@ -19,6 +19,7 @@ import { ImportService } from './import/import-service';
 import type { AppUserRepository } from './repositories/app-user';
 import type { Repositories } from './repositories/repositories';
 import { createAccountsRouter } from './routes/accounts';
+import { createBankConnectionsRouter } from './routes/bank-connections';
 import { createCategoriesRouter } from './routes/categories';
 import { createImportRouter } from './routes/import';
 import { createMeRouter } from './routes/me';
@@ -85,6 +86,7 @@ async function main(): Promise<void> {
     }),
   );
   api.use('/accounts', createAccountsRouter(repositories));
+  api.use('/bank-connections', createBankConnectionsRouter(repositories));
   api.use('/transactions', createTransactionsRouter(repositories));
   api.use('/categories', createCategoriesRouter(repositories));
   api.use('/settings', createSettingsRouter(repositories));

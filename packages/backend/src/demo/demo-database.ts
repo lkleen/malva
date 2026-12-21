@@ -78,8 +78,8 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
     for (const account of batch) {
       values.push(
         `($${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
-          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
-          `$${paramIndex++}, $${paramIndex++})`,
+          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, $${paramIndex++}, ` +
+          `$${paramIndex++}, $${paramIndex++}, $${paramIndex++}, NULL, NULL, NULL)`,
       );
       params.push(
         account.id,
@@ -97,7 +97,7 @@ async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<vo
     }
 
     await tx.execute(
-      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type)
+      `INSERT INTO accounts (id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type, bank_connection_id, bank_account_number, bank_subaccount)
        VALUES ${values.join(', ')}`,
       params,
     );

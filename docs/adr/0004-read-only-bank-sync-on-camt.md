@@ -89,7 +89,8 @@ statements and balances and nothing else, because a sync that can only read cann
 ## Related
 
 - `docs/architecture.md#bank-sync`
-- `docs/plans/20261210-camt-bank-sync-implementing.md`
+- `docs/plans/20261210-camt-bank-sync-done.md`
+- `docs/plans/20261219-bank-connections-implementing.md`
 - `docs/plans/20261029-bank-sync-done.md` (the former FinTS sync)
 - `docs/plans/20261205-own-postgres-database-done.md`
 - [0002. Own PostgreSQL schema, embedded PGlite on one machine](0002-own-postgresql-schema-and-pglite.md)

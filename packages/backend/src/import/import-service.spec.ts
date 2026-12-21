@@ -148,6 +148,9 @@ describe('ImportService.status', () => {
       balance: null,
       category: null,
       balance_date: null,
+      bank_connection_id: null,
+      bank_account_number: null,
+      bank_subaccount: null,
       type: null,
     });
     expect(await asUser(() => service().status())).toEqual({

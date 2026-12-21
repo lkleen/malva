@@ -65,6 +65,9 @@ describe('accounts router GET /', () => {
         balance: 1234.56,
         category: null,
         balance_date: null,
+        bank_connection_id: null,
+        bank_account_number: null,
+        bank_subaccount: null,
         type: null,
       },
     ];
