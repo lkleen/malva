@@ -1,0 +1,70 @@
+<header class="app-dialog__header">
+  <div class="tan-dialog__heading">
+    <h2 class="app-dialog__title" [id]="titleId">
+      {{ i18n.t('bankConnections.tanDialog.title') }}
+    </h2>
+    <span class="tan-dialog__subtitle">{{
+      i18n.t('bankConnections.tanDialog.subtitle', {
+        bank: connection.bank_name,
+        login: connection.login_name,
+      })
+    }}</span>
+  </div>
+  <button type="button" class="app-dialog__close" (click)="close()">
+    {{ i18n.t('bankConnections.close') }}
+  </button>
+</header>
+
+<div class="app-dialog__body app-form">
+  @if (failure(); as problem) {
+    <p class="app-form__notice app-form__notice--danger" role="alert">{{ i18n.t(problem.key) }}</p>
+  }
+  @switch (phase()) {
+    @case ('pin') {
+      <form class="app-form" (submit)="submitPin($event)">
+        <p class="app-dialog__hint">{{ i18n.t('bankConnections.tanDialog.pinHint') }}</p>
+        <div class="app-form__field">
+          <label class="app-dialog__label" [for]="pinId">{{
+            i18n.t('bankConnections.login.pin')
+          }}</label>
+          <input
+            class="app-form__input"
+            type="password"
+            autocomplete="current-password"
+            required
+            [id]="pinId"
+            [value]="pin()"
+            (input)="onPinInput($event)"
+          />
+        </div>
+        <div class="tan-dialog__actions">
+          <button
+            type="submit"
+            class="app-dialog__button app-dialog__button--primary"
+            [disabled]="pin() === ''"
+          >
+            {{ i18n.t('bankConnections.tanDialog.startSync') }}
+          </button>
+        </div>
+      </form>
+    }
+    @case ('starting') {
+      <p class="app-dialog__hint" role="status">
+        {{ i18n.t('bankConnections.tanDialog.starting') }}
+      </p>
+    }
+    @case ('challenge') {
+      @if (challenge(); as open) {
+        <app-tan-challenge [challenge]="open" [busy]="answering()" (answer)="answer($event)" />
+      }
+    }
+    @case ('waiting') {
+      <p class="app-dialog__hint" role="status">
+        {{ i18n.t('bankConnections.tanDialog.waiting') }}
+      </p>
+    }
+    @case ('ended') {
+      <p class="app-dialog__hint">{{ i18n.t('bankConnections.tanDialog.ended') }}</p>
+    }
+  }
+</div>

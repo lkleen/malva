@@ -1,0 +1,485 @@
+<header class="app-dialog__header">
+  <h2 class="app-dialog__title" [id]="titleId">
+    {{ i18n.t('bankConnections.wizard.dialogTitle') }}
+  </h2>
+  <button type="button" class="app-dialog__close" (click)="cancel()">
+    {{ i18n.t('bankConnections.close') }}
+  </button>
+</header>
+
+<ol class="setup-wizard__steps" [attr.aria-label]="i18n.t('bankConnections.wizard.stepsLabel')">
+  @for (item of steps; track item; let index = $index) {
+    <li
+      class="setup-wizard__step"
+      [class.setup-wizard__step--done]="index < stepIndex()"
+      [attr.aria-current]="item === step() ? 'step' : null"
+    >
+      <span class="setup-wizard__step-number" aria-hidden="true">{{ index + 1 }}</span>
+      <span class="setup-wizard__step-label">{{ i18n.t(stepLabelKeys[item]) }}</span>
+      @if (index < stepIndex()) {
+        <span class="visually-hidden">{{ i18n.t('bankConnections.wizard.stepDone') }}</span>
+      }
+    </li>
+  }
+</ol>
+
+<div class="app-dialog__body app-form setup-wizard">
+  <h3 class="setup-wizard__heading" tabindex="-1" #stepHeading>
+    {{ i18n.t(stepTitleKeys[step()]) }}
+  </h3>
+
+  @if (failure(); as problem) {
+    <p class="app-form__notice app-form__notice--danger" role="alert">{{ i18n.t(problem.key) }}</p>
+  }
+
+  @switch (step()) {
+    @case ('bank') {
+      <form id="setup-wizard-bank" class="app-form" (submit)="toLogin($event)">
+        <p class="app-dialog__hint">{{ i18n.t('bankConnections.bank.intro') }}</p>
+        @if (!manual()) {
+          <div class="app-form__field">
+            <label class="app-dialog__label" for="setup-wizard-query">{{
+              i18n.t('bankConnections.bank.search')
+            }}</label>
+            <input
+              id="setup-wizard-query"
+              class="app-form__input"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              [value]="query()"
+              (input)="query.set(valueOf($event))"
+            />
+          </div>
+          @if (searchFailed()) {
+            <p class="app-form__notice app-form__notice--danger" role="alert">
+              {{ i18n.t('bankConnections.bank.searchFailed') }}
+            </p>
+          } @else if (searched() && results().length === 0) {
+            <p class="app-dialog__hint" role="status">
+              {{ i18n.t('bankConnections.bank.noResults') }}
+            </p>
+          }
+          @if (results().length > 0) {
+            <fieldset class="setup-wizard__choices">
+              <legend class="visually-hidden">{{ i18n.t('bankConnections.bank.results') }}</legend>
+              @for (entry of results(); track entry) {
+                <label class="app-form__choice">
+                  <input
+                    type="radio"
+                    name="setup-wizard-bank"
+                    [checked]="bank() === entry"
+                    (change)="chooseBank(entry)"
+                  />
+                  <span class="setup-wizard__choice-text">
+                    <span class="setup-wizard__choice-name">{{ entry.name }}</span>
+                    <span class="setup-wizard__choice-meta">
+                      {{ i18n.t('bankConnections.bank.code', { code: entry.bank_code }) }}
+                      @if (entry.bic) {
+                        · {{ entry.bic }}
+                      }
+                      @if (entry.city) {
+                        · {{ entry.city }}
+                      }
+                    </span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+          }
+        } @else {
+          <div class="app-form__row">
+            <div class="app-form__field">
+              <label class="app-dialog__label" for="setup-wizard-name">{{
+                i18n.t('bankConnections.bank.name')
+              }}</label>
+              <input
+                id="setup-wizard-name"
+                class="app-form__input"
+                type="text"
+                autocomplete="off"
+                required
+                [value]="manualName()"
+                (input)="manualName.set(valueOf($event))"
+              />
+            </div>
+            <div class="app-form__field app-form__field--narrow">
+              <label class="app-dialog__label" for="setup-wizard-code">{{
+                i18n.t('bankConnections.bank.codeLabel')
+              }}</label>
+              <input
+                id="setup-wizard-code"
+                class="app-form__input app-form__input--mono"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                maxlength="8"
+                required
+                [value]="manualCode()"
+                (input)="manualCode.set(valueOf($event))"
+              />
+            </div>
+          </div>
+        }
+        @if (manual() || bank() !== null) {
+          <div class="app-form__field">
+            <label class="app-dialog__label" for="setup-wizard-url">{{
+              i18n.t('bankConnections.bank.serverUrl')
+            }}</label>
+            <input
+              id="setup-wizard-url"
+              class="app-form__input app-form__input--mono"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              required
+              aria-describedby="setup-wizard-url-hint"
+              [attr.aria-invalid]="urlInvalid() ? 'true' : null"
+              [value]="serverUrl()"
+              (input)="serverUrl.set(valueOf($event))"
+            />
+            <p class="app-dialog__hint" id="setup-wizard-url-hint">
+              {{
+                i18n.t(
+                  urlInvalid()
+                    ? 'bankConnections.bank.serverUrlInvalid'
+                    : 'bankConnections.bank.serverUrlHint'
+                )
+              }}
+            </p>
+          </div>
+        }
+        <button type="button" class="setup-wizard__link" (click)="toggleManual()">
+          {{
+            i18n.t(manual() ? 'bankConnections.bank.backToSearch' : 'bankConnections.bank.manual')
+          }}
+        </button>
+      </form>
+    }
+
+    @case ('login') {
+      <form id="setup-wizard-login" class="app-form" (submit)="login($event)">
+        <div class="app-dialog__current">
+          <p class="app-dialog__current-label">
+            <strong>{{ bankName() }}</strong>
+            · {{ i18n.t('bankConnections.bank.code', { code: bankCode() }) }}
+          </p>
+          <button type="button" class="app-dialog__button" (click)="step.set('bank')">
+            {{ i18n.t('bankConnections.change') }}
+          </button>
+        </div>
+        <div class="app-form__field">
+          <label class="app-dialog__label" for="setup-wizard-login-name">{{
+            i18n.t('bankConnections.login.userId')
+          }}</label>
+          <input
+            id="setup-wizard-login-name"
+            class="app-form__input"
+            type="text"
+            autocomplete="username"
+            spellcheck="false"
+            required
+            [value]="loginName()"
+            (input)="loginName.set(valueOf($event))"
+          />
+        </div>
+        <div class="app-form__field">
+          <label class="app-dialog__label" for="setup-wizard-customer-id">{{
+            i18n.t('bankConnections.login.customerId')
+          }}</label>
+          <input
+            id="setup-wizard-customer-id"
+            class="app-form__input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="setup-wizard-customer-id-hint"
+            [value]="customerId()"
+            (input)="customerId.set(valueOf($event))"
+          />
+          <p class="app-dialog__hint" id="setup-wizard-customer-id-hint">
+            {{ i18n.t('bankConnections.login.customerIdHint') }}
+          </p>
+        </div>
+        <div class="app-form__field">
+          <label class="app-dialog__label" for="setup-wizard-pin">{{
+            i18n.t('bankConnections.login.pin')
+          }}</label>
+          <input
+            id="setup-wizard-pin"
+            class="app-form__input"
+            type="password"
+            autocomplete="current-password"
+            required
+            [value]="pin()"
+            (input)="pin.set(valueOf($event))"
+          />
+        </div>
+        <div class="app-form__notice">
+          <p class="setup-wizard__notice-line">{{ i18n.t('bankConnections.login.pinNotice') }}</p>
+          <p class="setup-wizard__notice-line">{{ i18n.t('bankConnections.readOnlyNotice') }}</p>
+        </div>
+      </form>
+    }
+
+    @case ('tan') {
+      @switch (state()?.step) {
+        @case ('tan-method') {
+          <form id="setup-wizard-method" class="app-form" (submit)="submitMethod($event)">
+            <fieldset class="setup-wizard__choices">
+              <legend class="app-dialog__label">
+                {{ i18n.t('bankConnections.tanMethod.legend') }}
+              </legend>
+              @for (method of tanMethods(); track method.id) {
+                <label class="app-form__choice">
+                  <input
+                    type="radio"
+                    name="setup-wizard-method"
+                    [disabled]="!method.supported"
+                    [checked]="tanMethodId() === method.id"
+                    (change)="chooseMethod(method)"
+                  />
+                  <span class="setup-wizard__choice-text">
+                    <span class="setup-wizard__choice-name">{{ methodLabel(method) }}</span>
+                    @if (method.decoupled) {
+                      <span class="setup-wizard__choice-meta">{{
+                        i18n.t('bankConnections.tanMethod.decoupled')
+                      }}</span>
+                    }
+                  </span>
+                </label>
+              }
+            </fieldset>
+            @if (selectedMethod(); as method) {
+              @if (method.media_required) {
+                <div class="app-form__field">
+                  <label class="app-dialog__label" for="setup-wizard-medium">{{
+                    i18n.t('bankConnections.tanMethod.medium')
+                  }}</label>
+                  <select
+                    id="setup-wizard-medium"
+                    class="app-dialog__select"
+                    (change)="tanMedium.set(valueOf($event))"
+                  >
+                    @for (medium of method.media; track medium) {
+                      <option [value]="medium" [selected]="tanMedium() === medium">
+                        {{ medium }}
+                      </option>
+                    }
+                  </select>
+                </div>
+              }
+            }
+          </form>
+        }
+        @case ('tan') {
+          @if (challenge(); as open) {
+            <app-tan-challenge [challenge]="open" [busy]="busy()" (answer)="answerTan($event)" />
+          }
+        }
+        @default {
+          <div class="setup-wizard__connecting" role="status">
+            <span class="setup-wizard__spinner" aria-hidden="true"></span>
+            <span>{{ i18n.t('bankConnections.wizard.connecting') }}</span>
+          </div>
+        }
+      }
+      <p class="app-dialog__hint">{{ i18n.t('bankConnections.tan.renewalHint') }}</p>
+    }
+
+    @case ('accounts') {
+      <p class="app-dialog__hint">
+        {{ i18n.t('bankConnections.wizard.accountsIntro', { count: proposals().length }) }}
+      </p>
+      <app-account-links
+        [proposals]="proposals()"
+        [accounts]="linkableAccounts()"
+        [(links)]="links"
+      />
+      @if (!linksValid()) {
+        <p class="app-dialog__hint" role="status">{{ i18n.t('bankConnections.links.invalid') }}</p>
+      }
+      <p class="app-dialog__hint">{{ i18n.t('bankConnections.wizard.accountsKeep') }}</p>
+    }
+
+    @case ('sync') {
+      <div class="app-form">
+        <fieldset class="setup-wizard__choices">
+          <legend class="app-dialog__label">{{ i18n.t('bankConnections.interval.legend') }}</legend>
+          <div class="setup-wizard__intervals">
+            @for (choice of intervals; track choice) {
+              <label class="app-form__choice">
+                <input
+                  type="radio"
+                  name="setup-wizard-interval"
+                  [checked]="interval() === choice"
+                  (change)="interval.set(choice)"
+                />
+                <span>{{ i18n.t(intervalLabelKeys[choice]) }}</span>
+              </label>
+            }
+          </div>
+          <p class="app-dialog__hint">{{ i18n.t('bankConnections.interval.hint') }}</p>
+        </fieldset>
+        <label class="app-form__choice">
+          <input
+            type="checkbox"
+            aria-describedby="setup-wizard-store-pin-hint"
+            [checked]="storePin()"
+            [disabled]="interval() !== 'off'"
+            (change)="setStorePin($event)"
+          />
+          <span class="setup-wizard__choice-text">
+            <span class="setup-wizard__choice-name">{{
+              i18n.t('bankConnections.storePin.label')
+            }}</span>
+            <span class="setup-wizard__choice-meta" id="setup-wizard-store-pin-hint">{{
+              i18n.t(
+                interval() === 'off'
+                  ? 'bankConnections.storePin.hintOff'
+                  : 'bankConnections.storePin.hintRequired'
+              )
+            }}</span>
+          </span>
+        </label>
+        <div class="app-form__field">
+          <label class="app-dialog__label" for="setup-wizard-first-sync">{{
+            i18n.t('bankConnections.firstSync.label')
+          }}</label>
+          <select
+            id="setup-wizard-first-sync"
+            class="app-dialog__select"
+            (change)="setFirstSync($event)"
+          >
+            <option value="all" [selected]="firstSync() === 'all'">
+              {{ i18n.t('bankConnections.firstSync.all') }}
+            </option>
+            <option
+              value="since-last-transaction"
+              [selected]="firstSync() === 'since-last-transaction'"
+            >
+              {{ i18n.t('bankConnections.firstSync.sinceLast') }}
+            </option>
+          </select>
+        </div>
+        <section class="setup-wizard__summary" aria-labelledby="setup-wizard-summary-title">
+          <h4 class="setup-wizard__summary-title" id="setup-wizard-summary-title">
+            {{ i18n.t('bankConnections.summary.title') }}
+          </h4>
+          <p class="setup-wizard__summary-line">
+            {{
+              i18n.t('bankConnections.summary.login', {
+                bank: bankName(),
+                login: loginName().trim(),
+                method: chosenMethod()?.name ?? '—',
+              })
+            }}
+          </p>
+          <ul class="setup-wizard__summary-list">
+            @for (line of linkSummary(); track $index) {
+              <li>{{ line }}</li>
+            }
+          </ul>
+          <p class="setup-wizard__summary-line">
+            {{
+              i18n.t(
+                storePin()
+                  ? 'bankConnections.summary.pinStored'
+                  : 'bankConnections.summary.pinNotStored',
+                {
+                  interval: i18n.t(intervalLabelKeys[interval()]),
+                }
+              )
+            }}
+          </p>
+        </section>
+      </div>
+    }
+  }
+</div>
+
+<footer class="app-dialog__footer">
+  @switch (step()) {
+    @case ('bank') {
+      <button type="button" class="app-dialog__button" (click)="cancel()">
+        {{ i18n.t('bankConnections.cancel') }}
+      </button>
+      <button
+        type="submit"
+        form="setup-wizard-bank"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="!bankReady()"
+      >
+        {{ i18n.t('bankConnections.next') }}
+      </button>
+    }
+    @case ('login') {
+      <button
+        type="button"
+        class="app-dialog__button"
+        [disabled]="busy()"
+        (click)="step.set('bank')"
+      >
+        {{ i18n.t('bankConnections.back') }}
+      </button>
+      <button
+        type="submit"
+        form="setup-wizard-login"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="!loginReady()"
+      >
+        {{ i18n.t(busy() ? 'bankConnections.login.loggingIn' : 'bankConnections.login.submit') }}
+      </button>
+    }
+    @case ('tan') {
+      <button type="button" class="app-dialog__button" (click)="backToLogin()">
+        {{ i18n.t('bankConnections.back') }}
+      </button>
+      @if (state()?.step === 'tan-method') {
+        <button
+          type="submit"
+          form="setup-wizard-method"
+          class="app-dialog__button app-dialog__button--primary"
+          [disabled]="!methodReady()"
+        >
+          {{ i18n.t('bankConnections.next') }}
+        </button>
+      }
+    }
+    @case ('accounts') {
+      <button type="button" class="app-dialog__button" (click)="cancel()">
+        {{ i18n.t('bankConnections.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="!linksValid()"
+        (click)="toSync()"
+      >
+        {{ i18n.t('bankConnections.next') }}
+      </button>
+    }
+    @case ('sync') {
+      <button
+        type="button"
+        class="app-dialog__button"
+        [disabled]="busy()"
+        (click)="step.set('accounts')"
+      >
+        {{ i18n.t('bankConnections.back') }}
+      </button>
+      <button
+        type="button"
+        class="app-dialog__button app-dialog__button--primary"
+        [disabled]="busy()"
+        (click)="complete()"
+      >
+        {{
+          i18n.t(
+            busy() ? 'bankConnections.wizard.connectingSave' : 'bankConnections.wizard.complete'
+          )
+        }}
+      </button>
+    }
+  }
+</footer>

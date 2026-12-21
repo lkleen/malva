@@ -11,6 +11,13 @@ export interface SyncRunResult {
   readonly errorCode: string | null;
 }
 
+export interface StartedSinceQuery {
+  readonly connectionId: number;
+  readonly trigger: SyncRunTrigger;
+  /** ISO timestamp. */
+  readonly since: string;
+}
+
 /** Access to the `sync_runs` table. */
 export interface SyncRunRepository {
   /** Opens a run (started now, not ended) and returns its id. */
@@ -24,6 +31,10 @@ export interface SyncRunRepository {
   listRecent(connectionId: number, limit: number): Promise<SyncRun[]>;
   /** Deletes all but the `keep` newest runs of the connection. */
   prune(connectionId: number, keep?: number): Promise<void>;
+  /** ISO end time of the connection's newest `ok` run, `null` when there is none. */
+  lastSuccessAt(connectionId: number): Promise<string | null>;
+  /** ISO start times of the connection's runs with `trigger` started at or after `since`, newest first. */
+  listStartedSince(query: StartedSinceQuery): Promise<string[]>;
 }
 
 const DEFAULT_KEEP = 50;
@@ -78,5 +89,24 @@ export class PostgresSyncRunRepository implements SyncRunRepository {
          )`,
       [connectionId, keep],
     );
+  }
+
+  async lastSuccessAt(connectionId: number): Promise<string | null> {
+    const rows: { ended_at: string | null }[] = await getDb().query<{ ended_at: string | null }>(
+      `SELECT max(ended_at) AS ended_at FROM sync_runs
+       WHERE bank_connection_id = $1 AND status = 'ok'`,
+      [connectionId],
+    );
+    return rows[0]?.ended_at ?? null;
+  }
+
+  async listStartedSince(query: StartedSinceQuery): Promise<string[]> {
+    const rows: { started_at: string }[] = await getDb().query<{ started_at: string }>(
+      `SELECT started_at FROM sync_runs
+       WHERE bank_connection_id = $1 AND trigger = $2 AND started_at >= $3
+       ORDER BY started_at DESC`,
+      [query.connectionId, query.trigger, query.since],
+    );
+    return rows.map((row: { started_at: string }): string => row.started_at);
   }
 }

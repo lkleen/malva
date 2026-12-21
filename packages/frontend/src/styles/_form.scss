@@ -24,7 +24,6 @@
 .app-form__field {
   display: flex;
   flex-direction: column;
-  flex: 1 1 10rem;
   gap: 0.25rem;
   min-inline-size: 0;
 }
@@ -33,6 +32,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
+}
+
+// The basis is a width, so it applies only side by side; in the column it would be a height.
+.app-form__row .app-form__field {
+  flex: 1 1 10rem;
 }
 
 .app-form__row .app-form__field--narrow {

@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import type {
+  BankConnectionSettings,
+  SyncInterval,
+} from '@malva/shared/contracts/bank-connections';
 import { createTestDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
 import type { EncryptedSecret } from '../db/credential-crypto';
 import { PostgresBankConnectionRepository } from './bank-connection';
 import type { NewBankConnection } from './bank-connection';
-import { seedAccount } from './testing/seed';
+import { seedAccount, seedTransaction } from './testing/seed';
 
 const SECRET: EncryptedSecret = {
   ciphertext: Buffer.from('cipher'),
@@ -27,6 +33,26 @@ function newConnection(overrides: Partial<NewBankConnection> = {}): NewBankConne
     ...overrides,
   };
 }
+
+function settings(syncInterval: SyncInterval): BankConnectionSettings {
+  return { sync_interval: syncInterval, tan_method: '902', tan_medium: null };
+}
+
+const ACCOUNT: Omit<AccountRow, 'id'> = {
+  holder_name: 'Alice',
+  label: 'Giro',
+  account_number: '1',
+  iban: null,
+  bic: null,
+  currency: 'EUR',
+  balance: null,
+  category: null,
+  balance_date: null,
+  type: null,
+  bank_connection_id: null,
+  bank_account_number: null,
+  bank_subaccount: null,
+};
 
 describe('PostgresBankConnectionRepository', () => {
   let db: Db;
@@ -65,27 +91,44 @@ describe('PostgresBankConnectionRepository', () => {
     expect(await run(() => repo.get(999))).toBeNull();
   });
 
-  it('updateSettings sets the interval, answers conflict and not-found', async () => {
+  it('updateSettings sets interval and TAN method, answers conflict, pin-required and not-found', async () => {
     const id: number = await run(() => repo.create(newConnection({ pin: SECRET })));
 
-    expect(await run(() => repo.updateSettings(id, { expected: 'off', next: 'daily' }))).toBe(
-      'updated',
-    );
-    expect(await run(() => repo.updateSettings(id, { expected: 'off', next: 'weekly' }))).toBe(
-      'conflict',
-    );
-    expect(await run(() => repo.updateSettings(999, { expected: 'off', next: 'daily' }))).toBe(
-      'not-found',
-    );
-    expect((await run(() => repo.get(id)))!.sync_interval).toBe('daily');
+    expect(
+      await run(() =>
+        repo.updateSettings(id, {
+          expected: settings('off'),
+          next: { sync_interval: 'daily', tan_method: '920', tan_medium: 'Phone' },
+        }),
+      ),
+    ).toBe('updated');
+    expect(
+      await run(() =>
+        repo.updateSettings(id, { expected: settings('off'), next: settings('weekly') }),
+      ),
+    ).toBe('conflict');
+    expect(
+      await run(() =>
+        repo.updateSettings(999, { expected: settings('off'), next: settings('daily') }),
+      ),
+    ).toBe('not-found');
+    const connection = await run(() => repo.get(id));
+    expect(connection).toMatchObject({
+      sync_interval: 'daily',
+      tan_method: '920',
+      tan_medium: 'Phone',
+    });
   });
 
-  it('refuses automatic sync without a PIN (table check)', async () => {
+  it('updateSettings answers pin-required for automatic sync without a PIN', async () => {
     const id: number = await run(() => repo.create(newConnection()));
 
-    await expect(
-      run(() => repo.updateSettings(id, { expected: 'off', next: 'daily' })),
-    ).rejects.toThrow();
+    expect(
+      await run(() =>
+        repo.updateSettings(id, { expected: settings('off'), next: settings('daily') }),
+      ),
+    ).toBe('pin-required');
+    expect((await run(() => repo.get(id)))!.sync_interval).toBe('off');
   });
 
   it('setPin / getPin round-trip, clearPin removes it and turns sync off', async () => {
@@ -98,7 +141,7 @@ describe('PostgresBankConnectionRepository', () => {
     expect(stored?.iv.equals(SECRET.iv)).toBe(true);
     expect(stored?.tag.equals(SECRET.tag)).toBe(true);
 
-    await run(() => repo.updateSettings(id, { expected: 'off', next: '6h' }));
+    await run(() => repo.updateSettings(id, { expected: settings('off'), next: settings('6h') }));
     await run(() => repo.clearPin(id));
 
     const connection = await run(() => repo.get(id));
@@ -176,5 +219,105 @@ describe('PostgresBankConnectionRepository', () => {
     );
     expect(after).toEqual([{ bank_connection_id: null }]);
     expect(await run(() => repo.list())).toEqual([]);
+  });
+
+  it('setPin lifts a pin-rejected pause but keeps other pauses', async () => {
+    const id: number = await run(() => repo.create(newConnection()));
+    await run(() => repo.setPaused(id, 'pin-rejected'));
+    await run(() => repo.setPin(id, SECRET));
+    expect((await run(() => repo.get(id)))!.paused_reason).toBeNull();
+
+    await run(() => repo.setPaused(id, 'tan-required'));
+    await run(() => repo.setPin(id, SECRET));
+    expect((await run(() => repo.get(id)))!.paused_reason).toBe('tan-required');
+    await expect(run(() => repo.setPaused(999, null))).rejects.toThrow();
+  });
+
+  it('stores and reads the banking information', async () => {
+    const id: number = await run(() => repo.create(newConnection()));
+    expect(await run(() => repo.getBankingInformation(id))).toEqual({ upd: { version: 1 } });
+
+    await run(() => repo.setBankingInformation(id, { bpd: 'x', accounts: [] }));
+
+    expect(await run(() => repo.getBankingInformation(id))).toEqual({ bpd: 'x', accounts: [] });
+    await expect(run(() => repo.getBankingInformation(999))).rejects.toThrow();
+    await expect(run(() => repo.setBankingInformation(999, {}))).rejects.toThrow();
+  });
+
+  it('lockForUpdate tells whether the connection exists', async () => {
+    const id: number = await run(() => repo.create(newConnection()));
+
+    expect(
+      await db.transaction((tx) =>
+        runWithUserContext({ user: 'test', database: tx }, () => repo.lockForUpdate(id)),
+      ),
+    ).toBe(true);
+    expect(
+      await db.transaction((tx) =>
+        runWithUserContext({ user: 'test', database: tx }, () => repo.lockForUpdate(999)),
+      ),
+    ).toBe(false);
+  });
+
+  it('creates linked accounts and lists them with their last booked date', async () => {
+    const id: number = await run(() => repo.create(newConnection()));
+    const created: number = await run(() =>
+      repo.createLinkedAccount({
+        connectionId: id,
+        holderName: 'Alice',
+        label: 'Visa',
+        accountNumber: '4711',
+        iban: null,
+        bic: null,
+        currency: 'EUR',
+        type: 'credit_card',
+        bankAccountNumber: '4711',
+        bankSubaccount: '01',
+      }),
+    );
+    const other: number = await seedAccount(db, ACCOUNT);
+    const base: Omit<TransactionRow, 'id' | 'booking_date' | 'pending'> = {
+      account_id: created,
+      value_date: '2026-12-01',
+      amount: -5,
+      balance: null,
+      counterparty_name: null,
+      counterparty_name2: null,
+      counterparty_account: null,
+      counterparty_bank_code: null,
+      purpose: null,
+      booking_text: null,
+      transaction_code: null,
+      end_to_end_id: null,
+      purpose_code: null,
+      customer_reference: null,
+      mandate_id: null,
+      creditor_id: null,
+      comment: null,
+      category_id: null,
+      bank_reference: null,
+    };
+    await seedTransaction(db, { ...base, booking_date: '2026-12-01', pending: false });
+    await seedTransaction(db, { ...base, booking_date: '2026-12-10', pending: true });
+    await seedTransaction(db, {
+      ...base,
+      account_id: other,
+      booking_date: '2026-12-20',
+      pending: false,
+    });
+
+    expect(await run(() => repo.linkedAccounts(id))).toEqual([
+      {
+        id: created,
+        bank_account_number: '4711',
+        bank_subaccount: '01',
+        last_booking_date: '2026-12-01',
+      },
+    ]);
+    const rows = await db.query<{ type: string; label: string }>(
+      'SELECT type, label FROM accounts WHERE id = $1',
+      [created],
+    );
+    expect(rows[0]).toEqual({ type: 'credit_card', label: 'Visa' });
   });
 });

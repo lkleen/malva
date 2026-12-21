@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.tan-challenge {
+  --tan-challenge-muted-color: var(--text-muted);
+  --tan-challenge-waiting-bg: var(--color-accent-subtle);
+  --tan-challenge-spinner-color: var(--color-accent);
+  --tan-challenge-spinner-track: var(--surface-border);
+  --tan-challenge-image-bg: var(--surface-card);
+  --tan-challenge-image-border-color: var(--surface-border);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.tan-challenge__message,
+.tan-challenge__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.tan-challenge__hint {
+  color: var(--tan-challenge-muted-color);
+}
+
+.tan-challenge__waiting {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--tan-challenge-waiting-bg);
+  border-radius: var(--radius-base);
+}
+
+.tan-challenge__waiting-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.tan-challenge__spinner {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border: 3px solid var(--tan-challenge-spinner-track);
+  border-block-start-color: var(--tan-challenge-spinner-color);
+  border-radius: 50%;
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: tan-challenge-spin 1s linear infinite;
+  }
+}
+
+@keyframes tan-challenge-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tan-challenge__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tan-challenge__image {
+  align-self: center;
+  max-inline-size: 100%;
+  inline-size: 14rem;
+  block-size: auto;
+  padding: 0.5rem;
+  background: var(--tan-challenge-image-bg);
+  border: 1px solid var(--tan-challenge-image-border-color);
+  border-radius: var(--radius-base);
+}
+
+.tan-challenge__form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

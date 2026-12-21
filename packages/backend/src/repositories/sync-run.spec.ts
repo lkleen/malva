@@ -114,4 +114,35 @@ describe('PostgresSyncRunRepository', () => {
 
     expect(await run(() => repo.listRecent(connectionId, 10))).toEqual([]);
   });
+
+  it('lastSuccessAt is the end of the newest ok run', async () => {
+    expect(await run(() => repo.lastSuccessAt(connectionId))).toBeNull();
+    const ok: number = await run(() => repo.start(connectionId, 'manual'));
+    await run(() => repo.finish(ok, { status: 'ok', newCount: 1, errorCode: null }));
+    const failed: number = await run(() => repo.start(connectionId, 'scheduled'));
+    await run(() =>
+      repo.finish(failed, { status: 'failed', newCount: 0, errorCode: 'bank-refused' }),
+    );
+
+    const runs = await run(() => repo.listRecent(connectionId, 10));
+    const okRun = runs.find((candidate) => candidate.id === ok);
+    expect(await run(() => repo.lastSuccessAt(connectionId))).toBe(okRun!.ended_at);
+  });
+
+  it('listStartedSince filters by trigger and start time', async () => {
+    await run(() => repo.start(connectionId, 'scheduled'));
+    await run(() => repo.start(connectionId, 'manual'));
+    await db.execute(
+      `INSERT INTO sync_runs (bank_connection_id, trigger, started_at)
+       VALUES ($1, 'scheduled', now() - interval '2 days')`,
+      [connectionId],
+    );
+    const since: string = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+    const started: string[] = await run(() =>
+      repo.listStartedSince({ connectionId, trigger: 'scheduled', since }),
+    );
+
+    expect(started).toHaveLength(1);
+  });
 });

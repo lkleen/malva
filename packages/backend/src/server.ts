@@ -1,13 +1,19 @@
 import type { Express } from 'express';
 import type { Server } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from 'pino';
 import { createApp } from './app';
+import { createBankServices } from './bank-connections/create-bank-services';
+import type { BankServices } from './bank-connections/create-bank-services';
+import { startSyncScheduler } from './bank-connections/scheduler';
+import type { SyncScheduler } from './bank-connections/scheduler';
 import { loadConfig } from './config/config';
 import type { Config } from './config/config';
 import { createDataSource } from './data-source';
 import type { DataSourceParts } from './data-source';
 import { demoDataFilePath } from './demo/demo-dataset';
+import { createLibFintsSessionFactory, fintsProductVersion } from './fints/lib-fints-session';
 import { resolveFintsProductId } from './fints/product-id';
 import type { FintsProductId } from './fints/product-id';
 import { createLogger, installLogger } from './logging/logger';
@@ -19,9 +25,19 @@ import { createLogger, installLogger } from './logging/logger';
  */
 const KEEP_ALIVE_TIMEOUT_MS: number = 130_000;
 
+/** Malva's major.minor as the FinTS product version, from the backend's own `package.json`. */
+function readProductVersion(): string {
+  const path: string = join(__dirname, '..', 'package.json');
+  const pkg: { version?: unknown } = JSON.parse(readFileSync(path, 'utf8')) as {
+    version?: unknown;
+  };
+  if (typeof pkg.version !== 'string') throw new Error(`${path} has no version`);
+  return fintsProductVersion(pkg.version);
+}
+
 async function start(config: Config, logger: Logger): Promise<void> {
   // Resolved at startup so a corrupt embedded ID fails here. Only its source is logged, never the
-  // ID. The FinTS sync (plan Phase E) takes it from here; `null` means no FinTS sync.
+  // ID. The FinTS sessions take it from here; `null` means no FinTS sync.
   const fintsProductId: FintsProductId | null = resolveFintsProductId({
     fromEnvironment: config.FINTS_PRODUCT_ID,
     embeddedDir: join(__dirname, 'fints'),
@@ -35,10 +51,31 @@ async function start(config: Config, logger: Logger): Promise<void> {
     config,
     demoDataPath: demoDataFilePath(),
   });
+  const bankServices: BankServices = createBankServices({
+    config,
+    dataSource,
+    sessions: createLibFintsSessionFactory({
+      productId: fintsProductId?.value ?? null,
+      productVersion: readProductVersion(),
+    }),
+  });
   const app: Express = createApp({
     config,
     dataSource,
+    bankServices,
     publicDir: join(__dirname, '..', 'public'),
+  });
+
+  const scheduler: SyncScheduler | null = startSyncScheduler({
+    dataSource: config.DATA_SOURCE,
+    fintsAvailable: fintsProductId !== null,
+    deps: {
+      users: dataSource.databases,
+      bankConnections: dataSource.repositories.bankConnections,
+      syncRuns: dataSource.repositories.syncRuns,
+      sync: bankServices.sync,
+      now: (): Date => new Date(),
+    },
   });
 
   const server: Server = app.listen(config.PORT, (): void => {
@@ -49,6 +86,7 @@ async function start(config: Config, logger: Logger): Promise<void> {
   // Graceful stop: no new requests.
   const shutdown = (signal: NodeJS.Signals): void => {
     logger.info({ signal }, 'Shutting down');
+    scheduler?.stop();
     server.close(() => process.exit(0));
     server.closeAllConnections();
   };

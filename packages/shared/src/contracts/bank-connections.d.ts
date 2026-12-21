@@ -1,3 +1,5 @@
+import type { AccountType } from './accounts';
+
 /**
  * One FinTS login at a bank, as `GET /api/bank-connections` serves it. The columns of the
  * `bank_connections` table under their DB names, except the encrypted PIN and the bank's parameter
@@ -62,4 +64,205 @@ export interface SyncRun {
   new_count: number;
   /** A machine-readable error code when the run failed, never a bank message with personal data. */
   error_code: string | null;
+}
+
+// --- Bank directory --------------------------------------------------------------------------
+
+/** One bank of `GET /api/banks?q=` (name, BLZ or BIC search over the Bundesbank BLZ list). */
+export interface BankDirectoryEntry {
+  /** BLZ, 8 digits. */
+  bank_code: string;
+  name: string;
+  city: string | null;
+  bic: string | null;
+  /** The bank's FinTS PIN/TAN address when Malva knows it; the user enters it otherwise. */
+  server_url: string | null;
+}
+
+// --- TAN --------------------------------------------------------------------------------------
+
+/** A TAN method the bank offers this login. */
+export interface TanMethodOption {
+  /** The bank's security function code, e.g. `902`; what `BankConnection.tan_method` stores. */
+  id: string;
+  name: string;
+  /** Approved in the banking app instead of typing a TAN (pushTAN, app approval). */
+  decoupled: boolean;
+  /** Active TAN media (device names) for this method. */
+  media: readonly string[];
+  /** Whether one of `media` must be chosen. */
+  media_required: boolean;
+  /** `false` for methods Malva cannot show, such as chipTAN flicker codes. */
+  supported: boolean;
+}
+
+/** `tan`: type a TAN (SMS, mobile); `phototan`: scan `image`, type the TAN; `decoupled`: approve in the app. */
+export type TanChallengeKind = 'tan' | 'phototan' | 'decoupled';
+
+/** An open TAN challenge. Held in server memory only, never stored. */
+export interface TanChallenge {
+  kind: TanChallengeKind;
+  /** The bank's prompt text. */
+  message: string | null;
+  /** `phototan` only: the image as a `data:` URL. */
+  image: string | null;
+}
+
+/** Body of the TAN answer routes; `tan` is omitted for a decoupled challenge ("I approved it"). */
+export interface TanAnswerRequest {
+  tan?: string;
+}
+
+// --- Bank accounts and links ------------------------------------------------------------------
+
+/** The bank's kind of an account (from the UPD); banks often report only `other`. */
+export type BankAccountKind =
+  'checking' | 'savings' | 'credit_card' | 'securities' | 'loan' | 'other';
+
+/** One account the bank reports for a login, matched against Malva's accounts. */
+export interface BankAccountProposal {
+  /** Stable key within the login: `<account number>/<sub-account>`; what a link refers to. */
+  key: string;
+  iban: string | null;
+  account_number: string;
+  subaccount: string | null;
+  /** The bank's product name, e.g. `Visa-Karte`. */
+  name: string | null;
+  holder_name: string;
+  currency: string;
+  kind: BankAccountKind;
+  /** Whether Malva can fetch this account's statements read-only; `false` e.g. for a Depot. */
+  syncable: boolean;
+  /** The Malva account it matches (same IBAN, else same account number), or is linked to. */
+  account_id: number | null;
+  /** A suggestion for the new account's type; the user decides. */
+  suggested_type: AccountType | null;
+}
+
+/** What to do with one bank account; accounts without a link are skipped. */
+export type BankAccountLinkTarget =
+  | { kind: 'existing'; account_id: number }
+  | { kind: 'new'; label: string | null; type: AccountType | null }
+  | { kind: 'skip' };
+
+export interface BankAccountLinkRequest {
+  /** `BankAccountProposal.key`. */
+  key: string;
+  target: BankAccountLinkTarget;
+}
+
+/** Body of `PUT /api/bank-connections/:id/accounts`: the complete new set of links. */
+export interface BankAccountLinksRequest {
+  links: readonly BankAccountLinkRequest[];
+}
+
+// --- Setup ------------------------------------------------------------------------------------
+
+/** Body of `POST /api/bank-connections/setup`. The PIN stays in server memory during the setup. */
+export interface BankConnectionSetupStartRequest {
+  bank_code: string;
+  bank_name: string;
+  server_url: string;
+  login_name: string;
+  customer_id: string | null;
+  pin: string;
+}
+
+/** Body of `POST /api/bank-connections/setup/tan-method`. */
+export interface TanMethodChoiceRequest {
+  tan_method: string;
+  tan_medium: string | null;
+}
+
+/**
+ * The user's setup session, as every setup route answers it. `connecting`: a bank dialog is
+ * running, poll `GET /api/bank-connections/setup`.
+ */
+export type BankConnectionSetupState =
+  | { step: 'connecting' }
+  | { step: 'tan-method'; tan_methods: readonly TanMethodOption[] }
+  | { step: 'tan'; challenge: TanChallenge }
+  | { step: 'accounts'; accounts: readonly BankAccountProposal[] }
+  | { step: 'failed'; error: BankConnectionErrorCode };
+
+/** How far back the first sync goes. */
+export type FirstSyncDepth = 'all' | 'since-last-transaction';
+
+/** Body of `POST /api/bank-connections/setup/complete`. */
+export interface BankConnectionSetupCompleteRequest extends BankAccountLinksRequest {
+  sync_interval: SyncInterval;
+  /** Store the PIN encrypted so automatic sync can run; required for any interval but `off`. */
+  store_pin: boolean;
+  first_sync: FirstSyncDepth;
+}
+
+/** `201` body of `POST /api/bank-connections/setup/complete`; the first sync has started. */
+export interface BankConnectionSetupCompleteResponse {
+  connection_id: number;
+}
+
+// --- Settings and sync ------------------------------------------------------------------------
+
+/** The user-editable settings of a connection. */
+export interface BankConnectionSettings {
+  sync_interval: SyncInterval;
+  tan_method: string;
+  tan_medium: string | null;
+}
+
+/** Body of `PUT /api/bank-connections/:id/settings`; `409 conflict` when `expected` is stale. */
+export interface BankConnectionSettingsRequest {
+  expected: BankConnectionSettings;
+  next: BankConnectionSettings;
+}
+
+/** Body of `PUT /api/bank-connections/:id/pin`. */
+export interface BankConnectionPinRequest {
+  pin: string;
+}
+
+/** Body of `POST /api/bank-connections/:id/sync`; `pin` is required when none is stored. */
+export interface SyncNowRequest {
+  pin?: string;
+}
+
+/** `GET /api/bank-connections/:id/sync`: whether a run is going and its open challenge. */
+export interface ConnectionSyncState {
+  running: boolean;
+  /** The id of the running run, else of the last one; `null` before the first. */
+  run_id: number | null;
+  challenge: TanChallenge | null;
+}
+
+// --- Errors -----------------------------------------------------------------------------------
+
+/**
+ * Error codes of the bank-connection routes (`{ error }` body). `demo-mode`: no bank connections in
+ * demo mode; `busy`: a sync or setup is already running; `no-setup`: no setup session (or it
+ * expired); `wrong-step`: the setup is not at that step; `no-challenge`: no TAN is asked for;
+ * `pin-required`: "Sync now" without a stored PIN; `pin-rejected` / `login-rejected`: the bank
+ * refused the PIN or user ID; `bank-refused`: any other bank refusal; `bank-unreachable`: no
+ * answer from the server URL; `unsupported-tan-method`: e.g. chipTAN flicker; `tan-expired`: a TAN
+ * was not answered in time; `fints-unavailable`: this build has no FinTS product ID; `invalid`: the request body or a link list is not valid.
+ */
+export type BankConnectionErrorCode =
+  | 'demo-mode'
+  | 'not-found'
+  | 'conflict'
+  | 'busy'
+  | 'no-setup'
+  | 'wrong-step'
+  | 'no-challenge'
+  | 'pin-required'
+  | 'pin-rejected'
+  | 'login-rejected'
+  | 'bank-refused'
+  | 'bank-unreachable'
+  | 'unsupported-tan-method'
+  | 'tan-expired'
+  | 'fints-unavailable'
+  | 'invalid';
+
+export interface BankConnectionError {
+  error: BankConnectionErrorCode;
 }

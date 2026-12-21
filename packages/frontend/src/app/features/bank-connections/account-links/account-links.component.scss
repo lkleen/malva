@@ -1,0 +1,102 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.account-links {
+  --account-links-row-bg: var(--surface-card);
+  --account-links-row-border-color: var(--surface-border);
+  --account-links-row-radius: var(--radius-base);
+  --account-links-muted-color: var(--text-muted);
+  --account-links-error-color: var(--color-danger);
+  --account-links-control-bg: var(--surface-card);
+  --account-links-control-border-color: var(--surface-border);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-links__row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  background: var(--account-links-row-bg);
+  border: 1px solid var(--account-links-row-border-color);
+  border-radius: var(--account-links-row-radius);
+
+  @container (min-width: 32rem) {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  &--unsupported {
+    color: var(--account-links-muted-color);
+  }
+}
+
+.account-links__bank,
+.account-links__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-links__controls {
+  gap: 0.4rem;
+}
+
+.account-links__name {
+  font-weight: 600;
+}
+
+.account-links__number {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--account-links-muted-color);
+  overflow-wrap: anywhere;
+}
+
+.account-links__select {
+  padding: 0.4rem 0.6rem;
+  background: var(--account-links-control-bg);
+  color: var(--text-color);
+  border: 1px solid var(--account-links-control-border-color);
+  border-radius: var(--radius-base);
+  font-family: inherit;
+  font-size: var(--text-sm);
+
+  &[aria-invalid='true'] {
+    --account-links-control-border-color: var(--account-links-error-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    min-block-size: 2.75rem;
+  }
+}
+
+.account-links__hint,
+.account-links__unsupported {
+  font-size: var(--text-sm);
+  color: var(--account-links-muted-color);
+
+  &--error {
+    color: var(--account-links-error-color);
+  }
+}
+
+.account-links__unsupported {
+  flex: 1;
+}

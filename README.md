@@ -4,10 +4,11 @@ Malva is a self-hosted, open-source personal-finance web app: you browse and cat
 accounts and transactions in the browser. It keeps its data in its own PostgreSQL database (or, on
 one machine, in an embedded one).
 
-> **Status: no bank sync yet.** Malva does not fetch statements from the bank yet; that comes
-> later, on CAMT. An existing [Hibiscus](https://www.willuhn.de/products/hibiscus/) database on
-> MariaDB/MySQL can be imported (see [Importing from Hibiscus](#importing-from-hibiscus)); Hibiscus's
-> built-in H2 database follows later, through Jameica's export.
+> **Status:** Malva imports bank statements by CAMT upload and fetches them with a read-only FinTS
+> sync from the Accounts view (add a bank connection, "Sync now", or an automatic interval); it
+> never sends an order to the bank. An existing [Hibiscus](https://www.willuhn.de/products/hibiscus/)
+> database on MariaDB/MySQL can be imported (see [Importing from Hibiscus](#importing-from-hibiscus));
+> Hibiscus's built-in H2 database follows later, through Jameica's export.
 
 > **This app is not safe to expose without an authenticating proxy in front of it.** It has no
 > login of its own — it trusts identity asserted by an upstream forward-auth proxy (Authentik,
@@ -165,7 +166,8 @@ COMPOSE_FILE=docker-compose.example.yml scripts/find-trace.sh <trace id>
 ### 2. A database per user
 
 Each person gets an **empty** PostgreSQL database of their own; Malva creates its tables in it at
-the first save. Each database belongs to one user of the app.
+the first save. Each database belongs to one user of the app. The users' databases need
+PostgreSQL 15 or newer.
 
 1. **Create a role and a database** that only this person's Malva uses:
 
@@ -247,6 +249,13 @@ existing volume, under the compose profile `hibiscus` (port 3306): import it in 
 
 Press <kbd>Ctrl+C</kbd> to stop the frontend/backend; you'll be asked whether to also stop the
 database containers (their data persists in named volumes either way).
+
+### Regenerating the bank directory
+
+The bank search in "Add bank connection" reads `packages/backend/src/banks/bank-directory.json`,
+generated from the Bundesbank's BLZ file (the text variant, [download page](https://www.bundesbank.de/de/aufgaben/unbarer-zahlungsverkehr/serviceangebot/bankleitzahlen/download-bankleitzahlen-602592)).
+After each Bundesbank release, run `node scripts/generate-bank-directory.mts <BLZ text file>` in
+`packages/backend`.
 
 ### Testing with a second user
 

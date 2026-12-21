@@ -65,6 +65,11 @@
     --account-group-chip-color: var(--color-positive);
   }
 
+  &--syncing {
+    --account-group-chip-bg: var(--color-accent-subtle);
+    --account-group-chip-color: var(--color-accent);
+  }
+
   &--failed,
   &--paused {
     --account-group-chip-bg: var(--color-danger-subtle);
@@ -74,13 +79,43 @@
 
 .account-group__notice {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
   padding: 0.75rem 1rem;
   font-size: var(--text-sm);
   background: var(--account-group-notice-bg);
   color: var(--account-group-notice-color);
   border-radius: var(--account-group-notice-radius);
+}
+
+.account-group__notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.account-group__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+}
+
+.accounts-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.accounts-toolbar__add {
+  gap: 0.4rem;
+}
+
+.accounts-toolbar__icon {
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 .account-list {
