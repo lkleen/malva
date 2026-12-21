@@ -1,16 +1,18 @@
 import { randomBytes } from 'node:crypto';
 import type { ChildProcess } from 'node:child_process';
 import type { Server } from 'node:http';
+import { join } from 'node:path';
 import { defaultAppDir, parseArgs, USAGE, type LauncherArgs, type LauncherMode } from './args';
 import { startBackend, waitForPort } from './backend-process';
 import { loadOrCreateCredentialsKey } from './credentials-key';
 import { buildBackendEnv } from './env';
+import { LOG_DIR_NAME, LogFiles } from './log-files';
 import { openBrowser } from './open-browser';
 import { findFreePort, listenOnFreePort } from './ports';
 import { Prompter, promptMode } from './prompts';
 import { createProxy } from './proxy';
 
-const BACKEND_START_TIMEOUT_MS = 30_000;
+const BACKEND_START_TIMEOUT_MS: number = 30_000;
 
 async function main(): Promise<void> {
   const args: LauncherArgs = parseArgs(process.argv.slice(2), defaultAppDir(__dirname));
@@ -31,9 +33,11 @@ async function main(): Promise<void> {
   const credentialsKey: string | undefined =
     mode === 'local' ? loadOrCreateCredentialsKey(args.dataDir) : undefined;
   const backendPort: number = await findFreePort();
+  const logDir: string = join(args.dataDir, LOG_DIR_NAME);
+  const logFiles: LogFiles = new LogFiles({ dir: logDir, now: () => new Date() });
 
   const running: { proxy?: Server; backend?: ChildProcess } = {};
-  let stopping = false;
+  let stopping: boolean = false;
   const shutdown = (code: number): void => {
     if (stopping) return;
     stopping = true;
@@ -52,6 +56,7 @@ async function main(): Promise<void> {
       { mode, dataDir: args.dataDir, backendPort, proxySecret, credentialsKey },
       process.env,
     ),
+    logFiles,
     onExit: (code: number) => {
       if (!stopping) process.stderr.write(`Backend exited with code ${code}\n`);
       shutdown(code);
@@ -66,10 +71,12 @@ async function main(): Promise<void> {
     shutdown(1);
     throw error;
   }
-  const url = `http://127.0.0.1:${port}/`;
+  const url: string = `http://127.0.0.1:${port}/`;
   const modeLabel: string = mode === 'demo' ? 'demo data' : `local database in ${args.dataDir}`;
   process.stdout.write(
-    `\nMalva (${modeLabel}) is running at ${url}\n` + 'Press Ctrl+C to stop.\n\n',
+    `\nMalva (${modeLabel}) is running at ${url}\n` +
+      `Backend logs: ${logDir}\n` +
+      'Press Ctrl+C to stop.\n\n',
   );
   if (args.open) openBrowser(url);
 }

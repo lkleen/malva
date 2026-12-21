@@ -27,7 +27,22 @@ function wait(ms: number): Promise<void> {
 }
 
 // Column order in the rendered table (the hidden `id` column has no cell).
-const COL = {
+const COL: Readonly<
+  Record<
+    | 'name'
+    | 'number'
+    | 'taxSection'
+    | 'type'
+    | 'pattern'
+    | 'isRegex'
+    | 'color'
+    | 'comment'
+    | 'flags'
+    | 'account'
+    | 'accountCategory',
+    number
+  >
+> = {
   name: 0,
   number: 1,
   taxSection: 2,
@@ -99,7 +114,9 @@ describe('CategoriesComponent', () => {
   }
 
   function rowByName(name: string): HTMLTableRowElement {
-    const row = bodyRows().find((r) => cellText(r, COL.name) === name);
+    const row: HTMLTableRowElement | undefined = bodyRows().find(
+      (r) => cellText(r, COL.name) === name,
+    );
     if (!row) throw new Error(`row "${name}" not rendered`);
     return row;
   }

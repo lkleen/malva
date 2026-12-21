@@ -34,7 +34,7 @@ describe('DarkModeToggleComponent', () => {
   });
 
   it('switches dark mode without changing the theme identity', () => {
-    const themeService = TestBed.inject(ThemeService);
+    const themeService: ThemeService = TestBed.inject(ThemeService);
 
     button().click();
     fixture.detectChanges();

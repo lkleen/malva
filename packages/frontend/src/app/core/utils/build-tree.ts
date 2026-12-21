@@ -33,8 +33,11 @@ export interface TreeKeys<Row> {
  * @throws Error if a duplicate id or cycle is detected.
  */
 export function buildTree<Row>(rows: readonly Row[], keys: TreeKeys<Row>): TreeBranch<Row>[] {
-  const nodesById = new Map<string | number, TreeBranch<Row>>();
-  const rowsById = new Map<string | number, Row>();
+  const nodesById: Map<string | number, TreeBranch<Row>> = new Map<
+    string | number,
+    TreeBranch<Row>
+  >();
+  const rowsById: Map<string | number, Row> = new Map<string | number, Row>();
 
   // Build nodes and detect duplicate ids
   for (const row of rows) {
@@ -47,7 +50,7 @@ export function buildTree<Row>(rows: readonly Row[], keys: TreeKeys<Row>): TreeB
   }
 
   const roots: TreeBranch<Row>[] = [];
-  const reachableIds = new Set<string | number>();
+  const reachableIds: Set<string | number> = new Set<string | number>();
 
   // Build parent-child relationships
   for (const row of rows) {

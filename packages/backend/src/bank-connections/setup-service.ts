@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import type {
   BankAccountProposal,
   BankConnectionErrorCode,
@@ -36,8 +37,6 @@ import {
 
 /** A setup is dropped (PIN included) this long after the user's last step. */
 export const SETUP_EXPIRY_MS: number = 15 * 60 * 1000;
-
-const LOG_PREFIX = '[malva-backend]';
 
 export interface SetupServiceDeps {
   readonly dataSource: DataSource;
@@ -261,10 +260,11 @@ export class SetupService {
       });
     } catch (error: unknown) {
       // The connection is stored; the user can sync it from the Accounts view.
-      console.error(
-        `${LOG_PREFIX} The first sync of connection ${connectionId} did not start:`,
-        error instanceof BankConnectionServiceError ? error.code : error,
-      );
+      if (error instanceof BankConnectionServiceError) {
+        logger.info({ connectionId, code: error.code }, 'The first sync did not start');
+      } else {
+        logger.error({ err: error, connectionId }, 'The first sync did not start');
+      }
     }
     return { connection_id: connectionId };
   }
@@ -342,10 +342,10 @@ export class SetupService {
       .catch((error: unknown): SetupPhase => {
         const code: BankConnectionErrorCode = errorCodeOf(error);
         if (!(error instanceof FintsError)) {
-          console.error(`${LOG_PREFIX} A bank connection setup failed:`, error);
+          logger.error({ err: error }, 'A bank connection setup failed');
         } else {
           // Only the code: a bank's message may quote personal data.
-          console.log(`${LOG_PREFIX} A bank connection setup failed: ${code}`);
+          logger.info({ code }, 'A bank connection setup failed');
         }
         return { step: 'failed', error: code };
       })
@@ -357,7 +357,7 @@ export class SetupService {
       })
       .catch((error: unknown): void => {
         // Top level of the background dialog.
-        console.error(`${LOG_PREFIX} A bank connection setup could not be updated:`, error);
+        logger.error({ err: error }, 'A bank connection setup could not be updated');
       });
   }
 

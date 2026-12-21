@@ -8,9 +8,18 @@
 # No app or proxy service here: local development runs the app on the host via
 # `pnpm start:local` (see scripts/start-local.sh), never containerized — so there is nothing
 # here to accidentally publish beyond these single, localhost-only database ports.
+# Log size cap for every service (see .claude/skills/logging-project): 5 × 10 MB per container.
+# Docker caps only size; the 14-day age limit is enforced on the host (README, "Logs").
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
 services:
   db:
     image: postgres:17
+    logging: *default-logging
     restart: unless-stopped
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${DB_USER:-malva}']
@@ -30,6 +39,7 @@ services:
 
   hibiscus-db:
     image: mariadb:10.11
+    logging: *default-logging
     restart: unless-stopped
     command: --character-set-server=utf8 --collation-server=utf8_general_ci
     healthcheck:

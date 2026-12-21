@@ -120,15 +120,15 @@ export class HibiscusDataError extends Error {
   }
 }
 
-const UMSATZTYP_EXPENSE = 0;
-const UMSATZTYP_INCOME = 1;
-const CATEGORY_FLAG_SKIP_REPORTS = 1;
-const UMSATZ_FLAG_PENDING = 2;
-const MAX_RGB = 255;
+const UMSATZTYP_EXPENSE: number = 0;
+const UMSATZTYP_INCOME: number = 1;
+const CATEGORY_FLAG_SKIP_REPORTS: number = 1;
+const UMSATZ_FLAG_PENDING: number = 2;
+const MAX_RGB: number = 255;
 
 /** Rounded to 2 decimals (half away from zero); `-0` becomes `0`. */
 export function roundToCents(value: number): number {
-  const rounded = Number(value.toFixed(2));
+  const rounded: number = Number(value.toFixed(2));
   return rounded === 0 ? 0 : rounded;
 }
 
@@ -177,7 +177,7 @@ export function categoryKind(umsatztyp: number | null): CategoryKind | null {
 function rgbComponent(text: string): number | null {
   const trimmed: string = text.trim();
   if (!/^\d{1,3}$/.test(trimmed)) return null;
-  const value = Number(trimmed);
+  const value: number = Number(trimmed);
   return value <= MAX_RGB ? value : null;
 }
 
@@ -222,8 +222,10 @@ export function mapCategories(
   rows: readonly HibiscusUmsatztypRow[],
   accountIds: ReadonlySet<number>,
 ): Mapped<CategoryRow> {
-  const categoryIds = new Set<number>(rows.map((row: HibiscusUmsatztypRow): number => row.id));
-  let skippedReferences = 0;
+  const categoryIds: Set<number> = new Set<number>(
+    rows.map((row: HibiscusUmsatztypRow): number => row.id),
+  );
+  let skippedReferences: number = 0;
   const skip = (): void => {
     skippedReferences += 1;
   };
@@ -269,7 +271,7 @@ export function mapTransactions(
   rows: readonly HibiscusUmsatzRow[],
   references: TransactionReferences,
 ): Mapped<TransactionRow> {
-  let skippedReferences = 0;
+  let skippedReferences: number = 0;
   const skip = (): void => {
     skippedReferences += 1;
   };
@@ -338,7 +340,7 @@ export function mapTaxTags(
   references: TaxTagReferences,
 ): Mapped<TaxTag> {
   const kept: TaxTag[] = [];
-  let skippedReferences = 0;
+  let skippedReferences: number = 0;
   for (const row of rows) {
     const codeKnown: boolean =
       row.code === TAX_NOT_RELEVANT_CODE || references.sectionCodes.has(row.code);
@@ -366,7 +368,9 @@ function rowsOfUser(
     (row: HibiscusUserSettingRow): boolean => row.user_name === username,
   );
   if (own.length > 0) return own;
-  const users = new Set<string>(rows.map((row: HibiscusUserSettingRow): string => row.user_name));
+  const users: Set<string> = new Set<string>(
+    rows.map((row: HibiscusUserSettingRow): string => row.user_name),
+  );
   return users.size === 1 ? rows : [];
 }
 
@@ -392,7 +396,7 @@ export function mapUserSettings(
   for (const row of rowsOfUser(rows, username)) {
     const schema: ZodType<unknown> | undefined = KNOWN_SETTINGS.get(row.setting_key);
     if (schema === undefined) continue;
-    const parsed = schema.safeParse(parseJson(row.value));
+    const parsed: ReturnType<typeof schema.safeParse> = schema.safeParse(parseJson(row.value));
     if (parsed.success) settings.push({ key: row.setting_key, value: parsed.data });
   }
   return settings;

@@ -263,6 +263,33 @@ The image serves both the API and the built frontend on a single port (`3000`) a
 sit behind a forward-auth proxy on an internal Docker network — see below for a runnable
 reference, and `.env.example` for the full list of required configuration.
 
+### Logs
+
+The backend writes one JSON line per event to stdout, each with an ISO timestamp, a level and the
+`traceId` of the request (or background job) it belongs to. The frontend sends a W3C
+`traceparent` header with every API call and the backend echoes it, so a browser console line
+and the backend lines of the same request share one `traceId`. PINs, TANs, secrets and request
+bodies are never logged. Logs are kept for **14 days** and capped at **50 MB**:
+
+| How Malva runs           | Where the logs are                                     | Limits                                                          |
+| ------------------------ | ------------------------------------------------------ | --------------------------------------------------------------- |
+| Docker Compose           | Docker's `json-file` log of each container             | 5 × 10 MB per container (Compose `x-logging`); age: see below   |
+| Launcher (`start.sh`)    | `<data dir>/logs/malva-YYYY-MM-DD.log`, plus terminal  | 14 days, 50 MB in total, pruned by the launcher                 |
+| `pnpm start:local` (dev) | Terminal only, pretty-printed                          | Not stored                                                      |
+
+Docker's `json-file` driver caps size but not age: on a quiet installation 50 MB can hold more
+than 14 days. To enforce the 14 days on a systemd host, set the Compose `x-logging` anchor to
+`driver: journald` (without the `json-file` options) and limit the journal in
+`/etc/systemd/journald.conf`:
+
+```ini
+[Journal]
+MaxRetentionSec=14d
+SystemMaxUse=500M
+```
+
+(`SystemMaxUse` caps the whole host journal; size it for everything else the host logs.)
+
 ### Continuous integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: format check,

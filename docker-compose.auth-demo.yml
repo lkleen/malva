@@ -12,9 +12,18 @@
 # The one property that matters even in a demo: `app` publishes no host port. Only `caddy`
 # does. There is no way to reach the app except through Keycloak's login — see README.md for
 # how to prove that to yourself.
+# Log size cap for every service (see .claude/skills/logging-project): 5 × 10 MB per container.
+# Docker caps only size; the 14-day age limit is enforced on the host (README, "Logs").
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '5'
+
 services:
   app:
     build: .
+    logging: *default-logging
     restart: unless-stopped
     environment:
       # PostgreSQL data source: the backend creates the app database tables at startup.
@@ -44,6 +53,7 @@ services:
   # demo — Malva then creates its own tables in that existing empty database).
   demo-db:
     image: postgres:17
+    logging: *default-logging
     restart: unless-stopped
     environment:
       - POSTGRES_DB=demo
@@ -61,6 +71,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
+    logging: *default-logging
     command: start-dev --import-realm
     restart: unless-stopped
     environment:
@@ -91,6 +102,7 @@ services:
 
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       - keycloak
@@ -122,6 +134,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    logging: *default-logging
     restart: unless-stopped
     depends_on:
       - oauth2-proxy

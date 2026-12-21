@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { StatementSummary } from '@malva/shared/contracts/statements';
 import { CamtImportComponent } from './camt-import.component';
@@ -67,7 +71,7 @@ describe('CamtImportComponent', () => {
 
   it('previews automatically and imports', async () => {
     await drop(['a.xml']);
-    const preview = httpMock.expectOne('/api/import/camt/preview');
+    const preview: TestRequest = httpMock.expectOne('/api/import/camt/preview');
     expect(preview.request.body).toEqual({ files: [{ name: 'a.xml', xml: '<xml/>' }] });
     preview.flush({ statements: [SUMMARY] });
     fixture.detectChanges();
@@ -92,7 +96,7 @@ describe('CamtImportComponent', () => {
 
   it('drops the answer of an outdated preview', async () => {
     await drop(['a.xml']);
-    const first = httpMock.expectOne('/api/import/camt/preview');
+    const first: TestRequest = httpMock.expectOne('/api/import/camt/preview');
     await drop(['b.xml']);
     first.flush({ statements: [SUMMARY] });
     fixture.detectChanges();

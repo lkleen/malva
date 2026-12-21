@@ -187,11 +187,11 @@ export function formatAllowedDbHost(entry: AllowedDbHost): string {
  * should fail startup.
  */
 export function loadConfig(): Config {
-  const result = ConfigSchema.safeParse(process.env);
+  const result: ReturnType<typeof ConfigSchema.safeParse> = ConfigSchema.safeParse(process.env);
   if (!result.success) {
     throw new Error(`Invalid environment variables:\n${result.error.toString()}`);
   }
-  const config = result.data;
+  const config: Config = result.data;
 
   // Additional validation for local mode
   if (config.DATA_SOURCE === 'local' && config.ALLOWED_USERS.length !== 1) {

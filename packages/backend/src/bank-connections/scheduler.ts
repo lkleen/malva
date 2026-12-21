@@ -1,3 +1,5 @@
+import { logger } from '../logging/logger';
+import { newTraceId, runWithTrace } from '../logging/trace-context';
 import type { BankConnection, SyncInterval } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
@@ -10,7 +12,7 @@ import type { SyncService } from './sync-service';
 /** How often the scheduler looks for due connections. */
 export const SCHEDULER_TICK_MS: number = 60 * 1000;
 /** Unattended runs per connection within `RUN_CAP_WINDOW_MS`. */
-export const MAX_SCHEDULED_RUNS = 4;
+export const MAX_SCHEDULED_RUNS: number = 4;
 const HOUR_MS: number = 60 * 60 * 1000;
 /** The window of `MAX_SCHEDULED_RUNS`: the last 24 hours. */
 export const RUN_CAP_WINDOW_MS: number = 24 * HOUR_MS;
@@ -22,8 +24,6 @@ const INTERVAL_MS: Readonly<Record<Exclude<SyncInterval, 'off'>, number>> = {
   daily: 24 * HOUR_MS,
   weekly: 7 * 24 * HOUR_MS,
 };
-
-const LOG_PREFIX = '[malva-backend]';
 
 export interface SyncSchedulerDeps {
   readonly users: Pick<UserDatabases, 'listUsersWithDatabase' | 'acquire'>;
@@ -84,7 +84,7 @@ export class SyncScheduler {
     if (this.timer !== null) throw new Error('The sync scheduler is already running');
     this.stopped = false;
     this.timer = setInterval((): void => {
-      void this.tick();
+      void runWithTrace(newTraceId(), (): Promise<void> => this.tick());
     }, this.tickMs);
     // Never keep the process alive just for the scheduler.
     this.timer.unref();
@@ -112,7 +112,7 @@ export class SyncScheduler {
     try {
       users = await this.deps.users.listUsersWithDatabase();
     } catch (error: unknown) {
-      console.error(`${LOG_PREFIX} Listing the users with a database failed:`, error);
+      logger.error({ err: error }, 'Listing the users with a database failed');
       return;
     }
     for (const user of users) {
@@ -124,7 +124,7 @@ export class SyncScheduler {
           this.runDueOfUser(user),
         );
       } catch (error: unknown) {
-        console.error(`${LOG_PREFIX} Scheduled syncs of a user failed:`, error);
+        logger.error({ err: error }, 'Scheduled syncs of a user failed');
       }
     }
   }
@@ -139,13 +139,14 @@ export class SyncScheduler {
         await this.deps.sync.runScheduled({ user, connectionId: connection.id });
       } catch (error: unknown) {
         if (error instanceof BankConnectionServiceError) {
-          console.log(
-            `${LOG_PREFIX} Scheduled sync of connection ${connection.id} skipped: ${error.code}`,
+          logger.info(
+            { connectionId: connection.id, code: error.code },
+            'Scheduled sync of a connection skipped',
           );
         } else {
-          console.error(
-            `${LOG_PREFIX} Scheduled sync of connection ${connection.id} failed:`,
-            error,
+          logger.error(
+            { err: error, connectionId: connection.id },
+            'Scheduled sync of a connection failed',
           );
         }
       }

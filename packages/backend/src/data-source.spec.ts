@@ -1,3 +1,4 @@
+import { logger } from './logging/logger';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,11 +16,11 @@ import { DemoUserDatabases } from './demo/demo-user-databases';
 import { demoDatePresets } from './demo/demo-date-presets';
 import { DATE_PRESETS_SETTING_KEY } from './settings/date-presets';
 
-const COMMON = {
+const COMMON: Pick<DemoConfig, 'PORT' | 'AUTH_HEADER_USER' | 'INTERNAL_PROXY_SECRET'> = {
   PORT: 3000,
   AUTH_HEADER_USER: 'X-Forwarded-User',
   INTERNAL_PROXY_SECRET: 'secret',
-} as const;
+};
 
 const demoConfig: DemoConfig = {
   ...COMMON,
@@ -91,7 +92,7 @@ beforeAll(() => {
   directory = mkdtempSync(join(tmpdir(), 'malva-data-source-'));
   demoDataPath = join(directory, DEMO_DATA_FILE_NAME);
   writeFileSync(demoDataPath, encodeDemoDataset(dataset));
-  vi.spyOn(console, 'log').mockImplementation((): void => undefined);
+  vi.spyOn(logger, 'info').mockImplementation((): void => undefined);
 });
 
 afterAll(() => {
@@ -136,7 +137,7 @@ describe('createDataSource with the demo data', () => {
   });
 
   it('logs that changes stay in memory', () => {
-    expect(console.log).toHaveBeenCalledWith(
+    expect(logger.info).toHaveBeenCalledWith(
       expect.stringContaining('Demo data: changes stay in memory'),
     );
   });

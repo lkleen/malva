@@ -87,7 +87,7 @@ function userOf(res: Response): string {
  * The password is write-only: it is never in a response, and the test's error text has it masked.
  */
 export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** `409 demo-mode`/`local-mode` unless the server runs on `postgres`; whether it answered. */
   function refusedByDataSource(res: Response): boolean {
@@ -102,7 +102,8 @@ export function createUserDatabaseRouter(deps: UserDatabaseRouterDeps): Router {
     res: Response,
     username: string,
   ): Promise<DatabaseConnectionTarget | null> {
-    const parsed = UserDatabaseUpdateSchema.safeParse(req.body);
+    const parsed: ReturnType<typeof UserDatabaseUpdateSchema.safeParse> =
+      UserDatabaseUpdateSchema.safeParse(req.body);
     if (!parsed.success) {
       respondWithValidationError(res, parsed.error);
       return null;

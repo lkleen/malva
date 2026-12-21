@@ -115,7 +115,7 @@ interface PinRow {
   pin_tag: Uint8Array | null;
 }
 
-const PUBLIC_COLUMNS = `id, bank_code, bank_name, server_url, login_name, customer_id, tan_method,
+const PUBLIC_COLUMNS: string = `id, bank_code, bank_name, server_url, login_name, customer_id, tan_method,
   tan_medium, pin_ciphertext IS NOT NULL AS has_pin, sync_interval, paused_reason,
   consent_valid_until, last_sync_at, last_sync_status, created_at`;
 

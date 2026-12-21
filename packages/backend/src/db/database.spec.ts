@@ -21,7 +21,7 @@ afterAll(async () => {
   await db.close();
 });
 
-const TYPED_SQL = `SELECT 12.5::numeric(15, 2) AS amount, DATE '2026-03-01' AS day,
+const TYPED_SQL: string = `SELECT 12.5::numeric(15, 2) AS amount, DATE '2026-03-01' AS day,
   TIMESTAMPTZ '2026-03-01 23:30:00+02' AS at, 9007199254740::int8 AS big,
   '{"a":[1]}'::jsonb AS doc, NULL::date AS nothing`;
 

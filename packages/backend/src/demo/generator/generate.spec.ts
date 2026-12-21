@@ -13,7 +13,7 @@ import type { CategoryKey } from './categories';
 import { generateDemoDataset } from './generate';
 import { CAR_BOUGHT, EMIL_BORN, JOB_CHANGE } from './timeline';
 
-const END_DATE = '2026-11-07';
+const END_DATE: string = '2026-11-07';
 const dataset: DemoDataset = generateDemoDataset({ endDate: END_DATE, seed: 20140101 });
 const CAR_CATEGORIES: readonly CategoryKey[] = [
   'tanken',

@@ -126,7 +126,7 @@ export class HibiscusImportComponent {
     this.draft.update((draft: HibiscusDraft): HibiscusDraft => {
       if (field === 'host' && isAllowedEntry(value, this.allowedHosts())) {
         // Picking a `host:port` entry from the list fills both fields.
-        const entry = splitHostEntry(value);
+        const entry: ReturnType<typeof splitHostEntry> = splitHostEntry(value);
         return { ...draft, host: entry.host, port: entry.port ?? draft.port };
       }
       return { ...draft, [field]: value };

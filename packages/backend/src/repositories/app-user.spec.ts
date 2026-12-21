@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createTestAppDb } from '../db/test-db';
 import type { Db } from '../db/database';
+import type { EncryptedSecret } from '../db/credential-crypto';
 import { PostgresAppUserRepository } from './app-user';
+import type { AppUserDatabaseRecord } from './app-user';
 import { DuplicateKeyError } from './repository-errors';
 
 describe('PostgresAppUserRepository', () => {
   let appDb: Db;
   let repo: PostgresAppUserRepository;
 
-  const secret = {
+  const secret: EncryptedSecret = {
     ciphertext: Buffer.from('ciphertext'),
     iv: Buffer.from('iv12345678901234'),
     tag: Buffer.from('tag1234567890123'),
@@ -25,7 +27,7 @@ describe('PostgresAppUserRepository', () => {
 
   describe('getDatabase', () => {
     it('returns null when the user has no database configured', async () => {
-      const record = await repo.getDatabase('alice');
+      const record: AppUserDatabaseRecord | null = await repo.getDatabase('alice');
 
       expect(record).toBeNull();
     });
@@ -48,7 +50,7 @@ describe('PostgresAppUserRepository', () => {
         ],
       );
 
-      const record = await repo.getDatabase('alice');
+      const record: AppUserDatabaseRecord | null = await repo.getDatabase('alice');
 
       expect(record).toEqual({
         settings: {
@@ -81,7 +83,7 @@ describe('PostgresAppUserRepository', () => {
         ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
       );
 
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+      const isUsed: boolean = await repo.isDatabaseUsedByOther('bob', {
         host: 'host-b',
         port: 5432,
         name: 'db-b',
@@ -109,7 +111,7 @@ describe('PostgresAppUserRepository', () => {
         ],
       );
 
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+      const isUsed: boolean = await repo.isDatabaseUsedByOther('bob', {
         host: 'shared-host',
         port: 5432,
         name: 'shared-db',
@@ -127,7 +129,7 @@ describe('PostgresAppUserRepository', () => {
         ['alice', 'Hibiscus-DB', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
       );
 
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
+      const isUsed: boolean = await repo.isDatabaseUsedByOther('bob', {
         host: 'hibiscus-db',
         port: 5432,
         name: 'db',
@@ -145,7 +147,7 @@ describe('PostgresAppUserRepository', () => {
         ['alice', 'host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
       );
 
-      const isUsed = await repo.isDatabaseUsedByOther('alice', {
+      const isUsed: boolean = await repo.isDatabaseUsedByOther('alice', {
         host: 'host',
         port: 5432,
         name: 'db',
@@ -169,10 +171,11 @@ describe('PostgresAppUserRepository', () => {
         password: secret,
       });
 
-      const rows = await appDb.query<{ username: string; db_host: string; db_version: number }>(
-        'SELECT username, db_host, db_version FROM app_users WHERE username = $1',
-        ['alice'],
-      );
+      const rows: { username: string; db_host: string; db_version: number }[] = await appDb.query<{
+        username: string;
+        db_host: string;
+        db_version: number;
+      }>('SELECT username, db_host, db_version FROM app_users WHERE username = $1', ['alice']);
 
       expect(rows).toHaveLength(1);
       expect(rows[0]).toEqual({
@@ -201,10 +204,11 @@ describe('PostgresAppUserRepository', () => {
         password: secret,
       });
 
-      const rows = await appDb.query<{ db_host: string; db_port: number; db_version: number }>(
-        'SELECT db_host, db_port, db_version FROM app_users WHERE username = $1',
-        ['alice'],
-      );
+      const rows: { db_host: string; db_port: number; db_version: number }[] = await appDb.query<{
+        db_host: string;
+        db_port: number;
+        db_version: number;
+      }>('SELECT db_host, db_port, db_version FROM app_users WHERE username = $1', ['alice']);
 
       expect(rows[0]).toEqual({
         db_host: 'new-host',
@@ -225,7 +229,11 @@ describe('PostgresAppUserRepository', () => {
         password: secret,
       });
 
-      const rows = await appDb.query<{
+      const rows: {
+        db_password_ciphertext: Uint8Array;
+        db_password_iv: Uint8Array;
+        db_password_tag: Uint8Array;
+      }[] = await appDb.query<{
         db_password_ciphertext: Uint8Array;
         db_password_iv: Uint8Array;
         db_password_tag: Uint8Array;
@@ -258,7 +266,7 @@ describe('PostgresAppUserRepository', () => {
         ],
       );
 
-      const promise = repo.saveDatabase({
+      const promise: Promise<void> = repo.saveDatabase({
         username: 'bob',
         settings: {
           host: 'shared-host',
@@ -280,7 +288,7 @@ describe('PostgresAppUserRepository', () => {
         ['alice', 'Shared-Host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
       );
 
-      const promise = repo.saveDatabase({
+      const promise: Promise<void> = repo.saveDatabase({
         username: 'bob',
         settings: {
           host: 'shared-host',
@@ -310,13 +318,13 @@ describe('PostgresAppUserRepository', () => {
         ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
       );
 
-      const users = await repo.listUsersWithDatabase();
+      const users: string[] = await repo.listUsersWithDatabase();
 
       expect(users).toEqual(['alice', 'charlie']);
     });
 
     it('returns an empty array when no users have a database', async () => {
-      const users = await repo.listUsersWithDatabase();
+      const users: string[] = await repo.listUsersWithDatabase();
 
       expect(users).toEqual([]);
     });

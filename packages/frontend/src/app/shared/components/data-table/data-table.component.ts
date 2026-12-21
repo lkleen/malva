@@ -74,7 +74,7 @@ import type {
 
 /** The `matchMode` name a caller-supplied `quickFilter.matcher` is registered under on this
  *  component's own `FilterService` instance — never on the app-wide `providedIn: 'root'` one. */
-const QUICK_FILTER_MATCH_MODE = 'dataTableQuickFilter';
+const QUICK_FILTER_MATCH_MODE: string = 'dataTableQuickFilter';
 
 /** Row clicks that belong to a control inside the row, not to the row (see `onRowClick`). */
 const ROW_CONTROL_SELECTOR: string =
@@ -83,7 +83,7 @@ const ROW_CONTROL_SELECTOR: string =
 
 /** Cell controls that PrimeNG's own row-click check misses (it skips only `input`, `textarea`,
  *  `button` and `a`): their clicks and keys would select the row and swallow Space/Enter. */
-const ROW_SELECTION_EXEMPT_SELECTOR = 'select';
+const ROW_SELECTION_EXEMPT_SELECTOR: string = 'select';
 
 /**
  * Shape of `p-table`'s `(sortFunction)` payload. PrimeNG types this `EventEmitter<any>` (see
@@ -495,7 +495,7 @@ export class DataTableComponent<Row extends object> {
   );
 
   protected readonly quickFilterMatchMode = computed<string>(() => {
-    const quickFilter = this.options().quickFilter;
+    const quickFilter: DataTableOptions<Row>['quickFilter'] = this.options().quickFilter;
     // `&&`, not `!== false &&`: `quickFilter` is `false | {...} | undefined`, and `!== false`
     // alone still leaves `undefined` in the narrowed type (`undefined !== false` is true), so
     // `.matcher` would still be a possibly-undefined access. A plain truthiness check excludes
@@ -508,10 +508,12 @@ export class DataTableComponent<Row extends object> {
    *  they're functions (`ObjectUtils.resolveFieldData`) — verified in `primeng-utils.mjs`. */
   protected readonly globalFilterFields = computed<readonly ((row: Row) => unknown)[]>(() =>
     this.visibleColumns().map((column) => {
-      const valueGetter = column.valueGetter ?? defaultValueGetter<Row>(column.colId);
-      const getQuickFilterText = column.getQuickFilterText ?? ((value: unknown) => value);
+      const valueGetter: (row: Row) => unknown =
+        column.valueGetter ?? defaultValueGetter<Row>(column.colId);
+      const getQuickFilterText: (value: unknown, row: Row) => unknown =
+        column.getQuickFilterText ?? ((value: unknown) => value);
       return (row: Row): unknown => {
-        const raw = getRawRow(row);
+        const raw: Row = getRawRow(row);
         return getQuickFilterText(valueGetter(raw), raw);
       };
     }),
@@ -534,7 +536,7 @@ export class DataTableComponent<Row extends object> {
   );
 
   protected readonly pageSize = computed<number>(() => {
-    const pagination = this.options().pagination;
+    const pagination: DataTableOptions<Row>['pagination'] = this.options().pagination;
     return pagination === false || !pagination
       ? DEFAULT_TABLE_OPTIONS.pagination.pageSize
       : pagination.pageSize;
@@ -544,7 +546,7 @@ export class DataTableComponent<Row extends object> {
   // declare: PrimeNG's own `rowsPerPageOptions` input is typed `any[] | undefined` — a mutable
   // array type a `readonly` one is never assignable to, regardless of element type.
   protected readonly rowsPerPageOptions = computed<number[]>(() => {
-    const pagination = this.options().pagination;
+    const pagination: DataTableOptions<Row>['pagination'] = this.options().pagination;
     return pagination === false || !pagination
       ? [...DEFAULT_TABLE_OPTIONS.pagination.pageSizes]
       : [...pagination.pageSizes];
@@ -563,7 +565,7 @@ export class DataTableComponent<Row extends object> {
   );
   protected readonly scrollable = computed<boolean>(() => this.scrollHeightOption() !== false);
   protected readonly scrollHeight = computed<string | undefined>(() => {
-    const height = this.scrollHeightOption();
+    const height: string | false = this.scrollHeightOption();
     return height === false ? undefined : height;
   });
 
@@ -586,7 +588,7 @@ export class DataTableComponent<Row extends object> {
   // never reads it then, since `resizableColumns` is `false`) — `'expand'` is as good a filler as
   // any, so this never has to special-case "disabled" beyond `resizeEnabled` above.
   protected readonly resizeMode = computed<'fit' | 'expand'>(() => {
-    const option = this.columnResizeOption();
+    const option: false | { readonly mode: 'fit' | 'expand' } = this.columnResizeOption();
     return option === false ? 'expand' : option.mode;
   });
 
@@ -595,12 +597,12 @@ export class DataTableComponent<Row extends object> {
    *  `columnById` already applies to sort meta, extended here to width limits. Empty for every
    *  strategy but `fitGridWidth`. */
   private readonly columnMinWidths = computed<ReadonlyMap<string, number>>(() => {
-    const strategy = this.autoSizeStrategy();
+    const strategy: DataTableAutoSizeStrategy = this.autoSizeStrategy();
     if (strategy.type !== 'fitGridWidth') return new Map<string, number>();
     const visibleColIds: ReadonlySet<string> = new Set(
       this.visibleColumns().map((column) => column.colId),
     );
-    const minWidths = new Map<string, number>();
+    const minWidths: Map<string, number> = new Map<string, number>();
     for (const limit of strategy.columnLimits ?? []) {
       if (!visibleColIds.has(limit.colId)) {
         throw new Error(
@@ -619,9 +621,9 @@ export class DataTableComponent<Row extends object> {
   // `[tableStyle]` re-diffs by value each cycle, and an unchanged object produces no updates, so a
   // dragged width survives paging/sorting/filtering instead of being overwritten every cycle.
   protected readonly tableStyle = computed<Record<string, string> | undefined>(() => {
-    const minWidth = this.options().minWidth;
-    const strategy = this.autoSizeStrategy();
-    const width =
+    const minWidth: string | undefined = this.options().minWidth;
+    const strategy: DataTableAutoSizeStrategy = this.autoSizeStrategy();
+    const width: string | undefined =
       strategy.type === 'fitProvidedWidth'
         ? `${strategy.width}px`
         : strategy.type === 'fitCellContents'
@@ -718,8 +720,8 @@ export class DataTableComponent<Row extends object> {
   }
 
   protected onHeaderCheckboxClick(): void {
-    const next = new Set<string | number>(this.selectedRowIds());
-    const selectAll = !this.headerSelection().checked;
+    const next: Set<string | number> = new Set<string | number>(this.selectedRowIds());
+    const selectAll: boolean = !this.headerSelection().checked;
     for (const id of this.selectableIds()) {
       if (selectAll) next.add(id);
       else next.delete(id);
@@ -769,7 +771,7 @@ export class DataTableComponent<Row extends object> {
   private toggleRow(raw: Row, range: boolean): void {
     const getRowId: (row: Row) => string | number = this.options().getRowId;
     const id: string | number = getRowId(raw);
-    const next = new Set<string | number>(this.selectedRowIds());
+    const next: Set<string | number> = new Set<string | number>(this.selectedRowIds());
     const rows: readonly Row[] = this.displayRows();
     const anchorIndex: number =
       range && !this.treeMode() && this.rangeAnchorId !== null
@@ -819,7 +821,7 @@ export class DataTableComponent<Row extends object> {
     this.filterService.register(
       QUICK_FILTER_MATCH_MODE,
       (value: unknown, filter: unknown): boolean => {
-        const quickFilter = this.options().quickFilter;
+        const quickFilter: DataTableOptions<Row>['quickFilter'] = this.options().quickFilter;
         // See the narrowing note on `quickFilterMatchMode` above — `!quickFilter` excludes both
         // `false` and `undefined` in one step, where `quickFilter === false` alone would not.
         if (!quickFilter || !quickFilter.matcher) {
@@ -842,7 +844,7 @@ export class DataTableComponent<Row extends object> {
       if (!this.multiSelectionEnabled()) return;
       const selected: ReadonlySet<string | number> = this.selectedRowIds();
       const allowed: ReadonlySet<string | number> = this.selectableIds();
-      const kept = new Set<string | number>(
+      const kept: Set<string | number> = new Set<string | number>(
         [...selected].filter((id: string | number): boolean => allowed.has(id)),
       );
       if (kept.size !== selected.size) this.selectedRowIds.set(kept);
@@ -850,7 +852,7 @@ export class DataTableComponent<Row extends object> {
 
     // `quickFilterText`: drives the same path as the own field. Waits for the table to render;
     // when it returns to null the previously applied external text is cleared (field is empty).
-    let externalApplied = false;
+    let externalApplied: boolean = false;
     effect((): void => {
       const text: string | null = this.quickFilterText();
       this.quickFilterMatchMode();
@@ -932,7 +934,7 @@ export class DataTableComponent<Row extends object> {
    *  columns unset (`fitProvidedWidth`: natural; `fitCellContents`: the `nowrap` modifier class
    *  does the sizing). */
   protected headerMinWidth(column: DataTableVisibleColDef<Row, unknown>): number | undefined {
-    const strategy = this.autoSizeStrategy();
+    const strategy: DataTableAutoSizeStrategy = this.autoSizeStrategy();
     if (strategy.type !== 'fitGridWidth') return undefined;
     return this.columnMinWidths().get(column.colId) ?? strategy.defaultMinWidth;
   }
@@ -1014,10 +1016,11 @@ export class DataTableComponent<Row extends object> {
     column: DataTableColDef<Row, unknown>,
     row: Row,
   ): { readonly raw: Row; readonly value: unknown; readonly formatted: string } {
-    const raw = getRawRow(row);
-    const valueGetter = column.valueGetter ?? defaultValueGetter<Row>(column.colId);
-    const value = this.aggregateOf(column, raw) ?? valueGetter(raw);
-    const formatter = column.valueFormatter ?? dashFormatter;
+    const raw: Row = getRawRow(row);
+    const valueGetter: (row: Row) => unknown =
+      column.valueGetter ?? defaultValueGetter<Row>(column.colId);
+    const value: unknown = this.aggregateOf(column, raw) ?? valueGetter(raw);
+    const formatter: (value: unknown, row: Row) => string = column.valueFormatter ?? dashFormatter;
     return { raw, value, formatted: formatter(value, raw) };
   }
 
@@ -1029,7 +1032,8 @@ export class DataTableComponent<Row extends object> {
   }
 
   protected templateFor(rendererName: string): TemplateRef<DataTableCellContext<Row>> {
-    const template = this.cellTemplatesByRenderer().get(rendererName);
+    const template: TemplateRef<DataTableCellContext<Row>> | undefined =
+      this.cellTemplatesByRenderer().get(rendererName);
     if (!template) {
       throw new Error(`data-table: no cell template registered for cellRenderer "${rendererName}"`);
     }
@@ -1049,7 +1053,7 @@ export class DataTableComponent<Row extends object> {
    */
   protected onHeaderMouseDown(event: MouseEvent): void {
     if (!this.reorderEnabled() || !(event.target instanceof Element)) return;
-    const th = event.target.closest('th');
+    const th: HTMLTableCellElement | null = event.target.closest('th');
     if (!th) return;
     // `p-table` marks its resize handle `data-pc-column-resizer`, `p-treetable` `data-pc-section`.
     th.draggable = !event.target.closest(
@@ -1077,7 +1081,7 @@ export class DataTableComponent<Row extends object> {
     // PrimeNG counts header cells, the checkbox column's included (it is not reorderable itself).
     const dragIndex: number = rawDragIndex - this.selectColumnCount();
     const dropIndex: number = rawDropIndex - this.selectColumnCount();
-    const columns = [...this.visibleColumns()];
+    const columns: DataTableVisibleColDef<Row, unknown>[] = [...this.visibleColumns()];
     if (
       dragIndex < 0 ||
       dragIndex >= columns.length ||
@@ -1095,7 +1099,7 @@ export class DataTableComponent<Row extends object> {
   }
 
   protected onSortFunction(event: DataTableSortFunctionEvent<Row>): void {
-    const sortMeta = this.resolveSortMeta(event);
+    const sortMeta: readonly ResolvedSortKey[] = this.resolveSortMeta(event);
     event.data.sort((a, b) => this.compareRows(a, b, sortMeta));
   }
 
@@ -1140,22 +1144,26 @@ export class DataTableComponent<Row extends object> {
   // direction, by multiplying by the sort order (`1` ascending, `-1` descending) — a comparator
   // itself never re-negates for descending.
   private compareRows(a: Row, b: Row, sortMeta: readonly ResolvedSortKey[]): number {
-    const rawA = getRawRow(a);
-    const rawB = getRawRow(b);
+    const rawA: Row = getRawRow(a);
+    const rawB: Row = getRawRow(b);
     for (const meta of sortMeta) {
-      const column = this.columnById(meta.colId);
-      const valueGetter = column.valueGetter ?? defaultValueGetter<Row>(meta.colId);
-      const comparator = column.comparator ?? defaultComparator;
+      const column: DataTableColDef<Row, unknown> = this.columnById(meta.colId);
+      const valueGetter: (row: Row) => unknown =
+        column.valueGetter ?? defaultValueGetter<Row>(meta.colId);
+      const comparator: (a: unknown, b: unknown, isDescending: boolean) => number =
+        column.comparator ?? defaultComparator;
       const valueA: unknown = this.aggregateOf(column, rawA) ?? valueGetter(rawA);
       const valueB: unknown = this.aggregateOf(column, rawB) ?? valueGetter(rawB);
-      const result = comparator(valueA, valueB, meta.order === -1) * meta.order;
+      const result: number = comparator(valueA, valueB, meta.order === -1) * meta.order;
       if (result !== 0) return result;
     }
     return 0;
   }
 
   private columnById(colId: string): DataTableColDef<Row, unknown> {
-    const column = this.columns().find((candidate) => candidate.colId === colId);
+    const column: DataTableColDef<Row, unknown> | undefined = this.columns().find(
+      (candidate) => candidate.colId === colId,
+    );
     if (!column) throw new Error(`data-table: unknown column "${colId}" in sort meta`);
     return column;
   }

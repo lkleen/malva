@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +78,7 @@ beforeAll(
         res.status(500).json({ error: 'Internal Server Error' });
       });
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: string | AddressInfo | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

@@ -1,3 +1,4 @@
+import { logger } from './logging/logger';
 import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import type { UserDatabaseSettings, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
@@ -47,8 +48,6 @@ export interface DataSourceParams {
   readonly demoDataPath: string;
 }
 
-const LOG_PREFIX = '[malva-backend]';
-
 /**
  * The app users of local/demo mode: there is no app database, and no user can save settings
  * (`/api/user/database` answers `409 local-mode`/`demo-mode` before saving).
@@ -97,7 +96,7 @@ async function createPostgresParts(config: PostgresConfig): Promise<DataSourcePa
   });
   // An idle client's connection error is emitted on the pool; unhandled it would end the process.
   appPool.on('error', (error: Error): void => {
-    console.error(`${LOG_PREFIX} The app database pool reported:`, error.message);
+    logger.warn({ err: error }, 'The app database pool reported an error');
   });
   const appDb: Db = new PgDb(appPool);
   // The app database holds only `app_users`; each user's tables are created on their own
@@ -124,7 +123,7 @@ async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
   if (allowedUser === undefined || config.ALLOWED_USERS.length !== 1) {
     throw new Error('DATA_SOURCE=local requires exactly one ALLOWED_USERS entry');
   }
-  console.log(`${LOG_PREFIX} Local database in ${config.LOCAL_DB_DIR}`);
+  logger.info({ dir: config.LOCAL_DB_DIR }, 'Local database location');
   return {
     repositories: createRepositories(new NoAppUserRepository('local')),
     databases: await LocalUserDatabases.open(config.LOCAL_DB_DIR, allowedUser),
@@ -140,7 +139,7 @@ async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
  */
 async function createDemoParts(config: DemoConfig, demoDataPath: string): Promise<DataSourceParts> {
   const demoDb: Db = await createDemoDatabase(demoDataPath);
-  console.log(`${LOG_PREFIX} Demo data: changes stay in memory and are lost on restart`);
+  logger.info('Demo data: changes stay in memory and are lost on restart');
   return {
     repositories: createRepositories(new NoAppUserRepository('demo')),
     databases: new DemoUserDatabases(demoDb, config.ALLOWED_USERS),

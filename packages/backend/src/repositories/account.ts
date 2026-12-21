@@ -1,5 +1,6 @@
 import type { AccountRow, AccountTypeUpdateRequest } from '@malva/shared/contracts/accounts';
 import { getDb } from '../db/database';
+import type { Db } from '../db/database';
 
 /** `not-found`: no such account; `conflict`: its type is no longer the `expected` one. */
 export type AccountTypeUpdateResult = 'updated' | 'not-found' | 'conflict';
@@ -14,8 +15,8 @@ export interface AccountRepository {
 
 export class PostgresAccountRepository implements AccountRepository {
   async list(): Promise<AccountRow[]> {
-    const db = getDb();
-    const rows = await db.query<AccountRow>(
+    const db: Db = getDb();
+    const rows: AccountRow[] = await db.query<AccountRow>(
       `SELECT id, holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type, bank_connection_id, bank_account_number, bank_subaccount
        FROM accounts
        ORDER BY label NULLS LAST, id`,
@@ -27,7 +28,7 @@ export class PostgresAccountRepository implements AccountRepository {
     id: number,
     request: AccountTypeUpdateRequest,
   ): Promise<AccountTypeUpdateResult> {
-    const db = getDb();
+    const db: Db = getDb();
     // One statement: the guard and the write cannot be separated by another writer.
     const affected: number = await db.execute(
       `UPDATE accounts SET type = $1 WHERE id = $2 AND type IS NOT DISTINCT FROM $3`,

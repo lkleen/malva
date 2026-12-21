@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { UserDatabaseTestResponse } from '@malva/shared/contracts/user';
 import { testDatabaseConnection } from './connection';
 
-const PASSWORD = 's3cret-pw-4711';
+const PASSWORD: string = 's3cret-pw-4711';
 
 /** A port nothing listens on: bound once, then closed again. */
 let closedPort: number;

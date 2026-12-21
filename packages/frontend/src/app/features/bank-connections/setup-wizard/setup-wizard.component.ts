@@ -59,13 +59,13 @@ import { INTERVALS, INTERVAL_LABEL_KEYS } from '../sync-intervals';
 import { TanChallengeComponent } from '../tan-dialog/tan-challenge.component';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const SETUP_WIZARD_TITLE_ID = 'setup-wizard-title';
+export const SETUP_WIZARD_TITLE_ID: string = 'setup-wizard-title';
 
 /** How often the setup is polled while the bank dialog runs or an app approval is awaited. */
-export const SETUP_POLL_MS = 1500;
-const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MIN_LENGTH = 2;
-const BANK_CODE_PATTERN = /^\d{8}$/;
+export const SETUP_POLL_MS: number = 1500;
+const SEARCH_DEBOUNCE_MS: number = 300;
+const SEARCH_MIN_LENGTH: number = 2;
+const BANK_CODE_PATTERN: RegExp = /^\d{8}$/;
 
 export type WizardStep = 'bank' | 'login' | 'tan' | 'accounts' | 'sync';
 

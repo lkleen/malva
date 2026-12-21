@@ -709,6 +709,23 @@ user's own database (see Multi-user), **Import** imports a Hibiscus database (se
 import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. (The former
 Table density tab and its demo table were removed; density is chosen in each page's ribbon.)
 
+## Logging and tracing
+
+- **Backend**: one pino root logger (`packages/backend/src/logging/logger.ts`) writes JSON lines
+  to stdout with `time` (ISO-8601), `level` (text) and `traceId`. No `console.*` in app code
+  (ESLint `no-console`); the build scripts are the exception.
+- **Trace id**: the frontend's `traceInterceptor` sends a W3C `traceparent` with every `/api`
+  request. The trace middleware (`src/middleware/trace.ts`, registered first) takes the trace id
+  from it, or creates one when it is missing or invalid, echoes `traceparent` in the response and
+  runs the request inside an `AsyncLocalStorage` context (`src/logging/trace-context.ts`); the
+  logger's `mixin` adds the `traceId` to every line. Each scheduled sync run gets its own trace id.
+- **Frontend**: `LoggerService` writes the same fields to the browser console; a failed API call
+  is logged with its `traceId`.
+- **Never logged**: request bodies (bank routes carry PINs), the `authorization`, `cookie` and
+  `X-Internal-Auth-Secret` headers, and `pin`/`tan`/`password`/`credentialsKey` fields (redacted).
+- **Storage and retention** per run mode (14 days, 50 MB): `.claude/skills/logging-project` and
+  the README section "Logs".
+
 ## Local development
 
 See the root `README.md` for the full setup. In short: `pnpm start:local`

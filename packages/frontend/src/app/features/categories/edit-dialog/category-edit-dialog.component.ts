@@ -52,15 +52,15 @@ import {
 } from './category-edit-dialog.model';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const CATEGORY_EDIT_TITLE_ID = 'category-edit-title';
+export const CATEGORY_EDIT_TITLE_ID: string = 'category-edit-title';
 /** The name input; the opener focuses it when the dialog opens. */
-export const CATEGORY_EDIT_NAME_ID = 'category-edit-name';
+export const CATEGORY_EDIT_NAME_ID: string = 'category-edit-name';
 
 /** The id of a category that is not stored yet. */
-const NEW_CATEGORY_ID = -1;
-const DEBOUNCE_MS = 300;
+const NEW_CATEGORY_ID: number = -1;
+const DEBOUNCE_MS: number = 300;
 /** `<input type="color">` needs a value; shown while a category has no colour. */
-const FALLBACK_COLOR = '#808080';
+const FALLBACK_COLOR: string = '#808080';
 
 type TypeChoice = 'any' | 'expense' | 'income';
 
@@ -80,7 +80,7 @@ type Preview =
   | { readonly kind: 'noPattern' };
 
 /** The `<select>` value of "as parent category" (no tag of its own). */
-const TAX_INHERIT = '';
+const TAX_INHERIT: string = '';
 
 const NO_ROWS: readonly PreviewRow[] = [];
 
@@ -114,8 +114,8 @@ function sameFields(a: CategoryEditableFields, b: CategoryEditableFields): boole
 }
 
 function descendantIds(categories: readonly CategoryRow[], rootId: number): Set<number> {
-  const found = new Set<number>([rootId]);
-  let grew = true;
+  const found: Set<number> = new Set<number>([rootId]);
+  let grew: boolean = true;
   while (grew) {
     grew = false;
     for (const category of categories) {

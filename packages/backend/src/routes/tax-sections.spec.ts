@@ -1,3 +1,5 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaxSection, TaxSectionUpdateRequest } from '@malva/shared/contracts/tax-tags';
@@ -6,10 +8,13 @@ import { createTaxSectionsRouter } from './tax-sections';
 import { DuplicateKeyError, StillReferencedError } from '../repositories/repository-errors';
 import type { TaxSectionRepository } from '../repositories/tax-section';
 
-const listTaxSections = vi.fn<TaxSectionRepository['list']>();
-const createTaxSection = vi.fn<TaxSectionRepository['create']>();
-const updateTaxSection = vi.fn<TaxSectionRepository['update']>();
-const deleteTaxSection = vi.fn<TaxSectionRepository['delete']>();
+const listTaxSections: Mock<TaxSectionRepository['list']> = vi.fn<TaxSectionRepository['list']>();
+const createTaxSection: Mock<TaxSectionRepository['create']> =
+  vi.fn<TaxSectionRepository['create']>();
+const updateTaxSection: Mock<TaxSectionRepository['update']> =
+  vi.fn<TaxSectionRepository['update']>();
+const deleteTaxSection: Mock<TaxSectionRepository['delete']> =
+  vi.fn<TaxSectionRepository['delete']>();
 const taxSections: TaxSectionRepository = {
   list: listTaxSections,
   create: createTaxSection,
@@ -71,7 +76,7 @@ beforeAll(
       );
       /* eslint-enable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

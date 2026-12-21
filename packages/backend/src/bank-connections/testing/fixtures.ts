@@ -26,9 +26,9 @@ import type { StoredBankingInformation } from '../banking-information';
 
 /** Fixtures of the bank-connection service specs: a fake bank, PGlite and the three services. */
 
-export const USER = 'alice@example.com';
-export const PIN = '12345';
-export const TODAY = '2026-12-21';
+export const USER: string = 'alice@example.com';
+export const PIN: string = '12345';
+export const TODAY: string = '2026-12-21';
 
 export const PHOTO_TAN: TanMethodOption = {
   id: '902',
@@ -92,9 +92,9 @@ export const DEPOT: FintsBankAccount = {
 /** As comdirect reports them: the Visa card twice. */
 export const BANK_ACCOUNTS: readonly FintsBankAccount[] = [CHECKING, VISA, VISA, DEPOT];
 
-export const CHECKING_KEY = '1234567/00';
-export const VISA_KEY = '4871780012345678/';
-export const DEPOT_KEY = '1234567/01';
+export const CHECKING_KEY: string = '1234567/00';
+export const VISA_KEY: string = '4871780012345678/';
+export const DEPOT_KEY: string = '1234567/01';
 
 export function entry(params: {
   readonly date: string;

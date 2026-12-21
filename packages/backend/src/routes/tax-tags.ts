@@ -9,7 +9,7 @@ export interface TaxTagsRouterDeps {
 }
 
 export function createTaxTagsRouter(deps: TaxTagsRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
     deps.taxTags

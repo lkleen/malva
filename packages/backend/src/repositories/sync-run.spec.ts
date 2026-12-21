@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { BankConnection, SyncRun } from '@malva/shared/contracts/bank-connections';
 import { createTestDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
@@ -36,7 +37,7 @@ describe('PostgresSyncRunRepository', () => {
 
   it('start opens a run that finish closes and copies to the connection', async () => {
     const runId: number = await run(() => repo.start(connectionId, 'manual'));
-    const open = await run(() => repo.listRecent(connectionId, 10));
+    const open: SyncRun[] = await run(() => repo.listRecent(connectionId, 10));
     expect(open[0]).toMatchObject({ id: runId, trigger: 'manual', ended_at: null, status: null });
 
     await run(() => repo.finish(runId, { status: 'ok', newCount: 3, errorCode: null }));
@@ -44,7 +45,7 @@ describe('PostgresSyncRunRepository', () => {
     const [finished] = await run(() => repo.listRecent(connectionId, 10));
     expect(finished).toMatchObject({ status: 'ok', new_count: 3, error_code: null });
     expect(typeof finished!.ended_at).toBe('string');
-    const connection = await run(() => connections.get(connectionId));
+    const connection: BankConnection | null = await run(() => connections.get(connectionId));
     expect(connection!.last_sync_status).toBe('ok');
     expect(connection!.last_sync_at).toBe(finished!.ended_at);
   });
@@ -54,7 +55,7 @@ describe('PostgresSyncRunRepository', () => {
 
     await run(() => repo.finish(runId, { status: 'failed', newCount: 0, errorCode: 'timeout' }));
 
-    const connection = await run(() => connections.get(connectionId));
+    const connection: BankConnection | null = await run(() => connections.get(connectionId));
     expect(connection!.last_sync_status).toBe('failed');
     const [row] = await run(() => repo.listRecent(connectionId, 1));
     expect(row!.error_code).toBe('timeout');
@@ -76,7 +77,7 @@ describe('PostgresSyncRunRepository', () => {
     const first: number = await run(() => repo.start(connectionId, 'manual'));
     const second: number = await run(() => repo.start(connectionId, 'manual'));
 
-    const list = await run(() => repo.listRecent(connectionId, 1));
+    const list: SyncRun[] = await run(() => repo.listRecent(connectionId, 1));
 
     expect(list.map((r) => r.id)).toEqual([second]);
     expect(first).toBeLessThan(second);
@@ -97,12 +98,13 @@ describe('PostgresSyncRunRepository', () => {
       }),
     );
     const ids: number[] = [];
-    for (let i = 0; i < 4; i++) ids.push(await run(() => repo.start(connectionId, 'manual')));
+    for (let i: number = 0; i < 4; i++)
+      ids.push(await run(() => repo.start(connectionId, 'manual')));
     await run(() => repo.start(other, 'manual'));
 
     await run(() => repo.prune(connectionId, 2));
 
-    const kept = await run(() => repo.listRecent(connectionId, 10));
+    const kept: SyncRun[] = await run(() => repo.listRecent(connectionId, 10));
     expect(kept.map((r) => r.id)).toEqual([ids[3], ids[2]]);
     expect(await run(() => repo.listRecent(other, 10))).toHaveLength(1);
   });
@@ -124,8 +126,8 @@ describe('PostgresSyncRunRepository', () => {
       repo.finish(failed, { status: 'failed', newCount: 0, errorCode: 'bank-refused' }),
     );
 
-    const runs = await run(() => repo.listRecent(connectionId, 10));
-    const okRun = runs.find((candidate) => candidate.id === ok);
+    const runs: SyncRun[] = await run(() => repo.listRecent(connectionId, 10));
+    const okRun: SyncRun | undefined = runs.find((candidate) => candidate.id === ok);
     expect(await run(() => repo.lastSuccessAt(connectionId))).toBe(okRun!.ended_at);
   });
 

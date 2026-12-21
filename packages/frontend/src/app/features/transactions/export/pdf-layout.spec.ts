@@ -64,7 +64,7 @@ describe('planPdfLayout invariant', () => {
           }
           expect(layout.fontSizePt).toBeGreaterThanOrEqual(PDF_FLOOR_FONT_PT);
           expect(layout.fontSizePt).toBeLessThanOrEqual(PDF_BASE_FONT_PT);
-          const covered = new Set<number>(layout.splitPages.flat());
+          const covered: Set<number> = new Set<number>(layout.splitPages.flat());
           expect(covered.size).toBe(10);
         });
       }

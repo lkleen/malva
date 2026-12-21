@@ -57,8 +57,8 @@ export class PostgresCategoryRepository implements CategoryRepository {
    * parent/child tree is a frontend concern.
    */
   async list(): Promise<CategoryRow[]> {
-    const db = getDb();
-    const rows = await db.query<CategoryRow>(
+    const db: Db = getDb();
+    const rows: CategoryRow[] = await db.query<CategoryRow>(
       `SELECT ${CATEGORY_COLUMNS.join(', ')}
        FROM categories
        ORDER BY number NULLS LAST, name, id`,
@@ -72,30 +72,32 @@ export class PostgresCategoryRepository implements CategoryRepository {
    * after the rollback.
    */
   async create(fields: CategoryCreateRequest): Promise<CategoryRow> {
-    const db = getDb();
+    const db: Db = getDb();
 
     return await db.transaction(async (tx: Db) => {
       try {
         // Build placeholders for the insert
-        const placeholders = CATEGORY_EDITABLE_COLUMNS.map((_, i) => `$${i + 1}`).join(', ');
-        const values = CATEGORY_EDITABLE_COLUMNS.map(
+        const placeholders: string = CATEGORY_EDITABLE_COLUMNS.map((_, i) => `$${i + 1}`).join(
+          ', ',
+        );
+        const values: (string | number | boolean | null)[] = CATEGORY_EDITABLE_COLUMNS.map(
           (column: keyof CategoryEditableFields) => fields[column],
         );
 
-        const result = await tx.query<{ id: number }>(
+        const result: { id: number }[] = await tx.query<{ id: number }>(
           `INSERT INTO categories (${CATEGORY_EDITABLE_COLUMNS.join(', ')})
            VALUES (${placeholders})
            RETURNING id`,
           values,
         );
 
-        const insertedId = result[0]?.id;
+        const insertedId: number = result[0]?.id;
         if (insertedId === undefined) {
           throw new Error('Category insert did not return an id');
         }
 
         if (fields.taxTag !== null) {
-          const tagged = await applyTaxTagUpdate(tx, {
+          const tagged: boolean = await applyTaxTagUpdate(tx, {
             categoryId: insertedId,
             update: { expected: null, next: fields.taxTag },
           });
@@ -104,12 +106,12 @@ export class PostgresCategoryRepository implements CategoryRepository {
           }
         }
 
-        const rows = await tx.query<CategoryRow>(
+        const rows: CategoryRow[] = await tx.query<CategoryRow>(
           `SELECT ${CATEGORY_COLUMNS.join(', ')} FROM categories WHERE id = $1`,
           [insertedId],
         );
 
-        const created = rows[0];
+        const created: CategoryRow = rows[0];
         if (!created) {
           throw new Error(`Created category ${insertedId} could not be read back`);
         }
@@ -130,16 +132,16 @@ export class PostgresCategoryRepository implements CategoryRepository {
    */
   async update(id: number, request: CategoryUpdateRequest): Promise<CategoryUpdateResult> {
     const { expected, next } = request;
-    const db = getDb();
+    const db: Db = getDb();
 
     return await db.transaction(async (tx: Db) => {
       try {
         // Lock the category tree for update
-        const tree = await tx.query<CategoryParent>(
+        const tree: CategoryParent[] = await tx.query<CategoryParent>(
           'SELECT id, parent_id FROM categories FOR UPDATE',
         );
 
-        const parents = new Map<number, number | null>(
+        const parents: Map<number, number | null> = new Map<number, number | null>(
           tree.map((row: CategoryParent): [number, number | null] => [row.id, row.parent_id]),
         );
 
@@ -152,7 +154,7 @@ export class PostgresCategoryRepository implements CategoryRepository {
         }
 
         // Check the tax tag guard
-        const tagGuarded = await applyTaxTagUpdate(tx, {
+        const tagGuarded: boolean = await applyTaxTagUpdate(tx, {
           categoryId: id,
           update: request.taxTag,
         });
@@ -161,21 +163,21 @@ export class PostgresCategoryRepository implements CategoryRepository {
         }
 
         // Build the WHERE clause for all expected values using IS NOT DISTINCT FROM
-        const setClause = CATEGORY_EDITABLE_COLUMNS.map((col, i) => `${col} = $${i + 1}`).join(
-          ', ',
-        );
-        const whereClause = CATEGORY_EDITABLE_COLUMNS.map(
+        const setClause: string = CATEGORY_EDITABLE_COLUMNS.map(
+          (col, i) => `${col} = $${i + 1}`,
+        ).join(', ');
+        const whereClause: string = CATEGORY_EDITABLE_COLUMNS.map(
           (col, i) => `${col} IS NOT DISTINCT FROM $${CATEGORY_EDITABLE_COLUMNS.length + i + 2}`,
         ).join(' AND ');
 
-        const nextValues = CATEGORY_EDITABLE_COLUMNS.map(
+        const nextValues: (string | number | boolean | null)[] = CATEGORY_EDITABLE_COLUMNS.map(
           (column: keyof CategoryEditableFields) => next[column],
         );
-        const expectedValues = CATEGORY_EDITABLE_COLUMNS.map(
+        const expectedValues: (string | number | boolean | null)[] = CATEGORY_EDITABLE_COLUMNS.map(
           (column: keyof CategoryEditableFields) => expected[column],
         );
 
-        const affected = await tx.execute(
+        const affected: number = await tx.execute(
           `UPDATE categories
            SET ${setClause}
            WHERE id = $${CATEGORY_EDITABLE_COLUMNS.length + 1}
@@ -189,7 +191,7 @@ export class PostgresCategoryRepository implements CategoryRepository {
         }
 
         // Guard failed: could be not-found or conflict
-        const stillExists = await tx.query<{ id: number }>(
+        const stillExists: { id: number }[] = await tx.query<{ id: number }>(
           'SELECT id FROM categories WHERE id = $1',
           [id],
         );

@@ -2,7 +2,7 @@
  * Hand-written CAMT files for the parser specs. Every name, IBAN, BIC and reference is made up.
  */
 
-const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
+const XML_DECLARATION: string = '<?xml version="1.0" encoding="UTF-8"?>';
 
 function namespace(message: string): string {
   return `urn:iso:std:iso:20022:tech:xsd:${message}`;
@@ -12,7 +12,7 @@ function namespace(message: string): string {
  * camt.052.001.02 account report: one booked SEPA direct debit (v02 `Sts` text, `BIC`, creditor
  * id, several `Ustrd`) and one pending incoming transfer without `BookgDt`.
  */
-export const CAMT_052_V02 = `${XML_DECLARATION}
+export const CAMT_052_V02: string = `${XML_DECLARATION}
 <Document xmlns="${namespace('camt.052.001.02')}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <BkToCstmrAcctRpt>
     <GrpHdr>
@@ -92,7 +92,7 @@ export const CAMT_052_V02 = `${XML_DECLARATION}
  * camt.052.001.08 account report: v08 `Sts/Cd`, `Pty/Nm`, `BICFI`, `DtTm` dates; one booked debit
  * (counterparty with `Othr` account), one pending debit, one booked credit; no balance.
  */
-export const CAMT_052_V08 = `${XML_DECLARATION}
+export const CAMT_052_V08: string = `${XML_DECLARATION}
 <Document xmlns="${namespace('camt.052.001.08')}">
   <BkToCstmrAcctRpt>
     <GrpHdr>
@@ -161,7 +161,7 @@ export const CAMT_052_V08 = `${XML_DECLARATION}
  * camt.053.001.02 with two `Stmt` for two accounts: the first with opening / closing balance, a
  * debit and a credit (running balance), the second with a period but no entries.
  */
-export const CAMT_053_V02 = `${XML_DECLARATION}
+export const CAMT_053_V02: string = `${XML_DECLARATION}
 <Document xmlns="${namespace('camt.053.001.02')}">
   <BkToCstmrStmt>
     <GrpHdr>
@@ -239,7 +239,7 @@ export const CAMT_053_V02 = `${XML_DECLARATION}
  * camt.053.001.08 with namespace prefixes, the currency only on `Amt`, no `FrToDt` (period from
  * the booking dates) and an opening balance.
  */
-export const CAMT_053_V08 = `${XML_DECLARATION}
+export const CAMT_053_V08: string = `${XML_DECLARATION}
 <doc:Document xmlns:doc="${namespace('camt.053.001.08')}">
   <doc:BkToCstmrStmt>
     <doc:GrpHdr>
@@ -290,7 +290,7 @@ export const CAMT_053_V08 = `${XML_DECLARATION}
 </doc:Document>`;
 
 /** A camt.054 debit/credit notification: a CAMT message, but not one Malva reads. */
-export const CAMT_054 = `${XML_DECLARATION}
+export const CAMT_054: string = `${XML_DECLARATION}
 <Document xmlns="${namespace('camt.054.001.08')}">
   <BkToCstmrDbtCdtNtfctn>
     <GrpHdr><MsgId>MSG-054</MsgId><CreDtTm>2026-01-01T00:00:00</CreDtTm></GrpHdr>
@@ -307,7 +307,7 @@ export const CAMT_053_WITHOUT_VALUE_DATE: string = CAMT_053_V02.replace(
 );
 
 /** An MT940 text export, not XML at all. */
-export const MT940_TEXT = `:20:STARTUMS
+export const MT940_TEXT: string = `:20:STARTUMS
 :25:12345678/0001234567
 :28C:00001/001
 :60F:C260101EUR1000,00

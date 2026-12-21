@@ -10,7 +10,11 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { UserDatabaseResponse, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
+import type {
+  UserDatabaseResponse,
+  UserDatabaseTestResponse,
+  UserError,
+} from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { MeService } from '../../../core/services/me.service';
@@ -90,7 +94,7 @@ export class DatabaseFormComponent {
     this.draft.update((draft: DatabaseDraft): DatabaseDraft => {
       if (field === 'host' && isAllowedEntry(value, this.allowedHosts())) {
         // Picking a `host:port` entry from the list fills both fields.
-        const entry = splitHostEntry(value);
+        const entry: ReturnType<typeof splitHostEntry> = splitHostEntry(value);
         return { ...draft, host: entry.host, port: entry.port ?? draft.port };
       }
       return { ...draft, [field]: value };
@@ -112,7 +116,7 @@ export class DatabaseFormComponent {
       },
       error: (failure: unknown): void => {
         this.testing.set(false);
-        const testCode = userErrorOf(failure);
+        const testCode: UserError['error'] | null = userErrorOf(failure);
         if (
           testCode === 'host-not-allowed' ||
           testCode === 'demo-mode' ||
@@ -171,7 +175,7 @@ export class DatabaseFormComponent {
           this.saveError.set('database.error.connection');
           return;
         }
-        const code = userErrorOf(failure);
+        const code: UserError['error'] | null = userErrorOf(failure);
         this.saveError.set(
           code === 'demo-mode'
             ? 'database.error.demo'

@@ -9,9 +9,9 @@ export interface BackendEnvParams {
   credentialsKey?: string;
 }
 
-export const LOCAL_USER = 'local@localhost';
-export const USER_HEADER = 'X-Forwarded-User';
-export const SECRET_HEADER = 'X-Internal-Auth-Secret';
+export const LOCAL_USER: string = 'local@localhost';
+export const USER_HEADER: string = 'X-Forwarded-User';
+export const SECRET_HEADER: string = 'X-Internal-Auth-Secret';
 
 // Only what a Node child needs to run (esp. on Windows); nothing app-related is forwarded.
 const PASSTHROUGH_VARS: readonly string[] = [

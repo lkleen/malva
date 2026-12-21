@@ -15,7 +15,7 @@ export interface MeRouterDeps {
  * `middleware/user-db.ts`).
  */
 export function createMeRouter(deps: MeRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
     const user: unknown = res.locals['user'];

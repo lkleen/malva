@@ -4,7 +4,7 @@ import type { PendingChallenge, TanPrompt } from './fints-session';
 import { PendingTanRegistry } from './pending-tan-registry';
 
 const TIMEOUT_MS: number = 15 * 60 * 1000;
-const KEY = 'alice:setup';
+const KEY: string = 'alice:setup';
 
 const tanChallenge: PendingChallenge = {
   kind: 'tan',
@@ -118,7 +118,7 @@ describe('PendingTanRegistry with a photoTAN', () => {
 describe('PendingTanRegistry with a decoupled challenge', () => {
   it('resolves undefined after the poll delay so the session asks the bank again', async () => {
     const answer: Promise<string | undefined> = prompt.request(decoupledChallenge);
-    let settled = false;
+    let settled: boolean = false;
     void answer.then((): void => {
       settled = true;
     });
@@ -143,7 +143,7 @@ describe('PendingTanRegistry with a decoupled challenge', () => {
   });
 
   it('counts the timeout from the first poll', async () => {
-    let polls = 0;
+    let polls: number = 0;
     const poll = async (): Promise<unknown> => {
       try {
         while (true) {

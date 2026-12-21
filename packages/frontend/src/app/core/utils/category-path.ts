@@ -1,7 +1,7 @@
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 
 /** Joins the category names of a path, root first. */
-export const CATEGORY_PATH_SEPARATOR = ' / ';
+export const CATEGORY_PATH_SEPARATOR: string = ' / ';
 
 /**
  * Every category's path from its root to itself, as names joined by `CATEGORY_PATH_SEPARATOR`,
@@ -12,7 +12,7 @@ export function categoryPaths(categories: readonly CategoryRow[]): ReadonlyMap<n
   const byId: ReadonlyMap<number, CategoryRow> = new Map(
     categories.map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
   );
-  const paths = new Map<number, string>();
+  const paths: Map<number, string> = new Map<number, string>();
 
   const pathOf = (category: CategoryRow, seen: ReadonlySet<number>): string => {
     const known: string | undefined = paths.get(category.id);

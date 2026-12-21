@@ -74,7 +74,7 @@ describe('BankConnectionsService', () => {
   });
 
   it('follows the running sync when "Sync now" answers busy', async () => {
-    let failed = false;
+    let failed: boolean = false;
     service.startSync(1, {}).subscribe({ error: () => (failed = true) });
     httpMock
       .expectOne('/api/bank-connections/1/sync')

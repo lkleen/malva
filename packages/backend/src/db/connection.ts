@@ -10,7 +10,7 @@ export interface DatabaseConnectionTarget extends UserDatabaseSettings {
   readonly password: string;
 }
 
-const CONNECT_TIMEOUT_MS = 5000;
+const CONNECT_TIMEOUT_MS: number = 5000;
 
 /** The error text with every occurrence of the password masked. */
 function maskPassword(message: string, password: string): string {

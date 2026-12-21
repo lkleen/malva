@@ -2,7 +2,7 @@ import type { DatePresetList, FixedDatePreset } from '@malva/shared/contracts/us
 import { DEFAULT_DATE_PRESETS } from '../settings/date-presets';
 
 /** Months the demo's default range covers, ending on the dataset's last day. */
-const DEMO_RANGE_MONTHS = 12;
+const DEMO_RANGE_MONTHS: number = 12;
 
 /**
  * The demo user's date presets: first a fixed range over the last 12 months that hold data, then

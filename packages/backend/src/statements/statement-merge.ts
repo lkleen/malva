@@ -90,7 +90,7 @@ export function planMerge(
     if (row.bank_reference !== null) increment(storedReferences, row.bank_reference);
   }
   const usedReferences: Map<string, number> = new Map<string, number>();
-  let duplicates = 0;
+  let duplicates: number = 0;
   const unmatched: StatementEntry[] = [];
   for (const entry of incoming) {
     if (entry.pending) continue;

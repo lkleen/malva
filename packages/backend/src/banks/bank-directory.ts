@@ -12,7 +12,7 @@ export interface BankDirectoryRecord {
 }
 
 /** The most results a search returns. */
-export const MAX_BANK_SEARCH_RESULTS = 20;
+export const MAX_BANK_SEARCH_RESULTS: number = 20;
 
 /** Lower case without diacritics, so `Köln` is found by `koln` and `KOLN`. */
 export function normalizeSearchText(text: string): string {

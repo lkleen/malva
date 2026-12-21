@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { TaxSectionsService } from './tax-sections.service';
@@ -63,7 +67,7 @@ describe('TaxSectionsService', () => {
     tags.load().subscribe();
     httpMock.expectOne('/api/tax-tags').flush([{ category_id: 1, code: 'St-A' }]);
     service.update('St-A', { expected: section('St-A'), next: section('St-Z', 'Z') }).subscribe();
-    const req = httpMock.expectOne('/api/tax-sections/St-A');
+    const req: TestRequest = httpMock.expectOne('/api/tax-sections/St-A');
     expect(req.request.method).toBe('PUT');
     expect(service.sections()?.[0]?.code).toBe('St-A');
     req.flush(null, noContent);
@@ -87,7 +91,7 @@ describe('TaxSectionsService', () => {
   it('remove drops the section after a 204', () => {
     load();
     service.remove('St-A').subscribe();
-    const req = httpMock.expectOne('/api/tax-sections/St-A');
+    const req: TestRequest = httpMock.expectOne('/api/tax-sections/St-A');
     expect(req.request.method).toBe('DELETE');
     req.flush(null, noContent);
     expect(service.sections()?.map((s: TaxSection) => s.code)).toEqual(['St-B']);

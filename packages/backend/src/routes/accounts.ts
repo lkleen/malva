@@ -15,7 +15,7 @@ export interface AccountsRouterDeps {
 
 /** `GET /api/accounts` lists all `accounts` rows; `PUT /api/accounts/:id/type` sets one's type. */
 export function createAccountsRouter(deps: AccountsRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
     deps.accounts
@@ -29,12 +29,15 @@ export function createAccountsRouter(deps: AccountsRouterDeps): Router {
    * longer `expected`.
    */
   router.put('/:id/type', (req: Request, res: Response, next: NextFunction): void => {
-    const idResult = AccountIdSchema.safeParse(req.params['id']);
+    const idResult: ReturnType<typeof AccountIdSchema.safeParse> = AccountIdSchema.safeParse(
+      req.params['id'],
+    );
     if (!idResult.success) {
       respondWithValidationError(res, idResult.error);
       return;
     }
-    const bodyResult = AccountTypeUpdateSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof AccountTypeUpdateSchema.safeParse> =
+      AccountTypeUpdateSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;

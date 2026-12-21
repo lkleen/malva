@@ -24,6 +24,12 @@ function finalCompare<Value>(
   return comparator(a, b, order === -1) * order;
 }
 
+type ContainsFilter = (
+  value: unknown,
+  filter: unknown,
+  filterLocale: string | undefined,
+) => boolean;
+
 describe('defaultComparator', () => {
   it('sorts non-empty values ascending', () => {
     expect(finalCompare(defaultComparator, [1, 2], 1)).toBeLessThan(0);
@@ -66,10 +72,14 @@ describe('defaultComparator', () => {
   it('sorts a realistic list correctly in both directions, empties pinned last both ways', () => {
     const values: readonly (string | null)[] = ['b', null, 'a', 'c', null];
 
-    const ascending = [...values].sort((a, b) => finalCompare(defaultComparator, [a, b], 1));
+    const ascending: (string | null)[] = [...values].sort((a, b) =>
+      finalCompare(defaultComparator, [a, b], 1),
+    );
     expect(ascending).toEqual(['a', 'b', 'c', null, null]);
 
-    const descending = [...values].sort((a, b) => finalCompare(defaultComparator, [a, b], -1));
+    const descending: (string | null)[] = [...values].sort((a, b) =>
+      finalCompare(defaultComparator, [a, b], -1),
+    );
     expect(descending).toEqual(['c', 'b', 'a', null, null]);
   });
 
@@ -77,12 +87,14 @@ describe('defaultComparator', () => {
     // A "custom comparator" in the sense `DataTableColDef.comparator` documents: an ordinary
     // ascending-only compare function, with no third parameter at all.
     const ascendingOnlyComparator = (a: number, b: number): number => a - b;
-    const values = [3, 1, 2];
+    const values: number[] = [3, 1, 2];
 
-    const ascending = [...values].sort((a, b) => finalCompare(ascendingOnlyComparator, [a, b], 1));
+    const ascending: number[] = [...values].sort((a, b) =>
+      finalCompare(ascendingOnlyComparator, [a, b], 1),
+    );
     expect(ascending).toEqual([1, 2, 3]);
 
-    const descending = [...values].sort((a, b) =>
+    const descending: number[] = [...values].sort((a, b) =>
       finalCompare(ascendingOnlyComparator, [a, b], -1),
     );
     expect(descending).toEqual([3, 2, 1]);
@@ -138,7 +150,8 @@ describe('quickFilterMatches', () => {
     colDef<Row, string>({ colId: 'secret', hide: true }),
   ];
   const row: Row = { name: 'Müller Café', note: null, amount: 12.5, secret: 'hidden' };
-  const contains = new FilterService().filters['contains'];
+  // PrimeNG declares its filters as `Function`; this is the signature `contains` has.
+  const contains: ContainsFilter = new FilterService().filters['contains'] as ContainsFilter;
 
   /** What the table's global filter does: any visible column's text passes PrimeNG `contains`. */
   function tableMatches(query: string): boolean {

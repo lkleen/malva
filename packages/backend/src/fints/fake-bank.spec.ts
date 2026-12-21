@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TanMethodOption } from '@malva/shared/contracts/bank-connections';
 import { createFakeBank, fakeBankKey } from './fake-bank';
-import type { FakeBankScript } from './fake-bank';
+import type { FakeBank, FakeBankScript } from './fake-bank';
 import { FintsError } from './fints-session';
 import type {
   FintsAccountRef,
@@ -9,6 +9,7 @@ import type {
   FintsLogin,
   FintsSession,
   FintsStatement,
+  FintsSynchronization,
   PendingChallenge,
   TanPrompt,
 } from './fints-session';
@@ -67,15 +68,15 @@ const noPrompt: TanPrompt = {
 
 describe('createFakeBank', () => {
   it('lists the TAN methods first and the accounts after a method is selected', async () => {
-    const bank = createFakeBank(baseScript);
+    const bank: FakeBank = createFakeBank(baseScript);
     const session: FintsSession = bank.factory({ login, prompt: noPrompt });
 
-    const first = await session.synchronize();
+    const first: FintsSynchronization = await session.synchronize();
     expect(first.tanMethods).toEqual(methods);
     expect(first.accounts).toEqual([]);
 
     session.selectTanMethod('902', null);
-    const second = await session.synchronize();
+    const second: FintsSynchronization = await session.synchronize();
     expect(second.accounts).toEqual([account]);
     expect(second.tanMethod).toBe('902');
     expect(bank.calls.logins).toEqual([login]);
@@ -111,14 +112,14 @@ describe('createFakeBank', () => {
       image: null,
       pollDelayMs: null,
     };
-    let settled = false;
+    let settled: boolean = false;
     const prompt: TanPrompt = {
       request: (): Promise<string | undefined> => Promise.resolve('123456'),
       settled: (): void => {
         settled = true;
       },
     };
-    const bank = createFakeBank({ ...baseScript, tans: { getBalance: { challenge } } });
+    const bank: FakeBank = createFakeBank({ ...baseScript, tans: { getBalance: { challenge } } });
 
     await bank.factory({ login, prompt }).getBalance(ref);
 
@@ -133,7 +134,7 @@ describe('createFakeBank', () => {
       image: null,
       pollDelayMs: 1,
     };
-    let requests = 0;
+    let requests: number = 0;
     const prompt: TanPrompt = {
       request: (): Promise<string | undefined> => {
         requests += 1;
@@ -141,7 +142,7 @@ describe('createFakeBank', () => {
       },
       settled: (): void => undefined,
     };
-    const bank = createFakeBank({
+    const bank: FakeBank = createFakeBank({
       ...baseScript,
       tans: { getBalance: { challenge, polls: 3 } },
     });
@@ -152,7 +153,10 @@ describe('createFakeBank', () => {
   });
 
   it('fails an operation with the scripted code', async () => {
-    const bank = createFakeBank({ ...baseScript, failures: { synchronize: 'bank-unreachable' } });
+    const bank: FakeBank = createFakeBank({
+      ...baseScript,
+      failures: { synchronize: 'bank-unreachable' },
+    });
 
     await expect(bank.factory({ login, prompt: noPrompt }).synchronize()).rejects.toMatchObject({
       code: 'bank-unreachable',
@@ -171,7 +175,7 @@ describe('createFakeBank', () => {
       login,
       prompt: noPrompt,
     });
-    let done = false;
+    let done: boolean = false;
     const pending: Promise<unknown> = session.getBalance(ref).then((): void => {
       done = true;
     });

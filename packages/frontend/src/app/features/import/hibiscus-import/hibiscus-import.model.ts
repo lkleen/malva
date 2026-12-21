@@ -14,9 +14,9 @@ export interface HibiscusDraft {
 export type HibiscusField = keyof HibiscusDraft;
 export type HibiscusProblem = HibiscusField;
 
-export const DEFAULT_HIBISCUS_PORT = '3306';
-export const DEFAULT_HIBISCUS_NAME = 'hibiscus';
-export const LOCAL_HOST = '127.0.0.1';
+export const DEFAULT_HIBISCUS_PORT: string = '3306';
+export const DEFAULT_HIBISCUS_NAME: string = 'hibiscus';
+export const LOCAL_HOST: string = '127.0.0.1';
 
 /** An empty form; in `local` mode the host defaults to this machine. */
 export function emptyHibiscusDraft(local: boolean): HibiscusDraft {
@@ -33,7 +33,7 @@ export function emptyHibiscusDraft(local: boolean): HibiscusDraft {
 export function hibiscusProblems(draft: HibiscusDraft): HibiscusProblem[] {
   const problems: HibiscusProblem[] = [];
   if (draft.host.trim() === '') problems.push('host');
-  const port = Number(draft.port);
+  const port: number = Number(draft.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push('port');
   if (draft.name.trim() === '') problems.push('name');
   if (draft.user.trim() === '') problems.push('user');
@@ -64,7 +64,9 @@ export function importErrorOf(failure: unknown): ImportError | null {
   if (!(failure instanceof HttpErrorResponse)) return null;
   const body: unknown = failure.error;
   if (typeof body !== 'object' || body === null || !('error' in body)) return null;
-  const code = IMPORT_ERRORS.find((known: ImportError['error']) => known === body.error);
+  const code: ImportError['error'] | undefined = IMPORT_ERRORS.find(
+    (known: ImportError['error']) => known === body.error,
+  );
   if (code === undefined) return null;
   return 'message' in body && typeof body.message === 'string'
     ? { error: code, message: body.message }

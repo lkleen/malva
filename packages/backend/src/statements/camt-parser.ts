@@ -39,14 +39,14 @@ const XML_PARSER: XMLParser = new XMLParser({
 });
 
 /** The namespace of a camt.052 / camt.053 document; group 1 is the message, group 2 the version. */
-const CAMT_NAMESPACE = /urn:iso:std:iso:20022:tech:xsd:camt\.(05[23])\.001\.(\d{2})/g;
-const MIN_VERSION = 2;
-const MAX_VERSION = 8;
+const CAMT_NAMESPACE: RegExp = /urn:iso:std:iso:20022:tech:xsd:camt\.(05[23])\.001\.(\d{2})/g;
+const MIN_VERSION: number = 2;
+const MAX_VERSION: number = 8;
 
-const AMOUNT_PATTERN = /^\d+(\.\d+)?$/;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}/;
-const CURRENCY_PATTERN = /^[A-Z]{3}$/;
-const NOT_PROVIDED = 'NOTPROVIDED';
+const AMOUNT_PATTERN: RegExp = /^\d+(\.\d+)?$/;
+const DATE_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}/;
+const CURRENCY_PATTERN: RegExp = /^[A-Z]{3}$/;
+const NOT_PROVIDED: string = 'NOTPROVIDED';
 
 type XmlNode = Readonly<Record<string, unknown>>;
 
@@ -92,7 +92,7 @@ export function parseCamt(file: StatementFile): ParsedStatement[] {
 
 function hasSupportedNamespace(xml: string, type: MessageType): boolean {
   return [...xml.matchAll(CAMT_NAMESPACE)].some((match: RegExpExecArray) => {
-    const version = Number(match[2]);
+    const version: number = Number(match[2]);
     return match[1] === type.message && version >= MIN_VERSION && version <= MAX_VERSION;
   });
 }
@@ -259,7 +259,7 @@ function isDebit(node: unknown, file: string): boolean {
 function signedAmount(node: unknown, file: string): number {
   const amount: string = requiredCode(node, ['Amt'], file);
   if (!AMOUNT_PATTERN.test(amount)) fail(file, `Invalid amount ${amount}.`);
-  const value = Number(amount);
+  const value: number = Number(amount);
   return isDebit(node, file) ? 0 - value : value;
 }
 

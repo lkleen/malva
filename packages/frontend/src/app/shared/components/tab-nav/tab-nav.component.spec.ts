@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { TabNavComponent, TabNavItem } from './tab-nav.component';
 
 describe('TabNavComponent', () => {
   it('renders one link per tab under the base path, labelled by the aria key', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
-    const fixture = TestBed.createComponent(TabNavComponent);
+    const fixture: ComponentFixture<TabNavComponent> = TestBed.createComponent(TabNavComponent);
     const tabs: readonly TabNavItem[] = [
       { path: 'date-presets', labelKey: 'settings.tab.datePresets' },
     ];

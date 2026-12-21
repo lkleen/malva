@@ -52,13 +52,13 @@ export const EXPORT_FILE_WRITERS: InjectionToken<ExportFileWriters> =
   });
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const EXPORT_DIALOG_TITLE_ID = 'export-dialog-title';
+export const EXPORT_DIALOG_TITLE_ID: string = 'export-dialog-title';
 
 /** How long the options must rest before the preview is generated again. */
-export const EXPORT_PREVIEW_DEBOUNCE_MS = 300;
+export const EXPORT_PREVIEW_DEBOUNCE_MS: number = 300;
 
 /** Lines of a CSV/JSON file shown in the preview. */
-const PREVIEW_LINES = 20;
+const PREVIEW_LINES: number = 20;
 
 export interface ExportDialogData {
   readonly source: ExportSource;

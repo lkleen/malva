@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { createTestDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
@@ -38,13 +39,17 @@ describe('PostgresTaxSectionRepository', () => {
         note: 'N',
       });
 
-      const sections = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const sections: TaxSection[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       // Should not include St-0
       expect(sections.every((s) => s.code !== 'St-0')).toBe(true);
 
       // Should include our custom sections in order
-      const customSections = sections.filter((s) => s.code === 'St-A' || s.code === 'St-Z');
+      const customSections: TaxSection[] = sections.filter(
+        (s) => s.code === 'St-A' || s.code === 'St-Z',
+      );
       expect(customSections).toHaveLength(2);
       expect(customSections[0]!.code).toBe('St-A');
       expect(customSections[1]!.code).toBe('St-Z');
@@ -76,10 +81,11 @@ describe('PostgresTaxSectionRepository', () => {
         }),
       );
 
-      const rows = await db.query<{ code: string; name: string; form: string | null }>(
-        'SELECT code, name, form FROM tax_sections WHERE code = $1',
-        ['St-TEST'],
-      );
+      const rows: { code: string; name: string; form: string | null }[] = await db.query<{
+        code: string;
+        name: string;
+        form: string | null;
+      }>('SELECT code, name, form FROM tax_sections WHERE code = $1', ['St-TEST']);
 
       expect(rows).toHaveLength(1);
       expect(rows[0]).toEqual({
@@ -100,7 +106,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+      const promise: Promise<void> = runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           code: 'St-X',
           name: 'Duplicate',
@@ -128,7 +134,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-OLD', {
           expected: {
             code: 'St-OLD',
@@ -154,10 +160,11 @@ describe('PostgresTaxSectionRepository', () => {
       expect(result).toBe('updated');
 
       // Verify the changes
-      const rows = await db.query<{ name: string; form: string; belongs: string }>(
-        'SELECT name, form, belongs FROM tax_sections WHERE code = $1',
-        ['St-OLD'],
-      );
+      const rows: { name: string; form: string; belongs: string }[] = await db.query<{
+        name: string;
+        form: string;
+        belongs: string;
+      }>('SELECT name, form, belongs FROM tax_sections WHERE code = $1', ['St-OLD']);
       expect(rows[0]).toEqual({
         name: 'New Name',
         form: 'Form X',
@@ -176,7 +183,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -192,7 +199,7 @@ describe('PostgresTaxSectionRepository', () => {
 
       await seedTaxTag(db, categoryId, 'St-OLD');
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-OLD', {
           expected: {
             code: 'St-OLD',
@@ -218,14 +225,14 @@ describe('PostgresTaxSectionRepository', () => {
       expect(result).toBe('updated');
 
       // Verify the section was renamed
-      const sections = await db.query<{ code: string }>(
+      const sections: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM tax_sections WHERE code = $1',
         ['St-NEW'],
       );
       expect(sections).toHaveLength(1);
 
       // Verify the tag was cascaded
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -243,7 +250,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-X', {
           expected: {
             code: 'St-X',
@@ -270,7 +277,7 @@ describe('PostgresTaxSectionRepository', () => {
     });
 
     it('returns not-found when the section does not exist', async () => {
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-GHOST', {
           expected: {
             code: 'St-GHOST',
@@ -317,7 +324,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-A', {
           expected: {
             code: 'St-A',
@@ -354,7 +361,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update('St-X', {
           expected: {
             code: 'St-X',
@@ -393,14 +400,15 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
-        repo.delete('St-DEL'),
+      const result: 'deleted' | 'not-found' = await runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.delete('St-DEL'),
       );
 
       expect(result).toBe('deleted');
 
       // Verify it's gone
-      const rows = await db.query<{ code: string }>(
+      const rows: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM tax_sections WHERE code = $1',
         ['St-DEL'],
       );
@@ -408,8 +416,9 @@ describe('PostgresTaxSectionRepository', () => {
     });
 
     it('returns not-found when the section does not exist', async () => {
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
-        repo.delete('St-NOPE'),
+      const result: 'deleted' | 'not-found' = await runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.delete('St-NOPE'),
       );
 
       expect(result).toBe('not-found');
@@ -426,7 +435,7 @@ describe('PostgresTaxSectionRepository', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -442,8 +451,9 @@ describe('PostgresTaxSectionRepository', () => {
 
       await seedTaxTag(db, categoryId, 'St-USED');
 
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
-        repo.delete('St-USED'),
+      const promise: Promise<'deleted' | 'not-found'> = runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.delete('St-USED'),
       );
 
       await expect(promise).rejects.toThrow(StillReferencedError);

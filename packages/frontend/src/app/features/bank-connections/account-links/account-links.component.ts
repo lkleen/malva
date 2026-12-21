@@ -11,11 +11,11 @@ import { accountLabel } from '../../../core/utils/account-label';
 import { ACCOUNT_TYPE_LABEL_KEYS } from '../account-types';
 
 /** `<select>` values of the target choice; an existing account is `account:<id>`. */
-const NEW = 'new';
-const SKIP = 'skip';
-const ACCOUNT_PREFIX = 'account:';
+const NEW: string = 'new';
+const SKIP: string = 'skip';
+const ACCOUNT_PREFIX: string = 'account:';
 /** The type `<select>` value for "not set". */
-const UNSET = '';
+const UNSET: string = '';
 
 /**
  * The links a list of bank accounts starts with: a matched account stays linked, an unmatched one

@@ -9,7 +9,13 @@ import { ApiService } from './api.service';
 import { UserSettingChannel } from './user-setting-channel';
 
 /** Every density, least to most spacious. Typechecked against the shared union: none may be missing. */
-export const TABLE_DENSITIES = [
+export const TABLE_DENSITIES: readonly [
+  'extra-compact',
+  'compact',
+  'normal',
+  'comfortable',
+  'spacious',
+] = [
   'extra-compact',
   'compact',
   'normal',
@@ -30,13 +36,13 @@ void ALL_DENSITIES_LISTED;
 @Injectable({ providedIn: 'root' })
 export class TableDensityService {
   private readonly api = inject(ApiService);
-  private readonly channel = new UserSettingChannel<TableDensities>({
+  private readonly channel: UserSettingChannel<TableDensities> = new UserSettingChannel({
     load: () => this.api.getTableDensities(),
     initial: {},
     label: 'table densities',
     destroyRef: inject(DestroyRef),
   });
-  private readonly densityByView = new Map<TableViewId, Signal<TableDensity>>();
+  private readonly densityByView: Map<TableViewId, Signal<TableDensity>> = new Map();
 
   readonly loaded: Signal<boolean> = this.channel.loaded;
   readonly loadError: Signal<boolean> = this.channel.loadError;

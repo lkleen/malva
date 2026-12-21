@@ -44,7 +44,7 @@ export function maskPassword(message: string, password: string): string {
   return password.length === 0 ? message : message.split(password).join('***');
 }
 
-const CONNECT_TIMEOUT_MS = 5000;
+const CONNECT_TIMEOUT_MS: number = 5000;
 
 /** A table the import reads: the columns it needs, and the ones read as `NULL` when missing. */
 interface TableSpec {

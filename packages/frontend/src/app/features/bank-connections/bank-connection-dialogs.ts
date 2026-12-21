@@ -26,7 +26,7 @@ import {
 @Injectable()
 export class BankConnectionDialogs {
   private readonly dialog = inject(Dialog);
-  private readonly open = new Set<DialogRef<unknown>>();
+  private readonly open: Set<DialogRef<unknown>> = new Set();
 
   constructor() {
     inject(DestroyRef).onDestroy((): void => {

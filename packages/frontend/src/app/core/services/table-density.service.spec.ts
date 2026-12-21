@@ -4,11 +4,12 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import type { TableDensities } from '@malva/shared/contracts/user-settings';
+import type { TableDensities, TableDensity } from '@malva/shared/contracts/user-settings';
 import { TableDensityService } from './table-density.service';
 
-const URL = '/api/settings/table-densities';
+const URL: string = '/api/settings/table-densities';
 
 describe('TableDensityService', () => {
   let service: TableDensityService;
@@ -39,7 +40,7 @@ describe('TableDensityService', () => {
   });
 
   it('loads once and reads each view from the stored map', () => {
-    const categories = service.densityFor('categories');
+    const categories: Signal<TableDensity> = service.densityFor('categories');
     httpMock.expectOne(URL).flush({ categories: 'compact' } satisfies TableDensities);
     TestBed.tick();
     expect(service.loaded()).toBe(true);
@@ -48,7 +49,7 @@ describe('TableDensityService', () => {
   });
 
   it('adopts a saved density only after confirmation and PUTs the whole merged map', () => {
-    const categories = service.densityFor('categories');
+    const categories: Signal<TableDensity> = service.densityFor('categories');
     httpMock.expectOne(URL).flush({ 'transactions-list': 'spacious' } satisfies TableDensities);
     TestBed.tick();
     service.save('categories', 'compact');
@@ -91,7 +92,7 @@ describe('TableDensityService', () => {
   });
 
   it('flags a failed save, keeps the density and keeps accepting writes', () => {
-    const categories = service.densityFor('categories');
+    const categories: Signal<TableDensity> = service.densityFor('categories');
     httpMock.expectOne(URL).flush({});
     service.save('categories', 'compact');
     httpMock.expectOne(URL).flush('boom', { status: 500, statusText: 'Server Error' });

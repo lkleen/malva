@@ -36,7 +36,7 @@ import { BankConnectionsService } from '../bank-connections/bank-connections.ser
 import { ConnectionActionsComponent } from '../bank-connections/connection-actions/connection-actions.component';
 
 /** The `<select>` value for "not set"; every other value is an `AccountType`. */
-const UNSET = '';
+const UNSET: string = '';
 
 const INTERVAL_LABEL_KEYS: Record<SyncInterval, TranslationKey> = {
   off: 'accounts.connections.interval.off',
@@ -202,7 +202,7 @@ export class AccountsComponent {
   ): void {
     for (const [id, state] of states) {
       if (state.challenge === null || state.run_id === null) continue;
-      const run = `${id}:${state.run_id}`;
+      const run: string = `${id}:${state.run_id}`;
       if (this.promptedRuns.has(run)) continue;
       const connection: BankConnection | undefined = connections.find(
         (c: BankConnection): boolean => c.id === id,

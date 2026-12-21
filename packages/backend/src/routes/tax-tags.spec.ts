@@ -1,10 +1,12 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTaxTagsRouter } from './tax-tags';
 
 import type { TaxTagRepository } from '../repositories/tax-tag';
 
-const listTaxTags = vi.fn<TaxTagRepository['list']>();
+const listTaxTags: Mock<TaxTagRepository['list']> = vi.fn<TaxTagRepository['list']>();
 const taxTags: TaxTagRepository = { list: listTaxTags };
 
 interface HttpResponse {
@@ -47,7 +49,7 @@ beforeAll(
       );
       /* eslint-enable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

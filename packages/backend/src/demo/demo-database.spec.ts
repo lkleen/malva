@@ -168,7 +168,7 @@ describe('createDemoDatabase', () => {
   it('stores date presets for each user in settings', async () => {
     for (const user of TEST_USERS) {
       await runWithUserContext({ user, database: db }, async (): Promise<void> => {
-        const presets = await repos.settings.get(DATE_PRESETS_SETTING_KEY);
+        const presets: unknown = await repos.settings.get(DATE_PRESETS_SETTING_KEY);
 
         expect(presets).toBeTruthy();
         expect(Array.isArray(presets)).toBe(true);

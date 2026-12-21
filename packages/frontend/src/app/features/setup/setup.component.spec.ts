@@ -79,8 +79,8 @@ describe('SetupComponent', () => {
     httpMock.expectOne('/api/import/status').flush({ available: true, reason: null });
     httpMock.expectOne('/api/user/database').flush({ database: null, allowedHosts: [] });
     fixture.detectChanges();
-    const skip = Array.from(el.querySelectorAll('button')).find((b) =>
-      (b.textContent ?? '').includes('Start empty'),
+    const skip: HTMLButtonElement | undefined = Array.from(el.querySelectorAll('button')).find(
+      (b) => (b.textContent ?? '').includes('Start empty'),
     );
     skip?.click();
     expect(refresh).toHaveBeenCalled();

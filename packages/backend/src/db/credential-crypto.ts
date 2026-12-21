@@ -1,10 +1,10 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { CipherGCM, DecipherGCM } from 'node:crypto';
+import type { CipherGCM, CipherGCMTypes, DecipherGCM } from 'node:crypto';
 
-const ALGORITHM = 'aes-256-gcm';
-const KEY_BYTES = 32;
+const ALGORITHM: CipherGCMTypes = 'aes-256-gcm';
+const KEY_BYTES: number = 32;
 /** 96-bit IV, the size GCM is specified for; a fresh one for every encryption. */
-const IV_BYTES = 12;
+const IV_BYTES: number = 12;
 
 /** A secret as stored in ciphertext / IV / tag columns, e.g. `bank_connections.pin_*`. */
 export interface EncryptedSecret {

@@ -1,8 +1,41 @@
+import type { Mock } from 'vitest';
 import type { ExportDocument, ExportRow } from './export.model';
 import { toCsv, toJson, toPdf, type PdfResult } from './export-writers';
 
-const autoTable = vi.hoisted(() => vi.fn());
-const pdfMock = vi.hoisted(() => ({
+interface PdfMock {
+  text: Mock;
+  addPage: Mock;
+  setPage: Mock;
+  setFont: Mock;
+  setFontSize: Mock;
+  setProperties: Mock;
+  getTextWidth: Mock<(text: string) => number>;
+  getNumberOfPages: Mock<() => number>;
+  output: Mock<() => Blob>;
+}
+
+interface ParsedRow {
+  cells: { name: string; amount: number };
+  /** Absent on a leaf row. */
+  children?: ParsedRow[];
+}
+
+interface ParsedExport {
+  exportedAt: string;
+  title: string;
+  rows: ParsedRow[];
+}
+
+interface AutoTableOptions {
+  head: string[][];
+  showHead: string;
+  headStyles: { overflow: string };
+  body: { content: string; styles: { fontStyle: string } }[][];
+  columnStyles: { halign?: string; overflow?: string }[];
+}
+
+const autoTable: Mock = vi.hoisted((): Mock => vi.fn());
+const pdfMock: PdfMock = vi.hoisted((): PdfMock => ({
   text: vi.fn(),
   addPage: vi.fn(),
   setPage: vi.fn(),
@@ -13,7 +46,7 @@ const pdfMock = vi.hoisted(() => ({
   getNumberOfPages: vi.fn((): number => 2),
   output: vi.fn((): Blob => new Blob(['pdf'], { type: 'application/pdf' })),
 }));
-const ctor = vi.hoisted(() => vi.fn());
+const ctor: Mock = vi.hoisted((): Mock => vi.fn());
 
 vi.mock('jspdf', () => ({
   jsPDF: function (options: unknown): unknown {
@@ -86,13 +119,13 @@ describe('toJson', () => {
       new Date('2026-10-19T10:00:00Z'),
     );
     expect(blob.type).toBe('application/json');
-    const parsed = JSON.parse(await text(blob));
+    const parsed: ParsedExport = JSON.parse(await text(blob));
     expect(parsed.exportedAt).toBe('2026-10-19T10:00:00.000Z');
     expect(parsed.title).toBe('Title');
     expect(parsed.rows).toHaveLength(2);
     expect(parsed.rows[0].cells).toEqual({ name: 'A', amount: 3 });
     expect(parsed.rows[0].children).toHaveLength(2);
-    expect(parsed.rows[0].children[0].children[0].cells.name).toBe('t');
+    expect(parsed.rows[0].children?.[0]?.children?.[0]?.cells.name).toBe('t');
     expect(parsed.rows[1].children).toBeUndefined();
   });
 
@@ -127,7 +160,7 @@ describe('toPdf', () => {
     expect(layout.pageWidthMm).toBe(297);
     expect(ctor).toHaveBeenCalledWith({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     expect(autoTable).toHaveBeenCalledTimes(1);
-    const options = autoTable.mock.calls[0][1];
+    const options: AutoTableOptions = autoTable.mock.calls[0][1];
     expect(options.head).toEqual([['Name', 'Amount']]);
     expect(options.showHead).toBe('everyPage');
     expect(options.headStyles.overflow).toBe('linebreak');

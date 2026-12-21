@@ -29,10 +29,10 @@ import {
 /**
  * Scales every daily habit; tuned so the twelve years add up to roughly 25,000 transactions.
  */
-const ACTIVITY = 1.45;
+const ACTIVITY: number = 1.45;
 
 /** At home vs. away: the habits mostly pause while travelling. */
-const TRAVEL_DAMPING = 0.1;
+const TRAVEL_DAMPING: number = 0.1;
 
 /** Something Tobias (or the household) does now and then, paid on the spot. */
 interface Habit {
@@ -301,7 +301,7 @@ const HABITS: readonly Habit[] = [
 ];
 
 /** Share of online purchases that go back, refunded two to three weeks later. */
-const RETURN_SHARE = 0.07;
+const RETURN_SHARE: number = 0.07;
 
 export interface HabitDay {
   readonly day: Day;
@@ -316,7 +316,7 @@ export function bookHabits(ctx: StoryContext, today: HabitDay): void {
     if (count > 0 && habit.repeat !== undefined) {
       while (count < 6 && ctx.rng.chance(habit.repeat(today.day))) count++;
     }
-    for (let visit = 1; visit <= count; visit++) {
+    for (let visit: number = 1; visit <= count; visit++) {
       bookVisit(ctx, { habit, day: today.day, visit });
     }
   }

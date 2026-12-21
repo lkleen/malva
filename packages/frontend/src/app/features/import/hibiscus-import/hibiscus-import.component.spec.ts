@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { HibiscusContents, ImportStatus } from '@malva/shared/contracts/import';
@@ -44,7 +48,7 @@ describe('HibiscusImportComponent', () => {
   }
 
   function type(id: string, value: string): void {
-    const input = el.querySelector<HTMLInputElement>(`#${id}`);
+    const input: HTMLInputElement | null = el.querySelector<HTMLInputElement>(`#${id}`);
     if (input === null) throw new Error(`no #${id}`);
     input.value = value;
     input.dispatchEvent(new Event('input'));
@@ -52,8 +56,8 @@ describe('HibiscusImportComponent', () => {
   }
 
   function button(label: string): HTMLButtonElement {
-    const found = Array.from(el.querySelectorAll('button')).find((b) =>
-      (b.textContent ?? '').includes(label),
+    const found: HTMLButtonElement | undefined = Array.from(el.querySelectorAll('button')).find(
+      (b) => (b.textContent ?? '').includes(label),
     );
     if (!found) throw new Error(`no button ${label}`);
     return found;
@@ -99,7 +103,7 @@ describe('HibiscusImportComponent', () => {
     setup(false, { available: true, reason: null });
     expect(button('Import').disabled).toBe(true);
     fillAndTest();
-    const req = httpMock.expectOne('/api/import/hibiscus/test');
+    const req: TestRequest = httpMock.expectOne('/api/import/hibiscus/test');
     expect(req.request.body).toEqual({
       host: 'db.example',
       port: 3306,
@@ -135,7 +139,7 @@ describe('HibiscusImportComponent', () => {
       .expectOne('/api/import/hibiscus/test')
       .flush({ ok: true, contents: CONTENTS, error: null });
     fixture.detectChanges();
-    let done = 0;
+    let done: number = 0;
     fixture.componentInstance.done.subscribe(() => (done += 1));
     button('Import').click();
     fixture.detectChanges();
@@ -199,7 +203,7 @@ describe('HibiscusImportComponent', () => {
 
   it('emits skipped from "Start empty" only when skippable', () => {
     setup(false, { available: true, reason: null }, true);
-    let skipped = 0;
+    let skipped: number = 0;
     fixture.componentInstance.skipped.subscribe(() => (skipped += 1));
     button('Start empty').click();
     expect(skipped).toBe(1);

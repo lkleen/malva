@@ -37,7 +37,7 @@ export interface SyncRunRepository {
   listStartedSince(query: StartedSinceQuery): Promise<string[]>;
 }
 
-const DEFAULT_KEEP = 50;
+const DEFAULT_KEEP: number = 50;
 
 export class PostgresSyncRunRepository implements SyncRunRepository {
   async start(connectionId: number, trigger: SyncRunTrigger): Promise<number> {

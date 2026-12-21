@@ -22,7 +22,7 @@ export class DatePresetService {
   private readonly api = inject(ApiService);
   private readonly translation = inject(TranslationService);
 
-  private readonly channel = new UserSettingChannel<DatePresetList>({
+  private readonly channel: UserSettingChannel<DatePresetList> = new UserSettingChannel({
     load: () => this.api.getDatePresets(),
     initial: [],
     label: 'date presets',

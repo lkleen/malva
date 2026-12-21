@@ -1,5 +1,7 @@
+import { logger } from '../logging/logger';
 import { randomBytes } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
+import type { Results } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
@@ -86,7 +88,8 @@ beforeEach(() => {
     appUsers,
     openDatabase,
   });
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'error').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -238,7 +241,7 @@ describe('UserPools.acquire on a real database', () => {
   beforeEach(() => {
     vi.mocked(inspectSchema).mockImplementation(actualMigration.inspectSchema);
     vi.mocked(applyMigrations).mockImplementation(actualMigration.applyMigrations);
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     pglite = new PGlite();
     openDatabase.mockImplementation((): Db => new PgliteDb(pglite));
   });
@@ -266,7 +269,7 @@ describe('UserPools.acquire on a real database', () => {
     store('alice', { version: 1 });
 
     expect(await pools.acquire('alice')).toEqual({ status: 'schema-too-new' });
-    const tables = await pglite.query<{ tablename: string }>(
+    const tables: Results<{ tablename: string }> = await pglite.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
     );
     expect(tables.rows).toEqual([{ tablename: 'schema_migrations' }]);
@@ -277,7 +280,7 @@ describe('UserPools.acquire on a real database', () => {
     store('alice', { version: 1 });
 
     await expect(pools.acquire('alice')).rejects.toThrow('not a Malva database');
-    const tables = await pglite.query<{ tablename: string }>(
+    const tables: Results<{ tablename: string }> = await pglite.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
     );
     expect(tables.rows).toEqual([{ tablename: 'konto' }]);

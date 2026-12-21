@@ -6,7 +6,7 @@ import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 
 /** Seed an account directly with SQL; returns the auto-generated id. */
 export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Promise<number> {
-  const rows = await db.query<{ id: number }>(
+  const rows: { id: number }[] = await db.query<{ id: number }>(
     `INSERT INTO accounts (holder_name, label, account_number, iban, bic, currency, balance, balance_date, category, type, bank_connection_id, bank_account_number, bank_subaccount)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      RETURNING id`,
@@ -26,7 +26,7 @@ export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Prom
       account.bank_subaccount,
     ],
   );
-  const id = rows[0]?.id;
+  const id: number = rows[0]?.id;
   if (id === undefined) {
     throw new Error('Account insert did not return an id');
   }
@@ -35,7 +35,7 @@ export async function seedAccount(db: Db, account: Omit<AccountRow, 'id'>): Prom
 
 /** Seed a category directly with SQL; returns the auto-generated id. */
 export async function seedCategory(db: Db, category: Omit<CategoryRow, 'id'>): Promise<number> {
-  const rows = await db.query<{ id: number }>(
+  const rows: { id: number }[] = await db.query<{ id: number }>(
     `INSERT INTO categories (name, parent_id, number, pattern, is_regex, kind, color, comment, account_id, account_category, skip_in_reports)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING id`,
@@ -53,7 +53,7 @@ export async function seedCategory(db: Db, category: Omit<CategoryRow, 'id'>): P
       category.skip_in_reports,
     ],
   );
-  const id = rows[0]?.id;
+  const id: number = rows[0]?.id;
   if (id === undefined) {
     throw new Error('Category insert did not return an id');
   }
@@ -65,7 +65,7 @@ export async function seedTransaction(
   db: Db,
   transaction: Omit<TransactionRow, 'id'>,
 ): Promise<number> {
-  const rows = await db.query<{ id: number }>(
+  const rows: { id: number }[] = await db.query<{ id: number }>(
     `INSERT INTO transactions (account_id, booking_date, value_date, amount, balance, counterparty_name, counterparty_name2, counterparty_account, counterparty_bank_code, purpose, booking_text, transaction_code, end_to_end_id, purpose_code, customer_reference, mandate_id, creditor_id, comment, category_id, pending, bank_reference)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
      RETURNING id`,
@@ -93,7 +93,7 @@ export async function seedTransaction(
       transaction.bank_reference,
     ],
   );
-  const id = rows[0]?.id;
+  const id: number = rows[0]?.id;
   if (id === undefined) {
     throw new Error('Transaction insert did not return an id');
   }

@@ -2,6 +2,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  ComponentRef,
   computed,
   DestroyRef,
   ElementRef,
@@ -12,7 +13,7 @@ import {
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs/operators';
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { GlobalPositionStrategy, Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
 import { FocusTrap, FocusTrapFactory } from '@angular/cdk/a11y';
 import { MeService } from '../../services/me.service';
@@ -102,13 +103,13 @@ export class ShellComponent {
   }
 
   private setupResizeObserver(): void {
-    const container = this.shellContainer()?.nativeElement;
+    const container: HTMLElement | undefined = this.shellContainer()?.nativeElement;
     if (!container) return;
 
     // Measure once synchronously to avoid initial flash
     this.measureMode(container);
 
-    const observer = new ResizeObserver(() => {
+    const observer: ResizeObserver = new ResizeObserver(() => {
       this.measureMode(container);
     });
 
@@ -117,7 +118,7 @@ export class ShellComponent {
   }
 
   private measureMode(container: HTMLElement): void {
-    const width = container.clientWidth;
+    const width: number = container.clientWidth;
     let detectedMode: ShellMode = 'mobile';
 
     if (width >= 1024) {
@@ -146,7 +147,7 @@ export class ShellComponent {
   private openDrawer(buttonEl: HTMLElement): void {
     this.menuButton = buttonEl;
 
-    const positionStrategy = this.overlay
+    const positionStrategy: GlobalPositionStrategy = this.overlay
       .position()
       .global()
       .left('0')
@@ -161,8 +162,10 @@ export class ShellComponent {
       panelClass: 'shell-drawer-panel',
     });
 
-    const drawerPortal = new ComponentPortal(ShellDrawerComponent);
-    const componentRef = this.overlayRef.attach(drawerPortal);
+    const drawerPortal: ComponentPortal<ShellDrawerComponent> = new ComponentPortal(
+      ShellDrawerComponent,
+    );
+    const componentRef: ComponentRef<ShellDrawerComponent> = this.overlayRef.attach(drawerPortal);
 
     // Pass nav links to drawer component via input
     componentRef.setInput('navLinks', this.navLinks);

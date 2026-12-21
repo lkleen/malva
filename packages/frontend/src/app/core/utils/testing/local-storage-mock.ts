@@ -4,7 +4,7 @@
  * Installs a fresh in-memory `Storage` on `window.localStorage` for a single test.
  */
 export function installLocalStorageMock(): void {
-  const store = new Map<string, string>();
+  const store: Map<string, string> = new Map<string, string>();
   const mock: Storage = {
     getItem: (key) => store.get(key) ?? null,
     setItem: (key, value) => void store.set(key, value),

@@ -22,9 +22,9 @@ import {
 } from '../transaction-dialogs.model';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const TRANSACTION_EDIT_TITLE_ID = 'transaction-edit-title';
+export const TRANSACTION_EDIT_TITLE_ID: string = 'transaction-edit-title';
 /** The comment textarea; the service focuses it when the dialog opens. */
-export const TRANSACTION_EDIT_COMMENT_ID = 'transaction-edit-comment';
+export const TRANSACTION_EDIT_COMMENT_ID: string = 'transaction-edit-comment';
 
 /** An empty comment is stored as NULL, like a comment that was never set. */
 function normalizeComment(comment: string | null): string | null {

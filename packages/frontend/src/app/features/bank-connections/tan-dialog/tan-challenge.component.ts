@@ -10,7 +10,7 @@ import {
 import type { TanAnswerRequest, TanChallenge } from '@malva/shared/contracts/bank-connections';
 import { TranslationService } from '../../../core/services/translation.service';
 
-let nextId = 0;
+let nextId: number = 0;
 
 /**
  * One open TAN challenge: the photoTAN image and a TAN field, a TAN field alone (SMS, mobile), or

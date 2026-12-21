@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MockInstance } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
@@ -63,7 +67,7 @@ describe('TransactionsByCategoryComponent', () => {
   beforeEach(() => {
     installMutationObserverMock();
     registered = null;
-    const register = TransactionsExport.prototype.register;
+    const register: TransactionsExport['register'] = TransactionsExport.prototype.register;
     vi.spyOn(TransactionsExport.prototype, 'register').mockImplementation(function (
       this: TransactionsExport,
       source: ExportSource,
@@ -459,7 +463,7 @@ describe('TransactionsByCategoryComponent', () => {
       if (!food) throw new Error('category row not rendered');
       food.click();
       await settle();
-      const request = httpMock.expectOne({
+      const request: TestRequest = httpMock.expectOne({
         method: 'POST',
         url: '/api/transactions/assign-category',
       });

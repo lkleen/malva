@@ -100,7 +100,7 @@ describe('ExportDialogComponent', () => {
     build = vi.fn(doc);
     taxSections = signal<readonly TaxSection[] | null>(SECTIONS);
     remember = vi.fn();
-    let urls = 0;
+    let urls: number = 0;
     createObjectURL = vi.fn((): string => `blob:preview-${++urls}`);
     revokeObjectURL = vi.fn();
     URL.createObjectURL = createObjectURL;

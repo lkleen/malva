@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { downloadBlob, exportFileName } from './export-file';
 
 describe('exportFileName', () => {
@@ -47,15 +48,21 @@ describe('exportFileName', () => {
 
 describe('downloadBlob', () => {
   it('clicks a temporary link and revokes the object URL', () => {
-    const create = vi.fn((): string => 'blob:x');
-    const revoke = vi.fn();
+    const create: Mock<() => string> = vi.fn((): string => 'blob:x');
+    const revoke: Mock = vi.fn();
     Object.assign(URL, { createObjectURL: create, revokeObjectURL: revoke });
     const seen: { download: string; href: string; attached: boolean }[] = [];
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation((): void => {
-      const link: HTMLAnchorElement | null = document.body.querySelector('a[download]');
-      if (link === null) throw new Error('link not attached');
-      seen.push({ download: link.download, href: link.getAttribute('href') ?? '', attached: true });
-    });
+    const click: MockInstance<HTMLAnchorElement['click']> = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation((): void => {
+        const link: HTMLAnchorElement | null = document.body.querySelector('a[download]');
+        if (link === null) throw new Error('link not attached');
+        seen.push({
+          download: link.download,
+          href: link.getAttribute('href') ?? '',
+          attached: true,
+        });
+      });
 
     downloadBlob(new Blob(['x']), 'a.csv');
 

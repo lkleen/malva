@@ -1,3 +1,5 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -9,8 +11,10 @@ import { createTransactionsRouter } from './transactions';
 import { MissingReferenceError } from '../repositories/repository-errors';
 import type { TransactionRepository } from '../repositories/transaction';
 
-const updateTransaction = vi.fn<TransactionRepository['update']>();
-const assignCategory = vi.fn<TransactionRepository['assignCategory']>();
+const updateTransaction: Mock<TransactionRepository['update']> =
+  vi.fn<TransactionRepository['update']>();
+const assignCategory: Mock<TransactionRepository['assignCategory']> =
+  vi.fn<TransactionRepository['assignCategory']>();
 const transactions: TransactionRepository = {
   list: vi.fn<TransactionRepository['list']>(),
   update: updateTransaction,
@@ -62,7 +66,7 @@ beforeAll(
       );
       /* eslint-enable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

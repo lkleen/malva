@@ -16,22 +16,24 @@ export type { MissingReference };
  * - 23514: check_violation
  */
 
+export interface PostgresErrorFields {
+  code?: string;
+  constraint?: string;
+  message?: string;
+}
+
 /**
  * Map a PostgreSQL error to a domain error based on its code and constraint name. Returns the
  * mapped error if recognized, otherwise returns the original error.
  */
 export function translatePostgresError(error: unknown): unknown {
-  const pgError = error as {
-    code?: string;
-    constraint?: string;
-    message?: string;
-  };
+  const pgError: PostgresErrorFields = error as PostgresErrorFields;
 
   if (!pgError.code) return error;
 
   // Unique constraint violation → DuplicateKeyError
   if (pgError.code === '23505') {
-    const constraint = pgError.constraint ?? 'unknown';
+    const constraint: string = pgError.constraint ?? 'unknown';
     if (constraint === 'idx_app_users_database') {
       return new DuplicateKeyError('Database', { cause: error });
     }
@@ -43,7 +45,7 @@ export function translatePostgresError(error: unknown): unknown {
 
   // Foreign key violation → MissingReferenceError
   if (pgError.code === '23503') {
-    const constraint = pgError.constraint ?? '';
+    const constraint: string = pgError.constraint ?? '';
     let reference: MissingReference;
 
     if (constraint.includes('category_id')) {

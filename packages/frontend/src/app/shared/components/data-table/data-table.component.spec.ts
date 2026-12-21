@@ -1,5 +1,7 @@
 import { registerLocaleData } from '@angular/common';
 import { ChangeDetectionStrategy, Component, signal, computed } from '@angular/core';
+import type { DebugElement } from '@angular/core';
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import localeDe from '@angular/common/locales/de';
 import { By } from '@angular/platform-browser';
@@ -250,9 +252,9 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow()]);
     await settle();
 
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th')).map(
-      headerLabel,
-    );
+    const headers: string[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    ).map(headerLabel);
     // hideId column should NOT be rendered; nofilter and custom columns should be
     expect(headers).toEqual([
       'Recipient',
@@ -264,7 +266,7 @@ describe('DataTableComponent', () => {
     ]);
 
     // Verify correct number of cells in body (6 visible columns)
-    const bodyCells = bodyRows()[0]?.children;
+    const bodyCells: HTMLCollection = bodyRows()[0]?.children;
     expect(bodyCells?.length).toBe(6);
   });
 
@@ -272,7 +274,7 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow({ name: null, amount: undefined })]);
     await settle();
 
-    const row = bodyRows()[0];
+    const row: HTMLTableRowElement = bodyRows()[0];
     expect(cellText(row, 0)).toBe('—');
     expect(cellText(row, 1)).toBe('—');
   });
@@ -292,19 +294,24 @@ describe('DataTableComponent', () => {
     expect(cellText(bodyRows()[2], 0)).toBe('banana');
 
     // Sorting: click the name header to sort by valueGetter result
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
-    const nameHeader = headers[0];
+    const headers: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
+    const nameHeader: HTMLElement = headers[0];
     if (!nameHeader) throw new Error('name header not rendered');
     nameHeader.click();
     await settle();
     // Should sort alphabetically by valueGetter result: apple, banana, zebra
-    const sortedNames = bodyRows().map((r) => cellText(r, 0));
+    const sortedNames: string[] = bodyRows().map((r) => cellText(r, 0));
     expect(sortedNames).toEqual(['apple', 'banana', 'zebra']);
 
     // Filtering: type into the name column's filter input (thead tr:nth-child(2))
-    const filterCells = root.querySelectorAll<HTMLElement>('thead tr:nth-child(2) th');
-    const nameFilterCell = filterCells[0];
-    const filterInput = nameFilterCell?.querySelector<HTMLInputElement>('input');
+    const filterCells: NodeListOf<HTMLElement> = root.querySelectorAll<HTMLElement>(
+      'thead tr:nth-child(2) th',
+    );
+    const nameFilterCell: HTMLElement = filterCells[0];
+    const filterInput: HTMLInputElement | null =
+      nameFilterCell?.querySelector<HTMLInputElement>('input');
     if (!filterInput) throw new Error('name filter input not rendered');
     filterInput.value = 'app';
     filterInput.dispatchEvent(new Event('input'));
@@ -319,7 +326,7 @@ describe('DataTableComponent', () => {
     await settle();
 
     // Search: the global filter should also work with valueGetter result
-    const search = root.querySelector<HTMLInputElement>('#filter-search');
+    const search: HTMLInputElement | null = root.querySelector<HTMLInputElement>('#filter-search');
     if (!search) throw new Error('search field not rendered');
     search.value = 'bana';
     search.dispatchEvent(new Event('input'));
@@ -342,8 +349,8 @@ describe('DataTableComponent', () => {
         colId: 'name',
         headerKey: 'transactions.colRecipient',
         comparator: (a: unknown, b: unknown): number => {
-          const aLen = (a as string | null)?.length ?? 0;
-          const bLen = (b as string | null)?.length ?? 0;
+          const aLen: number = (a as string | null)?.length ?? 0;
+          const bLen: number = (b as string | null)?.length ?? 0;
           return aLen < bLen ? -1 : aLen > bLen ? 1 : 0;
         },
       }),
@@ -353,20 +360,22 @@ describe('DataTableComponent', () => {
     await settle();
 
     // Click the name header to sort
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
-    const nameHeader = headers[0];
+    const headers: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
+    const nameHeader: HTMLElement = headers[0];
     if (!nameHeader) throw new Error('name header not rendered');
     nameHeader.click();
     await settle();
 
     // Should be sorted by length: Alice (5), Charlie (7), Bob (3) → Bob, Alice, Charlie
-    const ids = bodyRows().map((r) => cellText(r, 0));
+    const ids: string[] = bodyRows().map((r) => cellText(r, 0));
     expect(ids).toEqual(['Bob', 'Alice', 'Charlie']);
 
     // Click again to reverse (but custom comparator still returns ascending, so component applies -1 order)
     nameHeader.click();
     await settle();
-    const idsReverse = bodyRows().map((r) => cellText(r, 0));
+    const idsReverse: string[] = bodyRows().map((r) => cellText(r, 0));
     expect(idsReverse).toEqual(['Charlie', 'Alice', 'Bob']);
   });
 
@@ -374,25 +383,29 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow({ id: 1, tag: 'a' }), toyRow({ id: 2, tag: 'b' })]);
     await settle();
 
-    const filterCells = root.querySelectorAll<HTMLElement>('thead tr:nth-child(2) th');
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
+    const filterCells: NodeListOf<HTMLElement> = root.querySelectorAll<HTMLElement>(
+      'thead tr:nth-child(2) th',
+    );
+    const headers: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
 
     // filter: false column (nofilter, index 4) should have NO filter input
-    const nofilterCell = filterCells[4];
+    const nofilterCell: HTMLElement = filterCells[4];
     expect(nofilterCell?.querySelector('p-columnFilter')).toBeNull();
 
     // sortable: false column (tag, index 3) should have NO sort icon and clicking should not reorder
-    const tagFilterCell = filterCells[3];
+    const tagFilterCell: HTMLElement = filterCells[3];
     expect(tagFilterCell?.querySelector('p-columnFilter')).toBeTruthy();
 
-    const tagHeader = headers[3];
+    const tagHeader: HTMLElement = headers[3];
     expect(tagHeader?.querySelector('p-sortIcon')).toBeNull();
 
     // Verify clicking tag header does not sort
-    const originalOrder = bodyRows().map((r) => cellText(r, 3));
+    const originalOrder: string[] = bodyRows().map((r) => cellText(r, 3));
     tagHeader?.click();
     await settle();
-    const afterClick = bodyRows().map((r) => cellText(r, 3));
+    const afterClick: string[] = bodyRows().map((r) => cellText(r, 3));
     expect(afterClick).toEqual(originalOrder);
   });
 
@@ -411,16 +424,16 @@ describe('DataTableComponent', () => {
     // Call filter via the table API: the column-accessor proxy's filterValueGetter must have
     // turned the 'day' column's raw ISO string into a Date before PrimeNG's 'dateIs' match mode
     // (which calls .toDateString() on both sides) ever sees it.
-    const tableDebug = fixture.debugElement.query(By.directive(Table));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(Table));
     if (!tableDebug) throw new Error('table not found');
-    const tableComponent = tableDebug.componentInstance as Table<ToyRow>;
+    const tableComponent: Table<ToyRow> = tableDebug.componentInstance as Table<ToyRow>;
 
     tableComponent.filter(new Date(2026, 1, 15), 'day', 'dateIs');
     // Table.filter() only applies the filter after `filterDelay` (default 300ms), via a timeout.
     await wait(350);
     await settle();
 
-    const filteredRows = bodyRows();
+    const filteredRows: HTMLTableRowElement[] = bodyRows();
     expect(filteredRows.length).toBe(1);
     expect(cellText(filteredRows[0], 2)).toBe('2026-02-15');
 
@@ -440,7 +453,7 @@ describe('DataTableComponent', () => {
     await settle();
 
     // Part (a): test that search box exists and uses containsMatcher by default
-    const search = root.querySelector<HTMLInputElement>('#filter-search');
+    const search: HTMLInputElement | null = root.querySelector<HTMLInputElement>('#filter-search');
     expect(search).toBeTruthy();
 
     // Default containsMatcher does substring matching (accent-insensitive)
@@ -466,7 +479,8 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const searchWithCustomMatcher = root.querySelector<HTMLInputElement>('#filter-search');
+    const searchWithCustomMatcher: HTMLInputElement | null =
+      root.querySelector<HTMLInputElement>('#filter-search');
     if (!searchWithCustomMatcher) throw new Error('search field not rendered');
 
     // 'pple' is a substring of both 'apple' and 'apply' — the default containsMatcher would match
@@ -492,13 +506,13 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const search = root.querySelector<HTMLInputElement>('#filter-search');
+    const search: HTMLInputElement | null = root.querySelector<HTMLInputElement>('#filter-search');
     expect(search).toBeNull();
   });
 
   it('8. pagination: false renders no paginator and shows all rows', async () => {
     // Create 50 rows
-    const manyRows = Array.from({ length: 50 }, (_, i) =>
+    const manyRows: ToyRow[] = Array.from({ length: 50 }, (_, i) =>
       toyRow({ id: i + 1, name: `Item ${i + 1}` }),
     );
     host.rows.set(manyRows);
@@ -512,7 +526,7 @@ describe('DataTableComponent', () => {
     await settle();
 
     // No paginator should render
-    const paginator = root.querySelector('.p-paginator');
+    const paginator: Element | null = root.querySelector('.p-paginator');
     expect(paginator).toBeNull();
 
     // All 50 rows should be visible
@@ -533,11 +547,12 @@ describe('DataTableComponent', () => {
     await settle();
 
     // Verify original row keys
-    const originalRow = rows[0] as unknown as Record<string, unknown>;
-    const originalKeys = Object.keys(originalRow).sort();
+    const originalRow: Record<string, unknown> = rows[0] as unknown as Record<string, unknown>;
+    const originalKeys: string[] = Object.keys(originalRow).sort();
 
     // Go to page 2 (rows 3-4)
-    const nextButton = root.querySelector<HTMLButtonElement>('.p-paginator-next');
+    const nextButton: HTMLButtonElement | null =
+      root.querySelector<HTMLButtonElement>('.p-paginator-next');
     if (!nextButton) throw new Error('paginator next button not rendered');
     nextButton.click();
     await settle();
@@ -547,13 +562,14 @@ describe('DataTableComponent', () => {
     expect(cellText(bodyRows()[0], 0)).toBe('Item 3');
 
     // Mutate a row on page 2 (row with id 3)
-    const mutableRow = rows[2] as unknown as Record<string, unknown>;
+    const mutableRow: Record<string, unknown> = rows[2] as unknown as Record<string, unknown>;
     mutableRow['name'] = 'Updated Item 3';
 
     // Get the DataTableComponent and call refresh
-    const tableDebug = fixture.debugElement.query(By.directive(DataTableComponent));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(DataTableComponent));
     if (!tableDebug) throw new Error('data-table not found');
-    const tableComponent = tableDebug.componentInstance as DataTableComponent<ToyRow>;
+    const tableComponent: DataTableComponent<ToyRow> =
+      tableDebug.componentInstance as DataTableComponent<ToyRow>;
     tableComponent.refresh();
     await settle();
 
@@ -562,11 +578,11 @@ describe('DataTableComponent', () => {
     expect(cellText(bodyRows()[0], 0)).toBe('Updated Item 3');
 
     // Row should not have gained extra properties
-    const afterKeys = Object.keys(mutableRow).sort();
+    const afterKeys: string[] = Object.keys(mutableRow).sort();
     expect(afterKeys).toEqual(originalKeys);
 
     // Now test with a filter active
-    const search = root.querySelector<HTMLInputElement>('#filter-search');
+    const search: HTMLInputElement | null = root.querySelector<HTMLInputElement>('#filter-search');
     if (!search) throw new Error('search not rendered');
 
     // Filter to show only items containing 'Item 1' or 'Item 2' (just Items 1, 2 on page 1)
@@ -576,7 +592,7 @@ describe('DataTableComponent', () => {
     expect(bodyRows().length).toBeGreaterThan(0);
 
     // Mutate a filtered row
-    const filteredRow = rows[0] as unknown as Record<string, unknown>;
+    const filteredRow: Record<string, unknown> = rows[0] as unknown as Record<string, unknown>;
     filteredRow['name'] = 'Updated Item 1';
     tableComponent.refresh();
     await settle();
@@ -586,29 +602,30 @@ describe('DataTableComponent', () => {
   });
 
   it('10. cellRenderer template receives raw row, value, and valueFormatted', async () => {
-    const rawRow = toyRow({ name: 'TestName', id: 99 });
+    const rawRow: ToyRow = toyRow({ name: 'TestName', id: 99 });
     host.rows.set([rawRow]);
     await settle();
 
     // Should have a custom cell renderer with context showing row.id|value|valueFormatted
-    const customCell = root.querySelector<HTMLElement>('.custom-cell');
+    const customCell: HTMLElement | null = root.querySelector<HTMLElement>('.custom-cell');
     expect(customCell).toBeTruthy();
     // Template renders: {{ row.id }}|{{ value }}|{{ valueFormatted }}
     // valueGetter for custom col: `custom:${row.name ?? 'empty'}`
     // valueFormatter default: dashFormatter
-    const expectedText = `99|custom:TestName|custom:TestName`;
+    const expectedText: string = `99|custom:TestName|custom:TestName`;
     expect(customCell?.textContent).toBe(expectedText);
 
     // Verify row parameter is the raw row object (by checking row.id value matches)
     expect(customCell?.textContent).toContain('99');
 
     // Verify it's in the last visible column
-    const lastCell = bodyRows()[0].querySelector('td:last-child');
+    const lastCell: Element | null = bodyRows()[0].querySelector('td:last-child');
     expect(lastCell?.querySelector('.custom-cell')).toBeTruthy();
 
     // Now test that an unknown cellRenderer throws
-    const badCols = host.columns() as unknown as DataTableColDef<ToyRow, unknown>[];
-    const badColDef = colDef<ToyRow, string>({
+    const badCols: DataTableColDef<ToyRow, unknown>[] =
+      host.columns() as unknown as DataTableColDef<ToyRow, unknown>[];
+    const badColDef: DataTableColDef<ToyRow, unknown> = colDef<ToyRow, string>({
       colId: 'badRenderer',
       headerKey: 'table.filterSearch',
       cellRenderer: 'nonexistent',
@@ -629,7 +646,7 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow()]);
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable).toBeTruthy();
 
     // Should have resizable class but not resizable-fit
@@ -637,12 +654,16 @@ describe('DataTableComponent', () => {
     expect(pTable?.classList.contains('p-datatable-resizable-fit')).toBe(false);
 
     // First-row headers should have the resizer span
-    const headerThs = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
+    const headerThs: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
     expect(headerThs.length).toBeGreaterThan(0);
 
     // Each header th should contain a .p-datatable-column-resizer span (created by PrimeNG)
     for (const th of headerThs) {
-      const resizer = th.querySelector<HTMLElement>('.p-datatable-column-resizer');
+      const resizer: HTMLElement | null = th.querySelector<HTMLElement>(
+        '.p-datatable-column-resizer',
+      );
       expect(resizer).toBeTruthy();
     }
   });
@@ -656,7 +677,7 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('p-datatable-resizable')).toBe(true);
     expect(pTable?.classList.contains('p-datatable-resizable-fit')).toBe(true);
   });
@@ -670,12 +691,14 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('p-datatable-resizable')).toBe(false);
     expect(pTable?.classList.contains('p-datatable-resizable-fit')).toBe(false);
 
     // No resizer spans should exist
-    const resizers = root.querySelectorAll<HTMLElement>('.p-datatable-column-resizer');
+    const resizers: NodeListOf<HTMLElement> = root.querySelectorAll<HTMLElement>(
+      '.p-datatable-column-resizer',
+    );
     expect(resizers.length).toBe(0);
   });
 
@@ -700,14 +723,20 @@ describe('DataTableComponent', () => {
     host.columns.set(customColumns);
     await settle();
 
-    const headerThs = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
+    const headerThs: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
 
     // First th (name column) should NOT have a resizer
-    const nameThResizer = headerThs[0]?.querySelector<HTMLElement>('.p-datatable-column-resizer');
+    const nameThResizer: HTMLElement | null = headerThs[0]?.querySelector<HTMLElement>(
+      '.p-datatable-column-resizer',
+    );
     expect(nameThResizer).toBeNull();
 
     // Second th (amount column) should have a resizer
-    const amountThResizer = headerThs[1]?.querySelector<HTMLElement>('.p-datatable-column-resizer');
+    const amountThResizer: HTMLElement | null = headerThs[1]?.querySelector<HTMLElement>(
+      '.p-datatable-column-resizer',
+    );
     expect(amountThResizer).toBeTruthy();
   });
 
@@ -724,7 +753,9 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const headerThs = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'));
+    const headerThs: HTMLElement[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    );
 
     // amount column (index 1) has its own limit; name column (index 0) falls back to defaultMinWidth
     expect(headerThs[1]?.style.minWidth).toBe('120px');
@@ -784,7 +815,7 @@ describe('DataTableComponent', () => {
     await settle();
 
     // Find the inner table element (PrimeNG renders it within p-table)
-    const innerTable = root.querySelector<HTMLTableElement>(
+    const innerTable: HTMLTableElement | null = root.querySelector<HTMLTableElement>(
       '.p-datatable-table, [data-pc-section="table"]',
     );
     expect(innerTable).toBeTruthy();
@@ -802,11 +833,11 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('data-table--fit-contents')).toBe(true);
 
     // Find the inner table element
-    const innerTable = root.querySelector<HTMLTableElement>(
+    const innerTable: HTMLTableElement | null = root.querySelector<HTMLTableElement>(
       '.p-datatable-table, [data-pc-section="table"]',
     );
     expect(innerTable?.style.width).toBe('max-content');
@@ -824,11 +855,11 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('data-table--fit-contents')).toBe(true);
 
     // Find the inner table element
-    const innerTable = root.querySelector<HTMLTableElement>(
+    const innerTable: HTMLTableElement | null = root.querySelector<HTMLTableElement>(
       '.p-datatable-table, [data-pc-section="table"]',
     );
     expect(innerTable?.style.width).toBe('max-content');
@@ -839,12 +870,12 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow({ id: 1, name: 'Row1' })]);
     await settle();
 
-    const tableDebug = fixture.debugElement.query(By.directive(Table));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(Table));
     if (!tableDebug) throw new Error('table not found');
-    const tableComponent = tableDebug.componentInstance as Table<ToyRow>;
+    const tableComponent: Table<ToyRow> = tableDebug.componentInstance as Table<ToyRow>;
     expect(tableComponent.reorderableColumns).toBe(true);
 
-    const reorderDirectivesBefore = reorderableColumnDirectives();
+    const reorderDirectivesBefore: ReorderableColumn[] = reorderableColumnDirectives();
     expect(reorderDirectivesBefore.length).toBeGreaterThan(0);
     expect(
       reorderDirectivesBefore.every((directive) => !directive.pReorderableColumnDisabled),
@@ -856,9 +887,9 @@ describe('DataTableComponent', () => {
     tableComponent.onColReorder.emit({ dragIndex: 0, dropIndex: 2 });
     await settle();
 
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th')).map(
-      headerLabel,
-    );
+    const headers: string[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    ).map(headerLabel);
     expect(headers).toEqual([
       'Amount',
       'Date',
@@ -869,7 +900,7 @@ describe('DataTableComponent', () => {
     ]);
 
     // Filter row follows the same order (nofilter renders no p-columnFilter at all).
-    const filterFields = fixture.debugElement
+    const filterFields: (string | undefined)[] = fixture.debugElement
       .queryAll(By.directive(ColumnFilter))
       .map((debugEl) => (debugEl.componentInstance as ColumnFilter).field);
     expect(filterFields).toEqual(['amount', 'day', 'name', 'tag', 'custom']);
@@ -882,13 +913,14 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow()]);
     await settle();
 
-    const tableDebug = fixture.debugElement.query(By.directive(Table));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(Table));
     if (!tableDebug) throw new Error('table not found');
-    const tableComponent = tableDebug.componentInstance as Table<ToyRow>;
+    const tableComponent: Table<ToyRow> = tableDebug.componentInstance as Table<ToyRow>;
     tableComponent.onColReorder.emit({ dragIndex: 0, dropIndex: 2 });
     await settle();
 
-    const firstHeader = root.querySelectorAll<HTMLElement>('thead tr:first-child th')[0];
+    const firstHeader: HTMLElement =
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th')[0];
     if (!firstHeader) throw new Error('header not rendered');
     expect(headerLabel(firstHeader)).toBe('Amount');
 
@@ -897,9 +929,9 @@ describe('DataTableComponent', () => {
     host.columns.set([...host.columnsBase()]);
     await settle();
 
-    const headers = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th')).map(
-      headerLabel,
-    );
+    const headers: string[] = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    ).map(headerLabel);
     expect(headers).toEqual([
       'Recipient',
       'Amount',
@@ -919,12 +951,12 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const tableDebug = fixture.debugElement.query(By.directive(Table));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(Table));
     if (!tableDebug) throw new Error('table not found');
-    const tableComponent = tableDebug.componentInstance as Table<ToyRow>;
+    const tableComponent: Table<ToyRow> = tableDebug.componentInstance as Table<ToyRow>;
     expect(tableComponent.reorderableColumns).toBe(false);
 
-    const reorderDirectives = reorderableColumnDirectives();
+    const reorderDirectives: ReorderableColumn[] = reorderableColumnDirectives();
     expect(reorderDirectives.length).toBeGreaterThan(0);
     expect(reorderDirectives.every((directive) => directive.pReorderableColumnDisabled)).toBe(true);
   });
@@ -940,9 +972,13 @@ describe('DataTableComponent', () => {
     // error, while Vitest separately reported the same error as an unhandled exception). Calling
     // the component's own `onColReorder` directly, bypassing that wrapper, is the only way to
     // observe the synchronous throw this test asserts.
-    const dataTableDebug = fixture.debugElement.query(By.directive(DataTableComponent));
+    const dataTableDebug: DebugElement = fixture.debugElement.query(
+      By.directive(DataTableComponent),
+    );
     if (!dataTableDebug) throw new Error('data-table not found');
-    const dataTableComponent = dataTableDebug.componentInstance as unknown as {
+    const dataTableComponent: {
+      onColReorder: (event: { dragIndex: number; dropIndex: number }) => void;
+    } = dataTableDebug.componentInstance as unknown as {
       onColReorder: (event: { dragIndex: number; dropIndex: number }) => void;
     };
 
@@ -957,12 +993,14 @@ describe('DataTableComponent', () => {
 
     // PrimeNG alone leaves a press on the `th` itself non-draggable, because its resizer check
     // searches the pressed element's descendants — see `onHeaderMouseDown`.
-    const th = root.querySelector<HTMLElement>('thead tr:first-child th');
+    const th: HTMLElement | null = root.querySelector<HTMLElement>('thead tr:first-child th');
     if (!th) throw new Error('header not rendered');
     th.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     expect(th.draggable).toBe(true);
 
-    const resizer = th.querySelector<HTMLElement>('[data-pc-column-resizer="true"]');
+    const resizer: HTMLElement | null = th.querySelector<HTMLElement>(
+      '[data-pc-column-resizer="true"]',
+    );
     if (!resizer) throw new Error('resizer not rendered');
     resizer.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
@@ -990,7 +1028,9 @@ describe('DataTableComponent', () => {
 
   it('26. projected [appDataTableToolbar] content renders inside the filters form', async () => {
     await settle();
-    const probe = root.querySelector<HTMLElement>('form.filters .toolbar-probe');
+    const probe: HTMLElement | null = root.querySelector<HTMLElement>(
+      'form.filters .toolbar-probe',
+    );
     expect(probe?.textContent).toBe('toolbar');
   });
 
@@ -1007,7 +1047,8 @@ describe('DataTableComponent', () => {
     host.externalFilter.set((row: ToyRow): boolean => row.id <= 6);
     await settle();
 
-    const nextButton = root.querySelector<HTMLButtonElement>('.p-paginator-next');
+    const nextButton: HTMLButtonElement | null =
+      root.querySelector<HTMLButtonElement>('.p-paginator-next');
     if (!nextButton) throw new Error('paginator next button not rendered');
     nextButton.click();
     await settle();
@@ -1015,7 +1056,7 @@ describe('DataTableComponent', () => {
 
     // In-place mutation of a field the (unchanged) filter does not read: the page is kept.
     (rows[2] as { name: string | null }).name = 'Updated Item 3';
-    const tableDebug = fixture.debugElement.query(By.directive(DataTableComponent));
+    const tableDebug: DebugElement = fixture.debugElement.query(By.directive(DataTableComponent));
     (tableDebug.componentInstance as DataTableComponent<ToyRow>).refresh();
     await settle();
     expect(cellText(bodyRows()[0], 0)).toBe('Updated Item 3');
@@ -1030,7 +1071,7 @@ describe('DataTableComponent', () => {
     host.rows.set([toyRow()]);
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('p-datatable-hoverable')).toBe(true);
   });
 
@@ -1043,7 +1084,7 @@ describe('DataTableComponent', () => {
     });
     await settle();
 
-    const pTable = root.querySelector<HTMLElement>('p-table');
+    const pTable: HTMLElement | null = root.querySelector<HTMLElement>('p-table');
     expect(pTable?.classList.contains('p-datatable-hoverable')).toBe(false);
   });
   describe('row context menu', () => {
@@ -1078,7 +1119,7 @@ describe('DataTableComponent', () => {
     });
 
     it('31. opens the menu with params, separator, and runs a custom action', async () => {
-      const action = vi.fn();
+      const action: Mock<() => void> = vi.fn();
       const seen: { row: ToyRow; colId: string; value: unknown }[] = [];
       host.rows.set([toyRow({ id: 7, name: 'Seven' })]);
       host.options.set({
@@ -1129,7 +1170,7 @@ describe('DataTableComponent', () => {
       await settle();
 
       const [withTip, withoutTip] = overlayText('[cdkMenuItem]');
-      const tip = 'Assign this transaction to a category, or remove its category';
+      const tip: string = 'Assign this transaction to a category, or remove its category';
       expect(withTip.getAttribute('title')).toBe(tip);
       expect(withTip.getAttribute('aria-description')).toBe(tip);
       expect(withoutTip.hasAttribute('title')).toBe(false);
@@ -1249,7 +1290,7 @@ describe('DataTableComponent', () => {
     });
   });
   describe('row selection', () => {
-    const FLAT_SELECTED = 'p-datatable-row-selected';
+    const FLAT_SELECTED: string = 'p-datatable-row-selected';
 
     function selectedIds(selector: string): string[] {
       return Array.from(root.querySelectorAll<HTMLElement>(`tbody tr.${selector}`)).map(
@@ -1390,7 +1431,7 @@ describe('DataTableComponent', () => {
 
   describe('exportSnapshot', () => {
     function exporter(): DataTableComponent<ToyRow> {
-      const tableDebug = fixture.debugElement.query(By.directive(DataTableComponent));
+      const tableDebug: DebugElement = fixture.debugElement.query(By.directive(DataTableComponent));
       if (!tableDebug) throw new Error('data-table not found');
       return tableDebug.componentInstance as DataTableComponent<ToyRow>;
     }
@@ -1404,14 +1445,16 @@ describe('DataTableComponent', () => {
       ]);
       await settle();
 
-      const search = root.querySelector<HTMLInputElement>('#filter-search');
+      const search: HTMLInputElement | null =
+        root.querySelector<HTMLInputElement>('#filter-search');
       if (!search) throw new Error('search field not rendered');
       search.value = 'ap';
       search.dispatchEvent(new Event('input'));
       await settle();
 
-      const headers = root.querySelectorAll<HTMLElement>('thead tr:first-child th');
-      const nameHeader = headers[0];
+      const headers: NodeListOf<HTMLElement> =
+        root.querySelectorAll<HTMLElement>('thead tr:first-child th');
+      const nameHeader: HTMLElement = headers[0];
       if (!nameHeader) throw new Error('name header not rendered');
       nameHeader.click();
       await settle();
@@ -1428,7 +1471,7 @@ describe('DataTableComponent', () => {
       host.rows.set([toyRow()]);
       await settle();
 
-      const tableDebug = fixture.debugElement.query(By.directive(Table));
+      const tableDebug: DebugElement = fixture.debugElement.query(By.directive(Table));
       if (!tableDebug) throw new Error('table not found');
       (tableDebug.componentInstance as Table<ToyRow>).onColReorder.emit({
         dragIndex: 0,

@@ -1,5 +1,7 @@
+import { logger } from '../../logging/logger';
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 import { PgliteDb } from '../database';
 import type { Db } from '../database';
 import {
@@ -29,7 +31,7 @@ const addText: Migration = {
 };
 
 async function appliedVersions(): Promise<number[]> {
-  const rows = await db.query<{ version: number }>(
+  const rows: { version: number }[] = await db.query<{ version: number }>(
     'SELECT version FROM schema_migrations ORDER BY version',
   );
   return rows.map((row) => row.version);
@@ -37,7 +39,7 @@ async function appliedVersions(): Promise<number[]> {
 
 beforeEach(() => {
   db = new PgliteDb(new PGlite());
-  vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'info').mockImplementation(() => undefined);
 });
 
 afterEach(async () => {
@@ -76,7 +78,7 @@ describe('applyMigrations', () => {
 
   it('applies only the new migration to a database on an older version', async () => {
     await applyMigrations(db, [createNotes]);
-    const up = vi.spyOn(createNotes, 'up');
+    const up: MockInstance<Migration['up']> = vi.spyOn(createNotes, 'up');
 
     await applyMigrations(db, [createNotes, addText]);
 

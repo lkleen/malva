@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,7 +23,7 @@ function listen(
     const app: Express = express();
     app.use('/banks', createBanksRouter({ dataSource, directory }));
     const server: ReturnType<Express['listen']> = app.listen(0, (): void => {
-      const address = server.address();
+      const address: AddressInfo | string | null = server.address();
       if (address === null || typeof address === 'string') throw new Error('No port');
       resolve({ server, url: `http://localhost:${address.port}` });
     });

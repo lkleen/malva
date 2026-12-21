@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import type {
   BankConnection,
   BankConnectionPauseReason,
@@ -39,11 +40,9 @@ import {
 } from './user-transaction';
 
 /** Days fetched again before an account's newest booked transaction, for late bookings. */
-export const OVERLAP_DAYS = 10;
+export const OVERLAP_DAYS: number = 10;
 /** Runs kept per connection. */
-export const KEPT_RUNS = 50;
-
-const LOG_PREFIX = '[malva-backend]';
+export const KEPT_RUNS: number = 50;
 
 export interface SyncServiceDeps {
   readonly dataSource: DataSource;
@@ -274,7 +273,11 @@ export class SyncService {
    */
   async whileStopped<T>(target: SyncTarget, work: () => Promise<T>): Promise<T> {
     const key: string = runKey(target);
-    for (let run = this.active.get(key); run !== undefined; run = this.active.get(key)) {
+    for (
+      let run: ActiveRun | undefined = this.active.get(key);
+      run !== undefined;
+      run = this.active.get(key)
+    ) {
       this.deps.registry.cancel(key);
       await run.done;
     }
@@ -329,7 +332,7 @@ export class SyncService {
           return;
         }
         // The top level of a background run: the run row records the outcome already.
-        console.error(`${LOG_PREFIX} Sync run ${run.runId} could not be completed:`, error);
+        logger.error({ err: error, runId: run.runId }, 'Sync run could not be completed');
       })
       .finally((): void => {
         if (this.active.get(key) === run) this.active.delete(key);
@@ -455,7 +458,7 @@ export class SyncService {
         throw new Error(`Bank connection ${connectionId} was removed during the sync`);
       }
       const links: LinkedBankAccount[] = await repo.linkedAccounts(connectionId);
-      let newCount = 0;
+      let newCount: number = 0;
       for (const item of result.fetched) {
         const stillLinked: boolean = links.some(
           (link: LinkedBankAccount): boolean =>
@@ -480,7 +483,7 @@ export class SyncService {
   private async recordFailure(context: RunContext, error: unknown): Promise<void> {
     const { connectionId } = context.request;
     let status: SyncRunStatus = 'failed';
-    let errorCode = 'internal';
+    let errorCode: string = 'internal';
     let pause: BankConnectionPauseReason | null = null;
     if (error instanceof TanRequiredError) {
       status = 'tan-required';
@@ -491,10 +494,10 @@ export class SyncService {
       if (error.code === 'pin-rejected') pause = 'pin-rejected';
     }
     if (errorCode === 'internal') {
-      console.error(`${LOG_PREFIX} Sync run ${context.runId} failed:`, error);
+      logger.error({ err: error, runId: context.runId }, 'Sync run failed');
     } else {
       // Only the code: a bank's message may quote personal data.
-      console.log(`${LOG_PREFIX} Sync run ${context.runId} ended: ${errorCode}`);
+      logger.info({ runId: context.runId, code: errorCode }, 'Sync run ended');
     }
     if (pause !== null) await this.deps.bankConnections.setPaused(connectionId, pause);
     await this.deps.syncRuns.finish(context.runId, { status, newCount: 0, errorCode });

@@ -1,4 +1,5 @@
 import { createColumnAccessorProxyFactory, getRawRow } from './column-accessor-proxy';
+import type { ColumnAccessorProxyFactory } from './column-accessor-proxy';
 import type { DataTableColDef } from './data-table.model';
 
 interface Row {
@@ -17,8 +18,10 @@ describe('createColumnAccessorProxyFactory', () => {
     const columns: DataTableColDef<Row, unknown>[] = [
       { colId: 'id', headerKey: 'table.pageReport' },
     ];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ id: 42 });
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ id: 42 });
 
     expect(factory.getProxy(raw).id).toBe(42);
   });
@@ -31,9 +34,14 @@ describe('createColumnAccessorProxyFactory', () => {
         filterValueGetter: (r) => `filtered:${r.category ?? 'none'}`,
       },
     ];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ category: 'Groceries' });
-    const proxy = factory.getProxy(raw) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ category: 'Groceries' });
+    const proxy: Record<string, unknown> = factory.getProxy(raw) as unknown as Record<
+      string,
+      unknown
+    >;
 
     expect(proxy['category']).toBe('filtered:Groceries');
   });
@@ -42,11 +50,16 @@ describe('createColumnAccessorProxyFactory', () => {
     const columns: DataTableColDef<Row, unknown>[] = [
       { colId: 'datum', headerKey: 'table.pageReport', filter: 'date' },
     ];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ datum: '2026-03-15' });
-    const proxy = factory.getProxy(raw) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ datum: '2026-03-15' });
+    const proxy: Record<string, unknown> = factory.getProxy(raw) as unknown as Record<
+      string,
+      unknown
+    >;
 
-    const value = proxy['datum'];
+    const value: unknown = proxy['datum'];
     expect(value).toBeInstanceOf(Date);
     expect((value as Date).getFullYear()).toBe(2026);
     expect((value as Date).getMonth()).toBe(2);
@@ -57,9 +70,14 @@ describe('createColumnAccessorProxyFactory', () => {
     const columns: DataTableColDef<Row, unknown>[] = [
       { colId: 'amount', headerKey: 'table.pageReport', filter: 'numeric' },
     ];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ amount: 123.45 });
-    const proxy = factory.getProxy(raw) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ amount: 123.45 });
+    const proxy: Record<string, unknown> = factory.getProxy(raw) as unknown as Record<
+      string,
+      unknown
+    >;
 
     expect(proxy['amount']).toBe(123.45);
   });
@@ -73,9 +91,14 @@ describe('createColumnAccessorProxyFactory', () => {
         valueGetter: () => 'computed',
       },
     ];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ category: 'raw-value' });
-    const proxy = factory.getProxy(raw) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ category: 'raw-value' });
+    const proxy: Record<string, unknown> = factory.getProxy(raw) as unknown as Record<
+      string,
+      unknown
+    >;
 
     // filter: false means the column never answers this key through the proxy — the raw field
     // passes through untouched, regardless of what valueGetter would have computed for display.
@@ -84,17 +107,24 @@ describe('createColumnAccessorProxyFactory', () => {
 
   it('caches one proxy per raw row, so identity is stable across repeated calls', () => {
     const columns: DataTableColDef<Row, unknown>[] = [];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row();
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row();
 
     expect(factory.getProxy(raw)).toBe(factory.getProxy(raw));
   });
 
   it('reads columns live, so a column added after the first proxy is still honoured', () => {
     let columns: DataTableColDef<Row, unknown>[] = [];
-    const factory = createColumnAccessorProxyFactory<Row>(() => columns);
-    const raw = row({ category: 'Groceries' });
-    const proxy = factory.getProxy(raw) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => columns,
+    );
+    const raw: Row = row({ category: 'Groceries' });
+    const proxy: Record<string, unknown> = factory.getProxy(raw) as unknown as Record<
+      string,
+      unknown
+    >;
 
     expect(proxy['category']).toBe('Groceries');
 
@@ -105,8 +135,13 @@ describe('createColumnAccessorProxyFactory', () => {
   });
 
   it('throws on set, defineProperty and deleteProperty', () => {
-    const factory = createColumnAccessorProxyFactory<Row>(() => []);
-    const proxy = factory.getProxy(row()) as unknown as Record<string, unknown>;
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => [],
+    );
+    const proxy: Record<string, unknown> = factory.getProxy(row()) as unknown as Record<
+      string,
+      unknown
+    >;
 
     expect(() => {
       proxy['category'] = 'nope';
@@ -122,14 +157,16 @@ describe('createColumnAccessorProxyFactory', () => {
 
 describe('getRawRow', () => {
   it('unwraps a proxy back to the exact raw row object', () => {
-    const factory = createColumnAccessorProxyFactory<Row>(() => []);
-    const raw = row();
+    const factory: ColumnAccessorProxyFactory<Row> = createColumnAccessorProxyFactory<Row>(
+      () => [],
+    );
+    const raw: Row = row();
 
     expect(getRawRow(factory.getProxy(raw))).toBe(raw);
   });
 
   it('returns a plain (never-proxied) row unchanged', () => {
-    const raw = row();
+    const raw: Row = row();
 
     expect(getRawRow(raw)).toBe(raw);
   });

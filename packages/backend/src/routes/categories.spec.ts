@@ -1,3 +1,5 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -12,8 +14,8 @@ import { MissingReferenceError } from '../repositories/repository-errors';
 import type { MissingReference } from '../repositories/repository-errors';
 import type { CategoryRepository } from '../repositories/category';
 
-const createCategory = vi.fn<CategoryRepository['create']>();
-const updateCategory = vi.fn<CategoryRepository['update']>();
+const createCategory: Mock<CategoryRepository['create']> = vi.fn<CategoryRepository['create']>();
+const updateCategory: Mock<CategoryRepository['update']> = vi.fn<CategoryRepository['update']>();
 const categories: CategoryRepository = {
   list: vi.fn<CategoryRepository['list']>(),
   create: createCategory,
@@ -80,7 +82,7 @@ beforeAll(
       );
       /* eslint-enable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

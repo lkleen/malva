@@ -79,9 +79,10 @@ describe('ShellComponent', () => {
 
   function forceMode(mode: 'expanded' | 'rail' | 'mobile'): void {
     // Access the mode signal directly for testing
-    const component = fixture.componentInstance as unknown as {
-      mode: { set: (val: string) => void };
-    };
+    const component: { mode: { set: (val: string) => void } } =
+      fixture.componentInstance as unknown as {
+        mode: { set: (val: string) => void };
+      };
     component.mode.set(mode);
     fixture.detectChanges();
   }
@@ -96,7 +97,7 @@ describe('ShellComponent', () => {
     });
 
     it('renders navigation links in correct order', () => {
-      const links = navLinks();
+      const links: HTMLAnchorElement[] = navLinks();
       if (links.length > 0) {
         expect(links[0]?.getAttribute('href')).toMatch(/\/overview$/);
       }
@@ -104,7 +105,7 @@ describe('ShellComponent', () => {
 
     it('marks active link with aria-current', () => {
       // Initial state - no active link yet
-      const links = navLinks();
+      const links: HTMLAnchorElement[] = navLinks();
       expect(links.some((l) => l.getAttribute('aria-current') === 'page')).toBe(false);
     });
   });
@@ -127,14 +128,14 @@ describe('ShellComponent', () => {
     });
 
     it('renders menu button in mobile mode', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       expect(button).toBeTruthy();
       expect(button!.getAttribute('aria-label')).toBeTruthy();
       expect(button!.getAttribute('aria-expanded')).toBe('false');
     });
 
     it('opens drawer and keeps it open', async () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       expect(drawerElement()).toBeNull();
 
       button!.click();
@@ -150,14 +151,14 @@ describe('ShellComponent', () => {
     });
 
     it('renders navigation links in drawer', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
 
-      const drawer = drawerElement();
+      const drawer: HTMLElement | null = drawerElement();
       expect(drawer).toBeTruthy();
 
-      const drawerLinks = Array.from(
+      const drawerLinks: HTMLAnchorElement[] = Array.from(
         drawer!.querySelectorAll<HTMLAnchorElement>('.shell-drawer__nav-link'),
       );
       expect(drawerLinks.length).toBeGreaterThan(0);
@@ -165,7 +166,7 @@ describe('ShellComponent', () => {
     });
 
     it('closes drawer on NavigationEnd', async () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
       expect(drawerElement()).toBeTruthy();
@@ -179,7 +180,7 @@ describe('ShellComponent', () => {
     });
 
     it('closes drawer on Escape key', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
       expect(drawerElement()).toBeTruthy();
@@ -193,12 +194,12 @@ describe('ShellComponent', () => {
     });
 
     it('closes drawer on backdrop click', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
       expect(drawerElement()).toBeTruthy();
 
-      const backdrop = drawerBackdrop();
+      const backdrop: HTMLElement | null = drawerBackdrop();
       expect(backdrop).toBeTruthy();
       backdrop!.click();
       fixture.detectChanges();
@@ -207,7 +208,7 @@ describe('ShellComponent', () => {
     });
 
     it('returns focus to menu button when drawer closes on Escape', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
 
@@ -218,11 +219,11 @@ describe('ShellComponent', () => {
     });
 
     it('returns focus to menu button when drawer closes on backdrop click', () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
 
-      const backdrop = drawerBackdrop();
+      const backdrop: HTMLElement | null = drawerBackdrop();
       backdrop!.click();
       fixture.detectChanges();
 
@@ -230,7 +231,7 @@ describe('ShellComponent', () => {
     });
 
     it('returns focus to menu button when drawer closes on NavigationEnd', async () => {
-      const button = menuButton();
+      const button: HTMLButtonElement | null = menuButton();
       button!.click();
       fixture.detectChanges();
 

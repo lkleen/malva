@@ -48,7 +48,7 @@ export interface BankConnectionsRouterDeps {
 }
 
 /** How many runs `GET /:id/runs` lists. */
-export const RECENT_RUNS_LIMIT = 20;
+export const RECENT_RUNS_LIMIT: number = 20;
 
 const STATUS_OF: Readonly<Record<BankConnectionErrorCode, number>> = {
   'not-found': 404,
@@ -69,15 +69,20 @@ const STATUS_OF: Readonly<Record<BankConnectionErrorCode, number>> = {
   'fints-unavailable': 503,
 };
 
-const INTERVALS = ['off', '6h', 'daily', 'weekly'] as const;
-const ACCOUNT_TYPES = [
+const INTERVALS: readonly ['off', '6h', 'daily', 'weekly'] = [
+  'off',
+  '6h',
+  'daily',
+  'weekly',
+] as const;
+const ACCOUNT_TYPES: readonly [
   'checking',
   'savings',
   'credit_card',
   'securities',
   'loan',
   'other',
-] as const;
+] = ['checking', 'savings', 'credit_card', 'securities', 'loan', 'other'] as const;
 
 const SetupStartSchema: z.ZodType<BankConnectionSetupStartRequest> = z
   .object({
@@ -179,9 +184,15 @@ function sendError(res: Response, code: BankConnectionErrorCode): void {
 
 /** Parses `value` or throws `invalid`; the zod issues are dropped, they may quote the PIN. */
 function parse<T, Input = T>(schema: z.ZodType<T, z.ZodTypeDef, Input>, value: unknown): T {
-  const result = schema.safeParse(value);
+  const result: z.SafeParseReturnType<Input, T> = schema.safeParse(value);
   if (!result.success) throw new BankConnectionServiceError('invalid', 'The request is not valid');
   return result.data;
+}
+
+/** The signed-in user and the connection id from the route. */
+interface ConnectionTarget {
+  user: string;
+  connectionId: number;
 }
 
 /**
@@ -191,7 +202,7 @@ function parse<T, Input = T>(schema: z.ZodType<T, z.ZodTypeDef, Input>, value: u
  * echoing it. Every route but the list refuses the demo data (the services throw `demo-mode`).
  */
 export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** Runs `handler`; a known service error answers its status, anything else goes to `next`. */
   function route(handler: (req: Request, res: Response) => Promise<void> | void): RequestHandler {
@@ -206,7 +217,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
     };
   }
 
-  function target(req: Request): { user: string; connectionId: number } {
+  function target(req: Request): ConnectionTarget {
     return { user: currentUser(), connectionId: parse(IdSchema, req.params['id']) };
   }
 
@@ -270,7 +281,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   router.put(
     '/:id/settings',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       const request: BankConnectionSettingsRequest = parse(SettingsRequestSchema, req.body);
       const connection: BankConnection = await deps.connections.updateSettings(
         connectionTarget,
@@ -282,7 +293,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   router.put(
     '/:id/pin',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       await deps.connections.setPin(connectionTarget, parse(PinSchema, req.body));
       res.status(204).end();
     }),
@@ -303,7 +314,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   router.put(
     '/:id/accounts',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       await deps.connections.updateLinks(connectionTarget, parse(LinksSchema, req.body));
       res.status(204).end();
     }),
@@ -311,9 +322,9 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   router.post(
     '/:id/sync',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       const request: SyncNowRequest = parse(SyncNowSchema, req.body);
-      const started = await deps.sync.syncNow({
+      const started: Awaited<ReturnType<SyncService['syncNow']>> = await deps.sync.syncNow({
         ...connectionTarget,
         trigger: 'manual',
         ...(request.pin === undefined ? {} : { pin: request.pin }),
@@ -330,14 +341,14 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   router.post(
     '/:id/sync/tan',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       res.json(await deps.sync.answerTan(connectionTarget, parse(TanAnswerSchema, req.body)));
     }),
   );
   router.get(
     '/:id/runs',
     route(async (req: Request, res: Response): Promise<void> => {
-      const connectionTarget = target(req);
+      const connectionTarget: ConnectionTarget = target(req);
       if (deps.dataSource === 'demo') {
         throw new BankConnectionServiceError('demo-mode', 'The demo data has no bank connections');
       }

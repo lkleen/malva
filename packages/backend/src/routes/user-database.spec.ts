@@ -1,3 +1,4 @@
+import type { AddressInfo } from 'node:net';
 import { randomBytes } from 'node:crypto';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
@@ -23,9 +24,9 @@ interface HttpResponse {
   text: string;
 }
 
-const PASSWORD = 'db-pass-4711-secret';
-const STORED_PASSWORD = 'stored-pass-0815';
-const USER = 'alice';
+const PASSWORD: string = 'db-pass-4711-secret';
+const STORED_PASSWORD: string = 'stored-pass-0815';
+const USER: string = 'alice';
 
 const crypto: CredentialCrypto = new CredentialCrypto(randomBytes(32));
 const invalidate: Mock<(username: string) => void> = vi.fn();
@@ -93,7 +94,7 @@ beforeAll(
         res.status(500).json({ error: 'Internal Server Error' });
       });
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

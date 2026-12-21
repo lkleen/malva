@@ -7,7 +7,7 @@ import type { DemoDataset } from '../demo-dataset';
 import { generateDemoDataset } from './generate';
 
 /** Fixed, so every build of the same day produces the same file. */
-const DEMO_SEED = 20140101;
+const DEMO_SEED: number = 20140101;
 
 /** Today as `YYYY-MM-DD` in the local time zone of the build machine. */
 function localToday(): string {
@@ -32,6 +32,7 @@ function main(): void {
       return `${account.label}: ${rows}`;
     })
     .join(', ');
+  // eslint-disable-next-line no-console -- build script output, not an app log
   console.log(
     `Demo data up to ${dataset.generatedAt}: ${dataset.transactions.length} transactions (${counts}), ` +
       `${dataset.categories.length} categories, ${dataset.taxTags.length} tax tags, ` +

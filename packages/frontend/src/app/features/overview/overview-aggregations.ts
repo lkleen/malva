@@ -37,7 +37,7 @@ export type ExpenseEntry = CategoryExpense | UncategorisedExpense;
  * toward any total).
  */
 export function totalBalancesByCurrency(accounts: readonly AccountRow[]): CurrencyBalance[] {
-  const totals = new Map<string, number>();
+  const totals: Map<string, number> = new Map<string, number>();
   for (const account of accounts) {
     if (account.balance === null) continue;
     const current: number = totals.get(account.currency) ?? 0;
@@ -77,8 +77,8 @@ export function periodIncomeAndExpenses(
   options: PeriodSummaryOptions,
 ): PeriodSummary {
   const { assignment, categoriesById, range } = options;
-  let income = 0;
-  let expenses = 0;
+  let income: number = 0;
+  let expenses: number = 0;
   for (const t of transactions) {
     if (t.value_date < range.from || t.value_date > range.to) continue;
     const category: CategoryRow | null | undefined = assignment.byTransactionId.get(t.id);
@@ -109,8 +109,11 @@ export function topExpenseCategories(
   options: TopCategoriesOptions,
 ): ExpenseEntry[] {
   const { range, topN, categoriesById } = options;
-  const categoryTotals = new Map<number, { category: CategoryRow; amount: number }>();
-  let uncategorisedTotal = 0;
+  const categoryTotals: Map<number, { category: CategoryRow; amount: number }> = new Map<
+    number,
+    { category: CategoryRow; amount: number }
+  >();
+  let uncategorisedTotal: number = 0;
 
   for (const t of transactions) {
     if (t.value_date < range.from || t.value_date > range.to) continue;
@@ -121,7 +124,9 @@ export function topExpenseCategories(
       uncategorisedTotal += amount;
     } else {
       if (isSkippedInReports(category, categoriesById)) continue;
-      const existing = categoryTotals.get(category.id);
+      const existing: { category: CategoryRow; amount: number } | undefined = categoryTotals.get(
+        category.id,
+      );
       if (existing) {
         categoryTotals.set(category.id, { category, amount: existing.amount + amount });
       } else {

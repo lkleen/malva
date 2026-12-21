@@ -10,7 +10,7 @@ export interface UserContext {
   readonly database: Db | null;
 }
 
-const userContext = new AsyncLocalStorage<UserContext>();
+const userContext: AsyncLocalStorage<UserContext> = new AsyncLocalStorage<UserContext>();
 
 /**
  * Runs `fn` in a context where `currentUser()` and `getDb()` return the given user and database.
@@ -22,7 +22,7 @@ export function runWithUserContext<T>(context: UserContext, fn: () => T): T {
 
 /** The signed-in user of the current request; throws when called outside a user context. */
 export function currentUser(): string {
-  const context = userContext.getStore();
+  const context: UserContext | undefined = userContext.getStore();
   if (context === undefined) {
     throw new DatabaseNotConfiguredError('No user context available');
   }
@@ -31,7 +31,7 @@ export function currentUser(): string {
 
 /** The database of the current request; throws when called outside a user context. */
 export function getDb(): Db {
-  const context = userContext.getStore();
+  const context: UserContext | undefined = userContext.getStore();
   if (context === undefined || context.database === null) {
     throw new DatabaseNotConfiguredError('No database configured for this request');
   }
@@ -93,11 +93,11 @@ export class DatabaseNotConfiguredError extends Error {
 }
 
 /** PostgreSQL type OIDs we parse. */
-const OID_INT8 = 20;
-const OID_DATE = 1082;
-const OID_TIMESTAMP = 1114;
-const OID_TIMESTAMPTZ = 1184;
-const OID_NUMERIC = 1700;
+const OID_INT8: number = 20;
+const OID_DATE: number = 1082;
+const OID_TIMESTAMP: number = 1114;
+const OID_TIMESTAMPTZ: number = 1184;
+const OID_NUMERIC: number = 1700;
 
 /**
  * Type parsers for PostgreSQL results, applied to both `pg` and PGlite. Each gets the value in
@@ -134,7 +134,7 @@ const PGLITE_PARSERS: NonNullable<QueryOptions['parsers']> = Object.fromEntries(
   ]),
 );
 
-let savepointCounter = 0;
+let savepointCounter: number = 0;
 
 /** A unique savepoint name for a nested transaction. */
 function nextSavepoint(): string {

@@ -1,4 +1,10 @@
-import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http';
+import {
+  createServer,
+  request,
+  type ClientRequest,
+  type IncomingHttpHeaders,
+  type Server,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findFreePort, listenOnFreePort } from './ports';
@@ -17,10 +23,10 @@ afterEach(async () => {
 
 function send(port: number, headers: Record<string, string>, body: string): Promise<Reply> {
   return new Promise<Reply>((resolve, reject) => {
-    const req = request(
+    const req: ClientRequest = request(
       { host: '127.0.0.1', port, method: 'POST', agent: false, path: '/api/x?y=1', headers },
       (res) => {
-        let data = '';
+        let data: string = '';
         res.on('data', (c: Buffer) => (data += c.toString()));
         res.on('end', () =>
           resolve({ status: res.statusCode ?? 0, body: data, headers: res.headers }),
@@ -45,7 +51,7 @@ describe('createProxy', () => {
     const backend: Server = createServer((req, res) => {
       seen = req.headers;
       seenUrl = req.url;
-      let body = '';
+      let body: string = '';
       req.on('data', (c: Buffer) => (body += c.toString()));
       req.on('end', () => {
         res.writeHead(201, { 'x-test': 'ok' });
@@ -75,7 +81,7 @@ describe('createProxy', () => {
   });
 
   it('rejects foreign Host and Origin headers and strips CORS headers', async () => {
-    let hits = 0;
+    let hits: number = 0;
     const backend: Server = createServer((_req, res) => {
       hits++;
       res.writeHead(200, { 'access-control-allow-origin': '*', 'x-keep': '1' });

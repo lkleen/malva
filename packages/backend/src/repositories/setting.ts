@@ -1,4 +1,5 @@
 import { getDb } from '../db/database';
+import type { Db } from '../db/database';
 
 export interface SettingWrite {
   key: string;
@@ -21,10 +22,11 @@ export class PostgresSettingRepository implements SettingRepository {
    * (a legitimate "not set" state, not a failure). The value is already parsed from JSONB.
    */
   async get(key: string): Promise<unknown | undefined> {
-    const db = getDb();
-    const rows = await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key = $1`, [
-      key,
-    ]);
+    const db: Db = getDb();
+    const rows: { value: unknown }[] = await db.query<{ value: unknown }>(
+      `SELECT value FROM settings WHERE key = $1`,
+      [key],
+    );
     if (rows.length === 0) {
       return undefined;
     }
@@ -37,7 +39,7 @@ export class PostgresSettingRepository implements SettingRepository {
    * and prevents concurrent saves from creating duplicate rows. The value is stored as JSONB.
    */
   async put(params: SettingWrite): Promise<void> {
-    const db = getDb();
+    const db: Db = getDb();
     await db.execute(
       `INSERT INTO settings (key, value, updated_at)
        VALUES ($1, $2, now())
@@ -51,7 +53,7 @@ export class PostgresSettingRepository implements SettingRepository {
    * Delete a setting. Does nothing if the key doesn't exist.
    */
   async delete(key: string): Promise<void> {
-    const db = getDb();
+    const db: Db = getDb();
     await db.execute(`DELETE FROM settings WHERE key = $1`, [key]);
   }
 }

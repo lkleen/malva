@@ -3,7 +3,7 @@ import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { isSkippedInReports } from '../../../core/utils/category-report-flags';
 
 /** Id of the pseudo-node holding the transactions without a category. */
-export const UNASSIGNED_ID = 'c-none';
+export const UNASSIGNED_ID: string = 'c-none';
 
 export type CategoryReportRow =
   | {
@@ -34,11 +34,11 @@ export interface CategoryReportInput {
  * together with its transactions.
  */
 export function buildCategoryReport(input: CategoryReportInput): CategoryReportRow[] {
-  const byId = new Map<number, CategoryRow>(
+  const byId: Map<number, CategoryRow> = new Map<number, CategoryRow>(
     input.categories.map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
   );
 
-  const included = new Map<number, CategoryRow>();
+  const included: Map<number, CategoryRow> = new Map<number, CategoryRow>();
   const include = (category: CategoryRow): void => {
     let current: CategoryRow | undefined = category;
     while (current !== undefined && !included.has(current.id)) {
@@ -120,10 +120,10 @@ export interface TaxFilterParams {
  */
 export function filterReportByTaxSections(params: TaxFilterParams): CategoryReportRow[] {
   const { rows, keep } = params;
-  const byId = new Map<string, CategoryReportRow>(
+  const byId: Map<string, CategoryReportRow> = new Map<string, CategoryReportRow>(
     rows.map((row: CategoryReportRow): [string, CategoryReportRow] => [row.id, row]),
   );
-  const keptIds = new Set<string>();
+  const keptIds: Set<string> = new Set<string>();
   for (const row of rows) {
     if (row.kind !== 'transaction' || row.parentId === UNASSIGNED_ID) continue;
     const parent: CategoryReportRow | undefined = byId.get(row.parentId);

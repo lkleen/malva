@@ -6,7 +6,7 @@ import { isVisibleColumn } from './data-table.model';
 import type { DataTableColDef, DataTableOptions, DataTableTreeOptions } from './data-table.model';
 
 /** ag-Grid's `groupDefaultExpanded` default: every level starts expanded. */
-export const DEFAULT_GROUP_EXPANDED = -1;
+export const DEFAULT_GROUP_EXPANDED: number = -1;
 
 /** What `toTreeNodes` needs: the tree keys, how to represent a row as node data, and how many
  *  levels start expanded (see `DataTableTreeData.groupDefaultExpanded`). */
@@ -37,7 +37,7 @@ export function isExpandedAtDepth(groupDefaultExpanded: number, depth: number): 
 export function indexTreeNodes<Data>(
   roots: readonly TreeNode<Data>[],
 ): Map<string, TreeNode<Data>> {
-  const index = new Map<string, TreeNode<Data>>();
+  const index: Map<string, TreeNode<Data>> = new Map<string, TreeNode<Data>>();
   const visit = (node: TreeNode<Data>): void => {
     if (node.key === undefined) throw new Error('data-table: tree node without key');
     index.set(node.key, node);
@@ -65,7 +65,7 @@ export function toTreeNodes<Row, Data>(
   config: TreeNodesConfig<Row, Data>,
 ): TreeNode<Data>[] {
   const toNode = (branch: TreeBranch<Row>, depth: number): TreeNode<Data> => {
-    const key = String(config.getId(branch.row));
+    const key: string = String(config.getId(branch.row));
     const data: Data = config.getData(branch.row);
     const children: TreeNode<Data>[] = branch.children.map((child: TreeBranch<Row>) =>
       toNode(child, depth + 1),
@@ -181,7 +181,7 @@ export function computeTreeAggregates<Row>(
   const aggColumns: DataTableColDef<Row, unknown>[] = columns.filter(
     (column: DataTableColDef<Row, unknown>) => column.aggFunc === 'sum',
   );
-  const result = new Map<Row, ReadonlyMap<string, number>>();
+  const result: Map<Row, ReadonlyMap<string, number>> = new Map<Row, ReadonlyMap<string, number>>();
   if (aggColumns.length === 0) return result;
 
   const leafValue = (column: DataTableColDef<Row, unknown>, raw: Row): number => {
@@ -197,7 +197,7 @@ export function computeTreeAggregates<Row>(
 
   const visit = (node: TreeNode<Row>): ReadonlyMap<string, number> => {
     const raw: Row = getRawRow(requireNodeData(node));
-    const sums = new Map<string, number>();
+    const sums: Map<string, number> = new Map<string, number>();
     if (!node.children || node.children.length === 0) {
       for (const column of aggColumns) sums.set(column.colId, leafValue(column, raw));
       return sums;

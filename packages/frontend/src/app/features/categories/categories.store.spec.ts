@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
@@ -106,7 +110,7 @@ describe('CategoriesStore', () => {
 
     store.saveCategory(save).subscribe();
 
-    const req = httpMock.expectOne('/api/categories/2');
+    const req: TestRequest = httpMock.expectOne('/api/categories/2');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({
       expected: { ...fields, name: 'Old' },

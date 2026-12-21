@@ -9,7 +9,7 @@ import { provideRouter } from '@angular/router';
 import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from './date-preset.service';
 
-const URL = '/api/settings/date-presets';
+const URL: string = '/api/settings/date-presets';
 
 function relative(unit: 'day' | 'month', offset: number, count: number): DatePreset {
   return { id: `${unit}${offset}${count}`, name: null, kind: 'relative', unit, offset, count };

@@ -164,7 +164,7 @@ class FakeSession implements FintsSession {
     const prompt: TanPrompt = this.init.params.prompt;
     try {
       if (tan.challenge.kind === 'decoupled') {
-        for (let poll = 0; poll < (tan.polls ?? 1); poll += 1) {
+        for (let poll: number = 0; poll < (tan.polls ?? 1); poll += 1) {
           await prompt.request(tan.challenge);
         }
         return;

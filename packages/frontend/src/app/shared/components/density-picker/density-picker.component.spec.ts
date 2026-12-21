@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import type { TestRequest } from '@angular/common/http/testing';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
@@ -61,7 +62,7 @@ describe('DensityPickerComponent', () => {
     if (!target) throw new Error('spacious radio missing');
     target.click();
 
-    const req = httpMock.expectOne('/api/settings/table-densities');
+    const req: TestRequest = httpMock.expectOne('/api/settings/table-densities');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ categories: 'spacious' });
     req.flush(null, { status: 204, statusText: 'No Content' });

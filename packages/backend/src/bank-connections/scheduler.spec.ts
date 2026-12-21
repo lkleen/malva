@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
 import { currentUser } from '../db/database';
 import type { Db } from '../db/database';
 import type { UserDatabaseLookup } from '../db/user-databases';
 import type { StartedSinceQuery } from '../repositories/sync-run';
+import type { ConnectionTarget } from './connection-service';
 import { BankConnectionServiceError } from './bank-connection-error';
 import { MAX_SCHEDULED_RUNS, SyncScheduler, isDue, startSyncScheduler } from './scheduler';
 import type { SyncSchedulerDeps } from './scheduler';
@@ -124,8 +126,8 @@ describe('SyncScheduler', () => {
 
   it('runs the due connections of each user in that user context, one after another', async () => {
     const calls: string[] = [];
-    const runScheduled = vi.fn(
-      async (target: { user: string; connectionId: number }): Promise<void> => {
+    const runScheduled: Mock<(target: ConnectionTarget) => Promise<void>> = vi.fn(
+      async (target: ConnectionTarget): Promise<void> => {
         calls.push(`${currentUser()}=${target.user}:${target.connectionId}`);
         if (target.connectionId === 1) {
           throw new BankConnectionServiceError('busy', 'running');
@@ -140,8 +142,8 @@ describe('SyncScheduler', () => {
   });
 
   it('never overlaps ticks', async () => {
-    const held = gate();
-    const runScheduled = vi.fn((): Promise<void> => held.promise);
+    const held: ReturnType<typeof gate> = gate();
+    const runScheduled: Mock<() => Promise<void>> = vi.fn((): Promise<void> => held.promise);
     const scheduler: SyncScheduler = new SyncScheduler(
       deps({
         users: {
@@ -166,7 +168,9 @@ describe('SyncScheduler', () => {
 
   it('ticks every minute once started, and stops', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const listUsersWithDatabase = vi.fn(async (): Promise<string[]> => []);
+    const listUsersWithDatabase: Mock<() => Promise<string[]>> = vi.fn(
+      async (): Promise<string[]> => [],
+    );
     const scheduler: SyncScheduler = new SyncScheduler(
       deps({ users: { listUsersWithDatabase, acquire: deps({}).users.acquire } }),
     );

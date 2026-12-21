@@ -48,15 +48,15 @@ type LibFints = typeof import('lib-fints', { with: { 'resolution-mode': 'import'
 type TanMethod = FinTSConfig['availableTanMethods'][number];
 
 /** Status poll delay for a decoupled TAN when the bank states none. */
-const DEFAULT_DECOUPLED_POLL_SECONDS = 5;
+const DEFAULT_DECOUPLED_POLL_SECONDS: number = 5;
 /** Never poll a bank faster than this, whatever it states. */
-const MIN_DECOUPLED_POLL_SECONDS = 2;
+const MIN_DECOUPLED_POLL_SECONDS: number = 2;
 /** FinTS allows at most 5 characters for the product version. */
-const MAX_PRODUCT_VERSION_LENGTH = 5;
+const MAX_PRODUCT_VERSION_LENGTH: number = 5;
 /** `TanMediaRequirement.Required` of lib-fints (a runtime enum, not importable here). */
-const TAN_MEDIA_REQUIRED = 2;
+const TAN_MEDIA_REQUIRED: number = 2;
 /** The business transaction whose BPD parameters (HITANS) describe the TAN methods. */
-const TAN_TRANSACTION = 'HKTAN';
+const TAN_TRANSACTION: string = 'HKTAN';
 
 /** Bank return codes for a wrong PIN ("PIN falsch", "Anmeldename oder PIN falsch"). */
 const PIN_REJECTED_CODES: ReadonlySet<number> = new Set([9931, 9942]);
@@ -64,8 +64,8 @@ const PIN_REJECTED_CODES: ReadonlySet<number> = new Set([9931, 9942]);
 const LOGIN_REJECTED_CODES: ReadonlySet<number> = new Set([3938, 9930, 9938]);
 
 /** chipTAN methods with an optical flicker code or a USB reader, which Malva cannot show. */
-const UNSUPPORTED_ZKA_METHOD = /^HHD(OPT|USB)/i;
-const UNSUPPORTED_METHOD_NAME = /optisch|optic|flicker|usb/i;
+const UNSUPPORTED_ZKA_METHOD: RegExp = /^HHD(OPT|USB)/i;
+const UNSUPPORTED_METHOD_NAME: RegExp = /optisch|optic|flicker|usb/i;
 
 const KIND_BY_ACCOUNT_TYPE: Readonly<Record<`${AccountType}`, BankAccountKind>> = {
   CheckingAccount: 'checking',
@@ -653,7 +653,7 @@ class LibFintsSession implements FintsSession {
   private async exchange<T extends ClientResponse>(calls: Exchange<T>): Promise<T> {
     const tans: string[] = [];
     let response: T = await this.call(calls.start, tans);
-    let polls = 0;
+    let polls: number = 0;
     while (response.requiresTan) {
       const tanReference: string | undefined = response.tanReference;
       if (tanReference === undefined) {
@@ -674,7 +674,7 @@ class LibFintsSession implements FintsSession {
     }
     this.params.prompt.settled();
     if (!response.success) {
-      const message = `The bank refused ${calls.subject}: ${describeAnswers(response.bankAnswers)}`;
+      const message: string = `The bank refused ${calls.subject}: ${describeAnswers(response.bankAnswers)}`;
       throw new FintsError(refusalCode(response.bankAnswers), this.redact(message, tans));
     }
     return response;

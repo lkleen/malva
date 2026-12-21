@@ -9,15 +9,15 @@ import type { TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import { TaxTagCodeSchema } from '../tax/tax-section-schema';
 
 /** `categories.name`, `account_category` are `TEXT`, limited here for sanity. */
-const TEXT_MAX_LENGTH = 255;
+const TEXT_MAX_LENGTH: number = 255;
 /** `categories.number` is `TEXT`, limited to 16 for consistency with existing data. */
-const NUMBER_MAX_LENGTH = 16;
+const NUMBER_MAX_LENGTH: number = 16;
 /** `categories.color` is `TEXT CHECK (color ~ '^#[0-9a-f]{6}$')` — lowercase hex. */
-const COLOR_PATTERN = /^#[0-9a-f]{6}$/;
+const COLOR_PATTERN: RegExp = /^#[0-9a-f]{6}$/;
 /** `categories.pattern` is `TEXT`, limited here for sanity. */
-const PATTERN_MAX_LENGTH = 65_535;
+const PATTERN_MAX_LENGTH: number = 65_535;
 /** `categories.comment` is `TEXT`, limited here for sanity. */
-const COMMENT_MAX_LENGTH = 16_383;
+const COMMENT_MAX_LENGTH: number = 16_383;
 
 const CategoryKindSchema: z.ZodType<CategoryKind | null> = z.enum(['expense', 'income']).nullable();
 

@@ -8,6 +8,8 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { PendingChallenge } from '../fints/fints-session';
 import { BankConnectionServiceError } from './bank-connection-error';
 import { ConnectionService } from './connection-service';
+import type { ConnectionTarget } from './connection-service';
+import type { EncryptedSecret } from '../db/credential-crypto';
 import {
   CHECKING_KEY,
   DEPOT_KEY,
@@ -21,6 +23,9 @@ import {
 } from './testing/fixtures';
 import type { Harness } from './testing/fixtures';
 
+type Gate = ReturnType<typeof gate>;
+type SeededConnection = Awaited<ReturnType<typeof seedConnection>>;
+
 const OFF: BankConnectionSettings = { sync_interval: 'off', tan_method: '902', tan_medium: null };
 
 async function expectCode(action: () => Promise<unknown>, code: string): Promise<void> {
@@ -33,7 +38,7 @@ describe('ConnectionService', () => {
   it('serves TAN methods and account proposals from the stored banking information', async () => {
     const harness: Harness = await createHarness(bankScript());
     const { connectionId, checkingId, visaId } = await seedConnection(harness);
-    const target = { user: USER, connectionId };
+    const target: ConnectionTarget = { user: USER, connectionId };
 
     expect(
       (await harness.run(() => harness.connections.tanMethods(target))).map((method) => method.id),
@@ -54,8 +59,8 @@ describe('ConnectionService', () => {
 
   it('updates settings, answering conflict, pin-required and unsupported-tan-method', async () => {
     const harness: Harness = await createHarness(bankScript());
-    const withPin = await seedConnection(harness);
-    const withoutPin = await seedConnection(harness, { pin: false });
+    const withPin: SeededConnection = await seedConnection(harness);
+    const withoutPin: SeededConnection = await seedConnection(harness, { pin: false });
     const update = (connectionId: number, next: BankConnectionSettings, expected = OFF) =>
       harness.run(() =>
         harness.connections.updateSettings({ user: USER, connectionId }, { expected, next }),
@@ -86,7 +91,7 @@ describe('ConnectionService', () => {
   it('stores a new PIN (lifting pin-rejected) and forgets it (automatic sync off)', async () => {
     const harness: Harness = await createHarness(bankScript());
     const { connectionId } = await seedConnection(harness, { pin: false });
-    const target = { user: USER, connectionId };
+    const target: ConnectionTarget = { user: USER, connectionId };
     await harness.run(() => harness.bankConnections.setPaused(connectionId, 'pin-rejected'));
 
     await harness.run(() => harness.connections.setPin(target, { pin: '99999' }));
@@ -95,7 +100,9 @@ describe('ConnectionService', () => {
       has_pin: true,
       paused_reason: null,
     });
-    const secret = await harness.run(() => harness.bankConnections.getPin(connectionId));
+    const secret: EncryptedSecret | null = await harness.run(() =>
+      harness.bankConnections.getPin(connectionId),
+    );
     expect(secret === null ? null : harness.crypto.decrypt(secret)).toBe('99999');
 
     await harness.run(() =>
@@ -112,12 +119,12 @@ describe('ConnectionService', () => {
   });
 
   it('replaces the links, and refuses while a sync runs', async () => {
-    const held = gate();
+    const held: Gate = gate();
     const harness: Harness = await createHarness(
       bankScript({ gates: { getStatements: held.promise } }),
     );
     const { connectionId, checkingId, visaId } = await seedConnection(harness);
-    const target = { user: USER, connectionId };
+    const target: ConnectionTarget = { user: USER, connectionId };
 
     await harness.run(() =>
       harness.connections.updateLinks(target, {
@@ -129,7 +136,7 @@ describe('ConnectionService', () => {
       }),
     );
     const accounts: AccountRow[] = await harness.run(() => harness.accounts.list());
-    const linked = accounts
+    const linked: (string | null)[][] = accounts
       .filter((row) => row.bank_connection_id === connectionId)
       .map((row) => [row.label, row.bank_subaccount, row.type]);
     expect(linked).toEqual([
@@ -162,7 +169,7 @@ describe('ConnectionService', () => {
       bankScript({ tans: { getStatements: { challenge } } }),
     );
     const { connectionId, checkingId } = await seedConnection(harness);
-    const target = { user: USER, connectionId };
+    const target: ConnectionTarget = { user: USER, connectionId };
     await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
     await vi.waitFor(() =>
       expect(harness.registry.challenge(`${USER}:run:${connectionId}`)).not.toBeNull(),

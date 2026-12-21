@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import {
   request,
   createServer,
+  type ClientRequest,
   type IncomingHttpHeaders,
   type IncomingMessage,
   type Server,
@@ -44,7 +45,7 @@ export function createProxy(params: ProxyParams): Server {
     headers[USER_HEADER.toLowerCase()] = LOCAL_USER;
     headers[SECRET_HEADER.toLowerCase()] = params.secret;
 
-    const upstream = request(
+    const upstream: ClientRequest = request(
       {
         host: '127.0.0.1',
         port: params.backendPort,

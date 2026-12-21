@@ -36,8 +36,8 @@ export interface CompiledCategory {
   readonly terms: readonly string[];
 }
 
-const WHITESPACE = /\s/g;
-const UNESCAPED_COMMA = /(?<!\\),/;
+const WHITESPACE: RegExp = /\s/g;
+const UNESCAPED_COMMA: RegExp = /(?<!\\),/;
 
 function trimmed(value: string | null): string {
   return (value ?? '').trim();
@@ -140,7 +140,7 @@ function termValues(f: Fields): readonly string[] {
 }
 
 function termsMatch(terms: readonly string[], values: readonly string[], id: number): boolean {
-  const idText = String(id);
+  const idText: string = String(id);
   return terms.some(
     (term: string) => term === idText || values.some((value: string) => value.includes(term)),
   );
@@ -191,10 +191,10 @@ export function assignCategories(input: CategoryAssignmentInput): CategoryAssign
       compiled.push(result);
     }
   }
-  const categoriesById = new Map<number, CategoryRow>(
+  const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>(
     input.categories.map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
   );
-  const byTransactionId = new Map<number, CategoryRow | null>();
+  const byTransactionId: Map<number, CategoryRow | null> = new Map<number, CategoryRow | null>();
 
   for (const t of input.transactions) {
     if (t.category_id !== null) {

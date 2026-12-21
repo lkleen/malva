@@ -1,6 +1,10 @@
 import { registerLocaleData } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import localeDe from '@angular/common/locales/de';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
@@ -35,7 +39,9 @@ interface Loaded {
 
 // Column order in the `#body` template (after the leading checkbox cell) — used to pick a cell out
 // of a row by index rather than by a DOM hook the implementation doesn't have.
-const COL = {
+const COL: Readonly<
+  Record<'value_date' | 'amount' | 'balance' | 'purpose' | 'booking_date', number>
+> = {
   value_date: 1,
   amount: 2,
   balance: 3,
@@ -150,7 +156,7 @@ describe('TransactionsListComponent', () => {
     });
 
     expect(bodyRows().length).toBe(1);
-    const text = root.textContent ?? '';
+    const text: string = root.textContent ?? '';
     expect(text).toContain('Supermarket');
     expect(text).toContain('Direct debit');
     expect(text).toContain('Weekly shop');
@@ -177,7 +183,7 @@ describe('TransactionsListComponent', () => {
   it('shows a dash in the columns a transaction has no value for', async () => {
     await load({ items: [transaction({ counterparty_name: null, purpose: null })] });
 
-    const dashes = Array.from(root.querySelectorAll('tbody td')).filter(
+    const dashes: Element[] = Array.from(root.querySelectorAll('tbody td')).filter(
       (cell) => cell.textContent?.trim() === '—',
     );
     // The four account columns (account unknown here) and every text column without a value fall
@@ -191,13 +197,13 @@ describe('TransactionsListComponent', () => {
 
     // ag-Grid's `autoSizeStrategy` has no PrimeNG equivalent; column sizing is now just the
     // `[tableStyle]` hint plus the browser's own table auto-layout.
-    const table = root.querySelector<HTMLTableElement>('table');
+    const table: HTMLTableElement | null = root.querySelector<HTMLTableElement>('table');
     if (!table) throw new Error('table not rendered');
     expect(table.style.minWidth).toBeTruthy();
     // fitCellContents strategy sets the table to max-content width for single-line cells.
     expect(table.style.width).toBe('max-content');
 
-    const headerCells = Array.from(root.querySelectorAll('thead tr:first-child th'));
+    const headerCells: Element[] = Array.from(root.querySelectorAll('thead tr:first-child th'));
     expect(headerCells.length).toBe(19);
     for (const cell of headerCells) {
       expect((cell as HTMLElement).style.width).toBe('');
@@ -216,9 +222,11 @@ describe('TransactionsListComponent', () => {
     TestBed.inject(LocaleService).locale.set('de');
     await load({ items: [transaction({ counterparty_name: 'Supermarkt', amount: -1234.5 })] });
 
-    const text = root.textContent ?? '';
+    const text: string = root.textContent ?? '';
     expect(text).toContain('-1.234,50');
-    const headers = Array.from(root.querySelectorAll('thead tr:first-child th')).map(headerLabel);
+    const headers: string[] = Array.from(root.querySelectorAll('thead tr:first-child th')).map(
+      headerLabel,
+    );
     expect(headers).toEqual([
       '',
       'Valuta',
@@ -243,7 +251,7 @@ describe('TransactionsListComponent', () => {
     // The old German pager showed a visible "Seitengröße:" label; PrimeNG's rows-per-page
     // dropdown is ARIA-labelled only, so that exact string no longer appears anywhere — the
     // report line is the one localised, visible pager string left to assert.
-    const report = root.querySelector('.p-paginator-current')?.textContent ?? '';
+    const report: string = root.querySelector('.p-paginator-current')?.textContent ?? '';
     expect(report.replace(/\s+/g, ' ').trim()).toBe('1 bis 1 von 1');
     expect(root.querySelectorAll('.p-datatable-filter').length).toBeGreaterThan(0);
   });
@@ -255,14 +263,16 @@ describe('TransactionsListComponent', () => {
     await load({ items });
 
     expect(bodyRows().length).toBe(20);
-    const report = root.querySelector('.p-paginator-current')?.textContent ?? '';
+    const report: string = root.querySelector('.p-paginator-current')?.textContent ?? '';
     expect(report.replace(/\s+/g, ' ').trim()).toBe('1 to 20 of 45');
   });
 
   it('gives a negative balance the same theme-driven amount styling as the amount', async () => {
     await load({ items: [transaction({ amount: -5, balance: -101.95 })] });
 
-    const cells = root.querySelectorAll('.data-table__col--end app-transaction-amount-cell');
+    const cells: NodeListOf<Element> = root.querySelectorAll(
+      '.data-table__col--end app-transaction-amount-cell',
+    );
     expect(cells.length).toBe(2);
     for (const cell of Array.from(cells)) {
       expect(cell.classList).toContain('transaction-table__amount--negative');
@@ -294,9 +304,9 @@ describe('TransactionsListComponent', () => {
     // data, not markup authored per column) rather than the old template's static
     // `pSortableColumn="betrag"` attribute, so it isn't reflected onto the DOM element for an
     // attribute selector to find; the amount column's known header position stands in for it.
-    const header = Array.from(root.querySelectorAll<HTMLElement>('thead tr:first-child th'))[
-      COL.amount
-    ];
+    const header: HTMLElement = Array.from(
+      root.querySelectorAll<HTMLElement>('thead tr:first-child th'),
+    )[COL.amount];
     if (!header) throw new Error('amount column header not rendered');
     header.click();
     await settle();
@@ -315,7 +325,7 @@ describe('TransactionsListComponent', () => {
       ],
     });
 
-    const dateInput = root.querySelector<HTMLInputElement>(
+    const dateInput: HTMLInputElement | null = root.querySelector<HTMLInputElement>(
       `thead tr:nth-child(2) th:nth-child(${COL.booking_date + 1}) input`,
     );
     if (!dateInput) throw new Error('date filter input not rendered');
@@ -498,7 +508,7 @@ describe('TransactionsListComponent', () => {
       if (!food) throw new Error('category row not rendered');
       food.click();
       await settle();
-      const request = httpMock.expectOne({
+      const request: TestRequest = httpMock.expectOne({
         method: 'POST',
         url: '/api/transactions/assign-category',
       });
@@ -525,7 +535,7 @@ describe('TransactionsListComponent', () => {
   it('keeps zebra striping enabled for greenbar', async () => {
     await load({ items: [transaction()] });
 
-    const table = root.querySelector('.data-table');
+    const table: Element | null = root.querySelector('.data-table');
     expect(table?.classList).toContain('p-datatable-striped');
   });
 });

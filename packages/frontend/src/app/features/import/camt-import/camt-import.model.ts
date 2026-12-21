@@ -3,7 +3,7 @@ import type { StatementImportError } from '@malva/shared/contracts/statements';
 import type { TranslationKey } from '../../../core/models/translation.model';
 
 /** The most files one import takes (the backend limit). */
-export const CAMT_MAX_FILES = 20;
+export const CAMT_MAX_FILES: number = 20;
 
 const CAMT_ERRORS: readonly StatementImportError['error'][] = [
   'invalid-xml',

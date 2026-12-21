@@ -7,7 +7,7 @@ import type { Config } from '../config/config';
  * intentionally NOT configurable — see docs/architecture.md#authentication. Only the secret's
  * *value* comes from config (`INTERNAL_PROXY_SECRET`).
  */
-export const INTERNAL_AUTH_SECRET_HEADER = 'x-internal-auth-secret';
+export const INTERNAL_AUTH_SECRET_HEADER: string = 'x-internal-auth-secret';
 
 function headerValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -18,8 +18,8 @@ function headerValue(value: string | string[] | undefined): string | undefined {
  * mismatched-length secret takes the same time as a same-length one.
  */
 function secretsMatch(provided: string, expected: string): boolean {
-  const providedBuffer = Buffer.from(provided);
-  const expectedBuffer = Buffer.from(expected);
+  const providedBuffer: Buffer<ArrayBuffer> = Buffer.from(provided);
+  const expectedBuffer: Buffer<ArrayBuffer> = Buffer.from(expected);
 
   if (providedBuffer.length !== expectedBuffer.length) {
     // Compare the provided buffer against itself so a length mismatch takes roughly the same
@@ -43,11 +43,11 @@ function secretsMatch(provided: string, expected: string): boolean {
  * There is no environment flag anywhere in this function that skips or weakens these checks.
  */
 export function createAuthMiddleware(config: Config) {
-  const identityHeaderName = config.AUTH_HEADER_USER.toLowerCase();
+  const identityHeaderName: string = config.AUTH_HEADER_USER.toLowerCase();
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    const identity = headerValue(req.headers[identityHeaderName]);
-    const secret = headerValue(req.headers[INTERNAL_AUTH_SECRET_HEADER]);
+    const identity: string | undefined = headerValue(req.headers[identityHeaderName]);
+    const secret: string | undefined = headerValue(req.headers[INTERNAL_AUTH_SECRET_HEADER]);
 
     if (identity === undefined || secret === undefined) {
       res.status(401).json({ error: 'Unauthorized' });

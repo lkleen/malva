@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { FintsBankAccount } from '../fints/fints-session';
+import type { BankAccountProposal } from '@malva/shared/contracts/bank-connections';
 import {
   bankAccountKey,
   buildProposals,
@@ -45,7 +46,7 @@ describe('account proposals', () => {
   });
 
   it('matches by link, then IBAN, then account number, each Malva account once', () => {
-    const proposals = buildProposals({
+    const proposals: BankAccountProposal[] = buildProposals({
       accounts: [CHECKING, VISA, VISA, DEPOT],
       malvaAccounts: [
         // Same number as checking and Depot, no IBAN: taken by the Depot, since checking's IBAN wins.
@@ -71,7 +72,7 @@ describe('account proposals', () => {
   });
 
   it('never proposes an account linked to another connection', () => {
-    const proposals = buildProposals({
+    const proposals: BankAccountProposal[] = buildProposals({
       accounts: [CHECKING],
       malvaAccounts: [
         malva(1, { bank_connection_id: 3, bank_account_number: '1234567', bank_subaccount: '00' }),

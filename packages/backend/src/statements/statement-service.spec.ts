@@ -14,7 +14,7 @@ import type { ParsedStatement } from './statement';
 import { StatementService } from './statement-service';
 import { entry, statement, TEST_IBAN } from './testing/parsed-statements';
 
-const USER = 'alice';
+const USER: string = 'alice';
 
 let db: Db;
 /** What the fake parser returns per file name. */

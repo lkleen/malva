@@ -29,7 +29,7 @@ import {
 
 import { assignCategories, type CategoryAssignment } from '../../core/utils/category-matching';
 
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS: number = 300;
 
 /**
  * State shared by the transaction views (tabs): the data, loaded once when the shell is created,

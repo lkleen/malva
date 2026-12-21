@@ -35,7 +35,7 @@ export interface DateRangePresetItem {
   readonly dates: string;
 }
 
-let nextId = 0;
+let nextId: number = 0;
 
 /**
  * Period picker for a ribbon band (renders the groups preset, range and step): a preset dropdown (CDK menu, same vocabulary as the user menu) plus From/To date

@@ -78,7 +78,9 @@ describe('PostgresAccountRepository', () => {
         type: null,
       });
 
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(accounts).toHaveLength(4);
       // Order: label (Checking, Checking by id, Savings), then nulls
@@ -89,7 +91,7 @@ describe('PostgresAccountRepository', () => {
     });
 
     it('returns all columns in AccountRow order', async () => {
-      const id = await seedAccount(db, {
+      const id: number = await seedAccount(db, {
         holder_name: 'Charlie',
         label: 'Main',
         account_number: '2222',
@@ -105,7 +107,9 @@ describe('PostgresAccountRepository', () => {
         type: null,
       });
 
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(accounts[0]).toEqual({
         id,
@@ -142,14 +146,18 @@ describe('PostgresAccountRepository', () => {
         type: null,
       });
 
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(accounts[0]!.balance).toBe(999.99);
       expect(typeof accounts[0]!.balance).toBe('number');
     });
 
     it('returns an empty array when no accounts exist', async () => {
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(accounts).toEqual([]);
     });
@@ -174,29 +182,33 @@ describe('PostgresAccountRepository', () => {
     it('sets the type while the account still holds the expected one', async () => {
       const id: number = await seedAccount(db, fields);
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.updateType(id, { expected: null, next: 'checking' }),
       );
 
       expect(result).toBe('updated');
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
       expect(accounts[0]!.type).toBe('checking');
     });
 
     it('answers conflict when the type changed meanwhile, and leaves it', async () => {
       const id: number = await seedAccount(db, { ...fields, type: 'savings' });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.updateType(id, { expected: null, next: 'checking' }),
       );
 
       expect(result).toBe('conflict');
-      const accounts = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const accounts: AccountRow[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
       expect(accounts[0]!.type).toBe('savings');
     });
 
     it('answers not-found for an unknown account', async () => {
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.updateType(999, { expected: null, next: 'loan' }),
       );
 

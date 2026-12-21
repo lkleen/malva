@@ -23,7 +23,7 @@ import {
 } from '../../../../core/utils/date-range';
 import { DATE_PRESET_LIMITS } from '../date-preset-limits';
 
-const MIN_AGO = 0;
+const MIN_AGO: number = 0;
 
 type PresetKind = DatePreset['kind'];
 type EditorError = 'nameLength' | 'count' | 'ago' | 'from' | 'to' | 'order';
@@ -38,7 +38,7 @@ interface EditorValue {
   to: string;
 }
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE: RegExp = /^\d{4}-\d{2}-\d{2}$/;
 
 function isWholeNumberIn(value: number | null, min: number, max: number): value is number {
   return value !== null && Number.isInteger(value) && value >= min && value <= max;

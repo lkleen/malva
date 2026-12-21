@@ -15,7 +15,7 @@ export function isSkippedInReports(
   category: CategoryRow,
   categoriesById: ReadonlyMap<number, CategoryRow>,
 ): boolean {
-  const skipped = new Map<number, boolean>();
+  const skipped: Map<number, boolean> = new Map<number, boolean>();
 
   const check = (cat: CategoryRow, seen: ReadonlySet<number> = new Set()): boolean => {
     const known: boolean | undefined = skipped.get(cat.id);

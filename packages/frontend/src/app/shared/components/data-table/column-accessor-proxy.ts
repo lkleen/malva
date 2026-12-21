@@ -55,7 +55,7 @@ export interface ColumnAccessorProxyFactory<Row extends object> {
 export function createColumnAccessorProxyFactory<Row extends object>(
   getColumns: () => readonly DataTableColDef<Row, unknown>[],
 ): ColumnAccessorProxyFactory<Row> {
-  const cache = new WeakMap<Row, Row>();
+  const cache: WeakMap<Row, Row> = new WeakMap<Row, Row>();
 
   function findFilterableColumn(colId: string): DataTableColDef<Row, unknown> | undefined {
     return getColumns().find((column) => column.colId === colId && column.filter !== false);
@@ -63,7 +63,8 @@ export function createColumnAccessorProxyFactory<Row extends object>(
 
   function resolveFilterValueGetter(column: DataTableColDef<Row, unknown>): (row: Row) => unknown {
     if (column.filterValueGetter) return column.filterValueGetter;
-    const valueGetter = column.valueGetter ?? defaultValueGetter<Row>(column.colId);
+    const valueGetter: (row: Row) => unknown =
+      column.valueGetter ?? defaultValueGetter<Row>(column.colId);
     const filterType: DataTableFilterType =
       column.filter === false ? 'text' : (column.filter ?? 'text');
     return (row: Row): unknown => defaultFilterValueGetter(filterType, valueGetter(row));
@@ -71,14 +72,14 @@ export function createColumnAccessorProxyFactory<Row extends object>(
 
   return {
     getProxy(raw: Row): Row {
-      const cached = cache.get(raw);
+      const cached: Row | undefined = cache.get(raw);
       if (cached) return cached;
 
-      const proxy = new Proxy(raw, {
+      const proxy: Row = new Proxy(raw, {
         get(target, prop, receiver) {
           if (prop === RAW_ROW) return raw;
           if (typeof prop === 'string') {
-            const column = findFilterableColumn(prop);
+            const column: DataTableColDef<Row, unknown> | undefined = findFilterableColumn(prop);
             if (column) return resolveFilterValueGetter(column)(raw);
           }
           return Reflect.get(target, prop, receiver);
@@ -111,6 +112,6 @@ export function createColumnAccessorProxyFactory<Row extends object>(
  * `Row`-typed value without knowing whether it came through the proxy.
  */
 export function getRawRow<Row>(row: Row): Row {
-  const raw = (row as Record<PropertyKey, unknown>)[RAW_ROW];
+  const raw: unknown = (row as Record<PropertyKey, unknown>)[RAW_ROW];
   return raw === undefined ? row : (raw as Row);
 }

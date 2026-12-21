@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { createTestDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
 import { PostgresCategoryRepository } from './category';
+import type { CategoryUpdateResult } from './category';
 import { seedAccount, seedCategory, seedTaxSection, seedTaxTag } from './testing/seed';
 import { MissingReferenceError } from './repository-errors';
 
@@ -70,8 +72,9 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const categories = await runWithUserContext({ user: 'test', database: db }, () =>
-        repo.list(),
+      const categories: CategoryRow[] = await runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.list(),
       );
 
       expect(categories).toHaveLength(4);
@@ -82,7 +85,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns all CategoryRow columns in CATEGORY_COLUMNS order', async () => {
-      const accountId = await seedAccount(db, {
+      const accountId: number = await seedAccount(db, {
         holder_name: 'Test',
         label: 'Test',
         account_number: '1234',
@@ -98,7 +101,7 @@ describe('PostgresCategoryRepository', () => {
         type: null,
       });
 
-      const parentId = await seedCategory(db, {
+      const parentId: number = await seedCategory(db, {
         name: 'Parent',
         parent_id: null,
         number: null,
@@ -112,7 +115,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Office Supplies',
         parent_id: parentId,
         number: 'B-01',
@@ -126,11 +129,12 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: true,
       });
 
-      const categories = await runWithUserContext({ user: 'test', database: db }, () =>
-        repo.list(),
+      const categories: CategoryRow[] = await runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.list(),
       );
 
-      const category = categories.find((c) => c.id === id);
+      const category: CategoryRow | undefined = categories.find((c) => c.id === id);
       expect(category).toEqual({
         id,
         name: 'Office Supplies',
@@ -148,8 +152,9 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns an empty array when no categories exist', async () => {
-      const categories = await runWithUserContext({ user: 'test', database: db }, () =>
-        repo.list(),
+      const categories: CategoryRow[] = await runWithUserContext(
+        { user: 'test', database: db },
+        () => repo.list(),
       );
 
       expect(categories).toEqual([]);
@@ -158,7 +163,7 @@ describe('PostgresCategoryRepository', () => {
 
   describe('create', () => {
     it('creates a category without a tax tag and returns it as stored', async () => {
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: CategoryRow = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           name: 'Groceries',
           parent_id: null,
@@ -179,7 +184,7 @@ describe('PostgresCategoryRepository', () => {
       expect(result.id).toBeGreaterThan(0);
 
       // Verify no tax tag was created
-      const tags = await db.query<{ category_id: number }>(
+      const tags: { category_id: number }[] = await db.query<{ category_id: number }>(
         'SELECT category_id FROM category_tax_tags WHERE category_id = $1',
         [result.id],
       );
@@ -197,7 +202,7 @@ describe('PostgresCategoryRepository', () => {
         note: null,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: CategoryRow = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           name: 'Work Tools',
           parent_id: null,
@@ -217,7 +222,7 @@ describe('PostgresCategoryRepository', () => {
       expect(result.name).toBe('Work Tools');
 
       // Verify the tax tag was created
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [result.id],
       );
@@ -225,7 +230,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown parent_id', async () => {
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+      const promise: Promise<CategoryRow> = runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           name: 'Child',
           parent_id: 999999,
@@ -247,7 +252,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown account_id', async () => {
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+      const promise: Promise<CategoryRow> = runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           name: 'Account-limited',
           parent_id: null,
@@ -269,7 +274,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown tax section', async () => {
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
+      const promise: Promise<CategoryRow> = runWithUserContext({ user: 'test', database: db }, () =>
         repo.create({
           name: 'Tax Test',
           parent_id: null,
@@ -293,7 +298,7 @@ describe('PostgresCategoryRepository', () => {
 
   describe('update', () => {
     it('updates a category when expected values match and returns updated', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Transport',
         parent_id: null,
         number: null,
@@ -307,7 +312,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(id, {
           expected: {
             name: 'Transport',
@@ -342,7 +347,13 @@ describe('PostgresCategoryRepository', () => {
       expect(result).toBe('updated');
 
       // Verify the changes
-      const rows = await db.query<{
+      const rows: {
+        number: string;
+        kind: string;
+        color: string;
+        comment: string;
+        skip_in_reports: boolean;
+      }[] = await db.query<{
         number: string;
         kind: string;
         color: string;
@@ -361,7 +372,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('guards on every column using IS NOT DISTINCT FROM', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -375,7 +386,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(id, {
           expected: {
             name: 'Test',
@@ -411,7 +422,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns conflict when the tax tag expected value does not match', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -437,7 +448,7 @@ describe('PostgresCategoryRepository', () => {
 
       await seedTaxTag(db, id, 'St-X');
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(id, {
           expected: {
             name: 'Test',
@@ -473,7 +484,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns not-found when the category does not exist', async () => {
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(999999, {
           expected: {
             name: 'Ghost',
@@ -509,7 +520,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns cycle when parent_id creates a cycle to itself', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Self',
         parent_id: null,
         number: null,
@@ -523,7 +534,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(id, {
           expected: {
             name: 'Self',
@@ -559,7 +570,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('returns cycle when parent_id creates a cycle through ancestors', async () => {
-      const grandparentId = await seedCategory(db, {
+      const grandparentId: number = await seedCategory(db, {
         name: 'Grandparent',
         parent_id: null,
         number: null,
@@ -573,7 +584,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const parentId = await seedCategory(db, {
+      const parentId: number = await seedCategory(db, {
         name: 'Parent',
         parent_id: grandparentId,
         number: null,
@@ -587,7 +598,7 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const childId = await seedCategory(db, {
+      const childId: number = await seedCategory(db, {
         name: 'Child',
         parent_id: parentId,
         number: null,
@@ -602,7 +613,7 @@ describe('PostgresCategoryRepository', () => {
       });
 
       // Try to make Grandparent a child of Child
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(grandparentId, {
           expected: {
             name: 'Grandparent',
@@ -657,7 +668,7 @@ describe('PostgresCategoryRepository', () => {
         note: null,
       });
 
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -673,7 +684,7 @@ describe('PostgresCategoryRepository', () => {
 
       await seedTaxTag(db, id, 'St-A');
 
-      const result = await runWithUserContext({ user: 'test', database: db }, () =>
+      const result: string = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.update(id, {
           expected: {
             name: 'Test',
@@ -708,13 +719,13 @@ describe('PostgresCategoryRepository', () => {
       expect(result).toBe('updated');
 
       // Verify both changes
-      const categories = await db.query<{ name: string }>(
+      const categories: { name: string }[] = await db.query<{ name: string }>(
         'SELECT name FROM categories WHERE id = $1',
         [id],
       );
       expect(categories[0]!.name).toBe('Updated');
 
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [id],
       );
@@ -722,7 +733,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown parent_id', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -736,36 +747,38 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
-        repo.update(id, {
-          expected: {
-            name: 'Test',
-            parent_id: null,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: null,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          next: {
-            name: 'Test',
-            parent_id: 999999,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: null,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          taxTag: { expected: null, next: null },
-        }),
+      const promise: Promise<CategoryUpdateResult> = runWithUserContext(
+        { user: 'test', database: db },
+        () =>
+          repo.update(id, {
+            expected: {
+              name: 'Test',
+              parent_id: null,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: null,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            next: {
+              name: 'Test',
+              parent_id: 999999,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: null,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            taxTag: { expected: null, next: null },
+          }),
       );
 
       await expect(promise).rejects.toThrow(MissingReferenceError);
@@ -773,7 +786,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown account_id', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -787,36 +800,38 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
-        repo.update(id, {
-          expected: {
-            name: 'Test',
-            parent_id: null,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: null,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          next: {
-            name: 'Test',
-            parent_id: null,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: 999999,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          taxTag: { expected: null, next: null },
-        }),
+      const promise: Promise<CategoryUpdateResult> = runWithUserContext(
+        { user: 'test', database: db },
+        () =>
+          repo.update(id, {
+            expected: {
+              name: 'Test',
+              parent_id: null,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: null,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            next: {
+              name: 'Test',
+              parent_id: null,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: 999999,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            taxTag: { expected: null, next: null },
+          }),
       );
 
       await expect(promise).rejects.toThrow(MissingReferenceError);
@@ -824,7 +839,7 @@ describe('PostgresCategoryRepository', () => {
     });
 
     it('throws MissingReferenceError for an unknown tax section', async () => {
-      const id = await seedCategory(db, {
+      const id: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -838,36 +853,38 @@ describe('PostgresCategoryRepository', () => {
         skip_in_reports: false,
       });
 
-      const promise = runWithUserContext({ user: 'test', database: db }, () =>
-        repo.update(id, {
-          expected: {
-            name: 'Test',
-            parent_id: null,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: null,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          next: {
-            name: 'Test',
-            parent_id: null,
-            number: null,
-            pattern: null,
-            is_regex: false,
-            kind: null,
-            color: null,
-            comment: null,
-            account_id: null,
-            account_category: null,
-            skip_in_reports: false,
-          },
-          taxTag: { expected: null, next: 'St-NOPE' },
-        }),
+      const promise: Promise<CategoryUpdateResult> = runWithUserContext(
+        { user: 'test', database: db },
+        () =>
+          repo.update(id, {
+            expected: {
+              name: 'Test',
+              parent_id: null,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: null,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            next: {
+              name: 'Test',
+              parent_id: null,
+              number: null,
+              pattern: null,
+              is_regex: false,
+              kind: null,
+              color: null,
+              comment: null,
+              account_id: null,
+              account_category: null,
+              skip_in_reports: false,
+            },
+            taxTag: { expected: null, next: 'St-NOPE' },
+          }),
       );
 
       await expect(promise).rejects.toThrow(MissingReferenceError);

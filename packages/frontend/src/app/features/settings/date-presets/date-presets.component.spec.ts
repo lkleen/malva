@@ -10,7 +10,7 @@ import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-se
 import { resolvePreset } from '../../../core/utils/date-range';
 import { DatePresetsComponent } from './date-presets.component';
 
-const URL = '/api/settings/date-presets';
+const URL: string = '/api/settings/date-presets';
 
 const month: DatePreset = {
   id: 'a',

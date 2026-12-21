@@ -10,7 +10,7 @@ import { userMigrations } from './migrations/user';
  * test against a real database instead of SQL-text mocks.
  */
 export async function createTestDb(): Promise<Db> {
-  const pglite = new PGlite();
+  const pglite: PGlite = new PGlite();
   const db: Db = new PgliteDb(pglite);
   await applyMigrations(db, userMigrations);
   return db;
@@ -21,7 +21,7 @@ export async function createTestDb(): Promise<Db> {
  * specs to test against a real app database instead of SQL-text mocks.
  */
 export async function createTestAppDb(): Promise<Db> {
-  const pglite = new PGlite();
+  const pglite: PGlite = new PGlite();
   const db: Db = new PgliteDb(pglite);
   await applyMigrations(db, appMigrations, 'app_schema_migrations');
   return db;

@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import { PGlite } from '@electric-sql/pglite';
 import { PgliteDb } from '../db/database';
 import type { Db } from '../db/database';
@@ -9,10 +10,11 @@ import { DATE_PRESETS_SETTING_KEY } from '../settings/date-presets';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import type { TaxTag } from '@malva/shared/contracts/tax-tags';
 
 /** Batch size for multi-row INSERTs: balances payload size with number of statements. */
-const INSERT_BATCH_SIZE = 500;
+const INSERT_BATCH_SIZE: number = 500;
 
 /**
  * Creates an in-memory PGlite database seeded with the demo dataset. All users share the same
@@ -50,7 +52,7 @@ export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
     await updateSequence(tx, 'transactions', 'id');
 
     // Store date presets (all users share the same database)
-    const presets = demoDatePresets(dataset.generatedAt);
+    const presets: DatePresetList = demoDatePresets(dataset.generatedAt);
     await tx.execute(
       `INSERT INTO settings (key, value, updated_at)
        VALUES ($1, $2, now())`,
@@ -59,21 +61,26 @@ export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
   });
 
   const elapsed: number = Date.now() - started;
-  console.log(
-    `[malva-backend] Demo database seeded: ${dataset.accounts.length} accounts, ` +
-      `${dataset.categories.length} categories, ${dataset.transactions.length} transactions, ` +
-      `${dataset.taxTags.length} tax tags in ${elapsed} ms`,
+  logger.info(
+    {
+      accounts: dataset.accounts.length,
+      categories: dataset.categories.length,
+      transactions: dataset.transactions.length,
+      taxTags: dataset.taxTags.length,
+      elapsedMs: elapsed,
+    },
+    'Demo database seeded',
   );
 
   return db;
 }
 
 async function seedAccounts(tx: Db, accounts: readonly AccountRow[]): Promise<void> {
-  for (let i = 0; i < accounts.length; i += INSERT_BATCH_SIZE) {
+  for (let i: number = 0; i < accounts.length; i += INSERT_BATCH_SIZE) {
     const batch: readonly AccountRow[] = accounts.slice(i, i + INSERT_BATCH_SIZE);
     const values: string[] = [];
     const params: unknown[] = [];
-    let paramIndex = 1;
+    let paramIndex: number = 1;
 
     for (const account of batch) {
       values.push(
@@ -112,11 +119,11 @@ async function seedCategories(tx: Db, categories: readonly CategoryRow[]): Promi
     return a.id - b.id;
   });
 
-  for (let i = 0; i < sorted.length; i += INSERT_BATCH_SIZE) {
+  for (let i: number = 0; i < sorted.length; i += INSERT_BATCH_SIZE) {
     const batch: readonly CategoryRow[] = sorted.slice(i, i + INSERT_BATCH_SIZE);
     const values: string[] = [];
     const params: unknown[] = [];
-    let paramIndex = 1;
+    let paramIndex: number = 1;
 
     for (const category of batch) {
       values.push(
@@ -149,11 +156,11 @@ async function seedCategories(tx: Db, categories: readonly CategoryRow[]): Promi
 }
 
 async function seedTransactions(tx: Db, transactions: readonly TransactionRow[]): Promise<void> {
-  for (let i = 0; i < transactions.length; i += INSERT_BATCH_SIZE) {
+  for (let i: number = 0; i < transactions.length; i += INSERT_BATCH_SIZE) {
     const batch: readonly TransactionRow[] = transactions.slice(i, i + INSERT_BATCH_SIZE);
     const values: string[] = [];
     const params: unknown[] = [];
-    let paramIndex = 1;
+    let paramIndex: number = 1;
 
     for (const transaction of batch) {
       values.push(

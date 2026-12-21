@@ -10,7 +10,7 @@ import { ApiService } from '../../core/services/api.service';
 import { bankConnectionErrorOf } from './bank-connection-errors';
 
 /** How often a running sync is polled. */
-export const SYNC_POLL_MS = 1500;
+export const SYNC_POLL_MS: number = 1500;
 
 /** What a connection shows between "Sync now" and the first answer of the poll. */
 const STARTING: ConnectionSyncState = { running: true, run_id: null, challenge: null };
@@ -29,10 +29,10 @@ export class BankConnectionsService {
   private readonly states = signal<ReadonlyMap<number, ConnectionSyncState>>(
     new Map<number, ConnectionSyncState>(),
   );
-  private readonly ended = new Subject<number>();
-  private readonly watchers = new Map<number, Subscription>();
-  private readonly issued = new Map<number, number>();
-  private readonly applied = new Map<number, number>();
+  private readonly ended: Subject<number> = new Subject();
+  private readonly watchers: Map<number, Subscription> = new Map();
+  private readonly issued: Map<number, number> = new Map();
+  private readonly applied: Map<number, number> = new Map();
 
   /** `null` until the first load. */
   readonly connections: Signal<readonly BankConnection[] | null> = this.list.asReadonly();
@@ -97,7 +97,7 @@ export class BankConnectionsService {
   }
 
   private schedule(id: number, delayMs: number): void {
-    let ticket = 0;
+    let ticket: number = 0;
     const subscription: Subscription = timer(delayMs)
       .pipe(
         switchMap((): Observable<ConnectionSyncState> => {

@@ -14,7 +14,7 @@ import {
   mapUserSettings,
   roundToCents,
 } from './hibiscus-mapping';
-import type { HibiscusUserSettingRow, Mapped } from './hibiscus-mapping';
+import type { HibiscusUserSettingRow, Mapped, TransactionReferences } from './hibiscus-mapping';
 import { konto, umsatz, umsatztyp } from './testing/hibiscus-fixtures';
 
 describe('roundToCents', () => {
@@ -202,7 +202,7 @@ describe('joinPurpose', () => {
 });
 
 describe('mapTransactions', () => {
-  const references = { accountIds: new Set([1]), categoryIds: new Set([3]) };
+  const references: TransactionReferences = { accountIds: new Set([1]), categoryIds: new Set([3]) };
 
   it('maps every column', () => {
     const result: Mapped<TransactionRow> = mapTransactions(
@@ -394,10 +394,10 @@ describe('mapTaxTags', () => {
 });
 
 describe('mapUserSettings', () => {
-  const presets = JSON.stringify([
+  const presets: string = JSON.stringify([
     { id: 'p', kind: 'relative', unit: 'month', offset: 0, count: 1, name: null },
   ]);
-  const densities = JSON.stringify({ categories: 'compact' });
+  const densities: string = JSON.stringify({ categories: 'compact' });
 
   function setting(user: string, key: string, value: unknown): HibiscusUserSettingRow {
     return { user_name: user, setting_key: key, value };

@@ -56,11 +56,12 @@ function importErrorOf(error: unknown, source: HibiscusSource): ImportError | nu
  * `contracts/import.d.ts`; the password is never echoed.
  */
 export function createImportRouter(deps: ImportRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** Validates the body as a `HibiscusSource`; `null` once it answered `400`. */
   function parseSource(req: Request, res: Response): HibiscusSource | null {
-    const parsed = HibiscusSourceSchema.safeParse(req.body);
+    const parsed: z.SafeParseReturnType<HibiscusSource, HibiscusSource> =
+      HibiscusSourceSchema.safeParse(req.body);
     if (parsed.success) return parsed.data;
     respondWithValidationError(res, parsed.error);
     return null;

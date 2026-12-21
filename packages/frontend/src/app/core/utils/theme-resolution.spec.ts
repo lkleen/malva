@@ -79,17 +79,15 @@ describe('theme-resolution', () => {
 
   describe('persistTheme', () => {
     it('writes the theme, dark-mode flag, and a fresh timestamp to localStorage', () => {
-      const before = Date.now();
+      const before: number = Date.now();
 
       persistTheme({ theme: 'telex', darkMode: true });
 
-      const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const raw: string | null = window.localStorage.getItem(THEME_STORAGE_KEY);
       expect(raw).not.toBeNull();
-      const parsed = JSON.parse(raw as string) as {
-        theme: string;
-        darkMode: boolean;
-        savedAt: number;
-      };
+      const parsed: { theme: string; darkMode: boolean; savedAt: number } = JSON.parse(
+        raw as string,
+      ) as { theme: string; darkMode: boolean; savedAt: number };
       expect(parsed.theme).toBe('telex');
       expect(parsed.darkMode).toBe(true);
       expect(parsed.savedAt).toBeGreaterThanOrEqual(before);

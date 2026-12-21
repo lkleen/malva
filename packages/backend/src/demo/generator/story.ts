@@ -34,17 +34,17 @@ import {
 type StoryEvent = (ctx: StoryContext) => void;
 
 /** The mortgage: amount, monthly rate and interest. */
-const LOAN_CENTS = 320_000_00;
-const LOAN_RATE_CENTS = 1_240_00;
-const LOAN_INTEREST = 0.0115;
+const LOAN_CENTS: number = 320_000_00;
+const LOAN_RATE_CENTS: number = 1_240_00;
+const LOAN_INTEREST: number = 0.0115;
 const LOAN_DISBURSED: Day = dayOf(2021, 3, 31);
 /** The part of the loan paid out to the joint account for the renovation. */
-const RENOVATION_LOAN_CENTS = 45_000_00;
+const RENOVATION_LOAN_CENTS: number = 45_000_00;
 
 /** Day of the month Tobias moves what is left on the Girokonto to savings. */
-const SAVINGS_DAY = 20;
+const SAVINGS_DAY: number = 20;
 /** What stays on the Girokonto after the savings transfer, in cents. */
-const GIRO_CUSHION = 800_00;
+const GIRO_CUSHION: number = 800_00;
 
 /** Tagesgeld interest per year (the zero-interest years were real). */
 const SAVINGS_INTEREST: Record<number, number> = {
@@ -68,10 +68,10 @@ export function tellStory(ctx: StoryContext): void {
   const events: Map<Day, StoryEvent[]> = scheduleEvents(ctx);
   const traveling: Set<Day> = travelDays();
   const lastDay: Day = ctx.ledger.lastDay;
-  let jointOutflowAtMonthStart = 0;
+  let jointOutflowAtMonthStart: number = 0;
   for (let year: number = yearOf(STORY_START); year <= yearOf(lastDay); year++) {
     const lastMonth: number = year === yearOf(lastDay) ? monthOf(lastDay) : 12;
-    for (let month = 1; month <= lastMonth; month++) {
+    for (let month: number = 1; month <= lastMonth; month++) {
       settleCreditCard(ctx, { year, month });
       const jointOutflow: number = ctx.ledger.totalOutflow('gemeinschaft');
       fundJointAccount(ctx, {
@@ -83,7 +83,7 @@ export function tellStory(ctx: StoryContext): void {
       payMortgage(ctx, { year, month });
       bookRecurring(ctx, { year, month });
       bookMonthlyChances(ctx, { year, month });
-      for (let date = 1; date <= daysInMonth(year, month); date++) {
+      for (let date: number = 1; date <= daysInMonth(year, month); date++) {
         const day: Day = dayOf(year, month, date);
         if (day > lastDay) break;
         bookHabits(ctx, { day, traveling: traveling.has(day) });
@@ -128,7 +128,7 @@ function scheduleEvents(ctx: StoryContext): Map<Day, StoryEvent[]> {
     const start: Day = tripSpan(trip).start;
     const booked: Day = start - ctx.rng.int(40, 100);
     add(booked, (c: StoryContext) => bookTripTravel(c, { trip, booked }));
-    for (let night = 0; night <= trip.nights; night++) {
+    for (let night: number = 0; night <= trip.nights; night++) {
       add(start + night, (c: StoryContext) => bookTripDay(c, { trip, day: start + night }));
     }
     for (const mishap of trip.mishaps ?? []) {
@@ -240,7 +240,7 @@ function bookTripDay(ctx: StoryContext, params: { trip: Trip; day: Day }): void 
     return;
   }
   const count: number = ctx.rng.int(1, 3);
-  for (let i = 0; i < count; i++) {
+  for (let i: number = 0; i < count; i++) {
     const cents: number = -ctx.rng.cents(6 * party, 70 * party);
     pay(ctx, {
       day: params.day,
@@ -386,7 +386,7 @@ function fundJointAccount(
     Math.max(Math.ceil(needed / 2 / 100_00) * 100_00, 300_00),
     5_000_00,
   );
-  const zweck = `Haushaltskasse ${monthLabel(params.year, params.month)}`;
+  const zweck: string = `Haushaltskasse ${monthLabel(params.year, params.month)}`;
   ctx.ledger.transfer({
     from: 'giro',
     to: 'gemeinschaft',
@@ -412,7 +412,7 @@ function topUpJointAccount(ctx: StoryContext, today: Day): void {
   if (!hasJointAccount(today) || balance >= 0) return;
   const day: Day = nextBusinessDay(today);
   const share: number = Math.ceil((500_00 - balance) / 2 / 100_00) * 100_00;
-  const zweck = `Nachschuss Haushaltskasse ${monthLabel(yearOf(today), monthOf(today))}`;
+  const zweck: string = `Nachschuss Haushaltskasse ${monthLabel(yearOf(today), monthOf(today))}`;
   ctx.ledger.transfer({ from: 'giro', to: 'gemeinschaft', day, cents: share, zweck });
   ctx.ledger.book({
     account: 'gemeinschaft',

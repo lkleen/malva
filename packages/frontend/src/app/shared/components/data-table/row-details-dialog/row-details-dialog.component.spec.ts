@@ -1,6 +1,8 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import type { Mock } from 'vitest';
 import {
   DataTableRowDetailsComponent,
   type DataTableRowDetailsData,
@@ -21,7 +23,7 @@ class TemplateHostComponent {
 
 describe('DataTableRowDetailsComponent', () => {
   it('renders one entry per column through the cell template and closes via the ref', async () => {
-    const close = vi.fn();
+    const close: Mock<() => void> = vi.fn();
     const holder: { data?: DataTableRowDetailsData<Row> } = {};
     TestBed.configureTestingModule({
       providers: [
@@ -32,7 +34,8 @@ describe('DataTableRowDetailsComponent', () => {
         { provide: DialogRef, useValue: { close } },
       ],
     });
-    const host = TestBed.createComponent(TemplateHostComponent);
+    const host: ComponentFixture<TemplateHostComponent> =
+      TestBed.createComponent(TemplateHostComponent);
     host.detectChanges();
     holder.data = {
       cellContent: host.componentInstance.cell(),
@@ -42,7 +45,9 @@ describe('DataTableRowDetailsComponent', () => {
       ],
       row: { name: 'Ada' },
     };
-    const fixture = TestBed.createComponent(DataTableRowDetailsComponent);
+    const fixture: ComponentFixture<DataTableRowDetailsComponent<object>> = TestBed.createComponent(
+      DataTableRowDetailsComponent,
+    );
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement as HTMLElement;
 

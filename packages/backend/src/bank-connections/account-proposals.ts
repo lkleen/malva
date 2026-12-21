@@ -30,8 +30,8 @@ export function dedupeBankAccounts(accounts: readonly FintsBankAccount[]): Fints
 }
 
 /** A card number: 15–19 digits, possibly masked with `X` or `*` and grouped by spaces. */
-const CARD_NUMBER = /^[0-9][0-9Xx*]{14,18}$/;
-const CARD_NAME = /visa|master\s?card|kredit\s?karte|credit\s?card|amex|american express/i;
+const CARD_NUMBER: RegExp = /^[0-9][0-9Xx*]{14,18}$/;
+const CARD_NAME: RegExp = /visa|master\s?card|kredit\s?karte|credit\s?card|amex|american express/i;
 
 /**
  * A suggestion for the type of a new Malva account. The bank's kind when it reports one; for the

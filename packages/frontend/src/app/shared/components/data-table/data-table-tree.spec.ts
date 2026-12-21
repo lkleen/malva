@@ -1,5 +1,6 @@
 import type { TreeNode } from 'primeng/api';
 import { colDef } from './data-table.model';
+import type { TreeAggregates } from './data-table-tree';
 import type { DataTableColDef, DataTableTreeData, DataTableTreeOptions } from './data-table.model';
 import {
   computeTreeAggregates,
@@ -221,7 +222,7 @@ describe('validateTreeMode', () => {
   });
 
   it('throws on a pagination object', () => {
-    const paginated = {
+    const paginated: DataTableTreeOptions<Item> = {
       ...options(),
       pagination: { pageSize: 10, pageSizes: [10] },
     } as unknown as DataTableTreeOptions<Item>;
@@ -281,7 +282,7 @@ describe('computeTreeAggregates', () => {
       { id: 5, parentId: 3, price: undefined },
       { id: 6, parentId: null, price: 1 },
     ];
-    const result = computeTreeAggregates<Priced>(tree(rows), [column]);
+    const result: TreeAggregates<Priced> = computeTreeAggregates<Priced>(tree(rows), [column]);
     expect(result.get(rows[0])?.get('price')).toBe(12);
     expect(result.get(rows[2])?.get('price')).toBe(7);
     expect(result.has(rows[1])).toBe(false);

@@ -43,7 +43,7 @@ const NO_COUNTERPARTY_ACCOUNT: ReadonlySet<Art> = new Set<Art>([
 ]);
 
 /** Share of rows left uncategorised, like in a real Hibiscus database. */
-const UNCATEGORISED_SHARE = 0.03;
+const UNCATEGORISED_SHARE: number = 0.03;
 
 export interface Booking {
   readonly account: AccountKey;

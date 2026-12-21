@@ -2,9 +2,9 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TaxSectionCode, TaxTag } from '@malva/shared/contracts/tax-tags';
 
 /** Hibiscus `umsatztyp.umsatztyp`: 0 = expense, 1 = income, 2 = neutral (transfers). */
-const EXPENSE = 0;
-const INCOME = 1;
-const NEUTRAL = 2;
+const EXPENSE: number = 0;
+const INCOME: number = 1;
+const NEUTRAL: number = 2;
 
 /** Every demo category; the story books against these keys. */
 export type CategoryKey =

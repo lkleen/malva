@@ -36,7 +36,7 @@ export interface CategoriesRouterDeps {
 }
 
 export function createCategoriesRouter(deps: CategoriesRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** `GET /` lists `umsatztyp` rows exactly as stored (`CategoryRow`). */
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
@@ -51,7 +51,8 @@ export function createCategoriesRouter(deps: CategoriesRouterDeps): Router {
    * unknown parent/account/tax section.
    */
   router.post('/', (req: Request, res: Response, next: NextFunction): void => {
-    const bodyResult = CategoryCreateSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof CategoryCreateSchema.safeParse> =
+      CategoryCreateSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;
@@ -71,12 +72,15 @@ export function createCategoriesRouter(deps: CategoriesRouterDeps): Router {
    * no longer holds `expected` (row or tax tag).
    */
   router.put('/:id', (req: Request, res: Response, next: NextFunction): void => {
-    const idResult = CategoryIdSchema.safeParse(req.params['id']);
+    const idResult: ReturnType<typeof CategoryIdSchema.safeParse> = CategoryIdSchema.safeParse(
+      req.params['id'],
+    );
     if (!idResult.success) {
       respondWithValidationError(res, idResult.error);
       return;
     }
-    const bodyResult = CategoryUpdateSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof CategoryUpdateSchema.safeParse> =
+      CategoryUpdateSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;

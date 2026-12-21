@@ -1,3 +1,4 @@
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { CategoryAssignment } from '../../core/utils/category-matching';
@@ -10,13 +11,14 @@ import {
   topExpenseCategories,
   totalBalancesByCurrency,
   type CurrencyBalance,
+  type ExpenseEntry,
   type PeriodSummary,
 } from './overview-aggregations';
 
 describe('overview-aggregations', () => {
   describe('totalBalancesByCurrency', () => {
     it('aggregates balances by currency', () => {
-      const accounts = [
+      const accounts: AccountRow[] = [
         account({ id: 1, currency: 'EUR', balance: 1000 }),
         account({ id: 2, currency: 'EUR', balance: 500 }),
         account({ id: 3, currency: 'USD', balance: 2000 }),
@@ -29,7 +31,7 @@ describe('overview-aggregations', () => {
     });
 
     it('excludes accounts with null saldo', () => {
-      const accounts = [
+      const accounts: AccountRow[] = [
         account({ id: 1, currency: 'EUR', balance: 1000 }),
         account({ id: 2, currency: 'EUR', balance: null }),
         account({ id: 3, currency: 'USD', balance: 500 }),
@@ -42,7 +44,7 @@ describe('overview-aggregations', () => {
     });
 
     it('returns empty array when all accounts have null saldo', () => {
-      const accounts = [
+      const accounts: AccountRow[] = [
         account({ id: 1, currency: 'EUR', balance: null }),
         account({ id: 2, currency: 'USD', balance: null }),
       ];
@@ -51,7 +53,7 @@ describe('overview-aggregations', () => {
     });
 
     it('sorts results by currency code alphabetically', () => {
-      const accounts = [
+      const accounts: AccountRow[] = [
         account({ id: 1, currency: 'USD', balance: 1000 }),
         account({ id: 2, currency: 'EUR', balance: 500 }),
         account({ id: 3, currency: 'GBP', balance: 300 }),
@@ -63,7 +65,7 @@ describe('overview-aggregations', () => {
     });
 
     it('handles negative balances', () => {
-      const accounts = [
+      const accounts: AccountRow[] = [
         account({ id: 1, currency: 'EUR', balance: 1000 }),
         account({ id: 2, currency: 'EUR', balance: -200 }),
       ];
@@ -75,37 +77,37 @@ describe('overview-aggregations', () => {
   describe('currentMonthRange', () => {
     it('returns the first and last day of the current month', () => {
       const today: Date = new Date(2026, 11, 15); // December 15, 2026
-      const result = currentMonthRange(today);
+      const result: ReturnType<typeof currentMonthRange> = currentMonthRange(today);
       expect(result).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     });
 
     it('handles February in a leap year', () => {
       const today: Date = new Date(2024, 1, 10); // February 10, 2024
-      const result = currentMonthRange(today);
+      const result: ReturnType<typeof currentMonthRange> = currentMonthRange(today);
       expect(result).toEqual({ from: '2024-02-01', to: '2024-02-29' });
     });
 
     it('handles February in a non-leap year', () => {
       const today: Date = new Date(2026, 1, 10); // February 10, 2026
-      const result = currentMonthRange(today);
+      const result: ReturnType<typeof currentMonthRange> = currentMonthRange(today);
       expect(result).toEqual({ from: '2026-02-01', to: '2026-02-28' });
     });
 
     it('handles January', () => {
       const today: Date = new Date(2026, 0, 20); // January 20, 2026
-      const result = currentMonthRange(today);
+      const result: ReturnType<typeof currentMonthRange> = currentMonthRange(today);
       expect(result).toEqual({ from: '2026-01-01', to: '2026-01-31' });
     });
 
     it('handles December', () => {
       const today: Date = new Date(2026, 11, 1); // December 1, 2026
-      const result = currentMonthRange(today);
+      const result: ReturnType<typeof currentMonthRange> = currentMonthRange(today);
       expect(result).toEqual({ from: '2026-12-01', to: '2026-12-31' });
     });
   });
 
   describe('periodIncomeAndExpenses', () => {
-    const range = { from: '2026-12-01', to: '2026-12-31' };
+    const range: { from: string; to: string } = { from: '2026-12-01', to: '2026-12-31' };
 
     it('sums income and expenses within the range', () => {
       const transactions: TransactionRow[] = [
@@ -115,7 +117,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 4, value_date: '2026-12-20', amount: -100 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
-      const categoriesById = new Map<number, CategoryRow>();
+      const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>();
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -131,7 +133,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 3, value_date: '2027-01-01', amount: 300 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
-      const categoriesById = new Map<number, CategoryRow>();
+      const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>();
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -146,7 +148,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 2, value_date: '2026-12-31', amount: -50 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
-      const categoriesById = new Map<number, CategoryRow>();
+      const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>();
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -158,7 +160,7 @@ describe('overview-aggregations', () => {
     it('returns zero for empty transactions', () => {
       const transactions: TransactionRow[] = [];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
-      const categoriesById = new Map<number, CategoryRow>();
+      const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>();
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -173,7 +175,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 2, value_date: '2026-12-10', amount: 100 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
-      const categoriesById = new Map<number, CategoryRow>();
+      const categoriesById: Map<number, CategoryRow> = new Map<number, CategoryRow>();
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -195,7 +197,7 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([[1, category1]]);
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category1]]);
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -218,7 +220,7 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, parent],
         [2, child],
       ]);
@@ -243,7 +245,7 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([[1, category1]]);
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category1]]);
       const result: PeriodSummary = periodIncomeAndExpenses(transactions, {
         assignment,
         categoriesById,
@@ -254,7 +256,7 @@ describe('overview-aggregations', () => {
   });
 
   describe('topExpenseCategories', () => {
-    const range = { from: '2026-12-01', to: '2026-12-31' };
+    const range: { from: string; to: string } = { from: '2026-12-01', to: '2026-12-31' };
     const category1: CategoryRow = categoryRow({ id: 1, name: 'Food' });
     const category2: CategoryRow = categoryRow({ id: 2, name: 'Transport' });
     const category3: CategoryRow = categoryRow({ id: 3, name: 'Entertainment' });
@@ -275,12 +277,12 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, category1],
         [2, category2],
         [3, category3],
       ]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 3,
         categoriesById,
@@ -306,12 +308,12 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, category1],
         [2, category2],
         [3, category3],
       ]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 2,
         categoriesById,
@@ -333,8 +335,8 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([[1, category1]]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category1]]);
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -357,11 +359,11 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, category1],
         [2, category2],
       ]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -383,8 +385,8 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([[1, category1]]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category1]]);
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -409,11 +411,11 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, category1],
         [4, skippedCategory],
       ]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -435,12 +437,12 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, category1],
         [10, parent],
         [11, child],
       ]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -461,8 +463,8 @@ describe('overview-aggregations', () => {
         ]),
         invalidPatterns: [],
       };
-      const categoriesById = new Map([[4, skippedCategory]]);
-      const result = topExpenseCategories(transactions, assignment, {
+      const categoriesById: Map<number, CategoryRow> = new Map([[4, skippedCategory]]);
+      const result: ExpenseEntry[] = topExpenseCategories(transactions, assignment, {
         range,
         topN: 5,
         categoriesById,
@@ -479,7 +481,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 3, value_date: '2026-12-10' }),
         transaction({ id: 4, value_date: '2026-12-20' }),
       ];
-      const result = recentTransactions(transactions, 3);
+      const result: readonly TransactionRow[] = recentTransactions(transactions, 3);
       expect(result.length).toBe(3);
       expect(result[0].value_date).toBe('2026-12-20');
       expect(result[1].value_date).toBe('2026-12-15');
@@ -492,7 +494,7 @@ describe('overview-aggregations', () => {
         transaction({ id: 2, value_date: '2026-12-15' }),
         transaction({ id: 3, value_date: '2026-12-15' }),
       ];
-      const result = recentTransactions(transactions, 3);
+      const result: readonly TransactionRow[] = recentTransactions(transactions, 3);
       expect(result[0].id).toBe(3);
       expect(result[1].id).toBe(2);
       expect(result[2].id).toBe(1);
@@ -503,13 +505,13 @@ describe('overview-aggregations', () => {
         transaction({ id: 1, value_date: '2026-12-01' }),
         transaction({ id: 2, value_date: '2026-12-02' }),
       ];
-      const result = recentTransactions(transactions, 10);
+      const result: readonly TransactionRow[] = recentTransactions(transactions, 10);
       expect(result.length).toBe(2);
     });
 
     it('returns empty array for empty input', () => {
       const transactions: TransactionRow[] = [];
-      const result = recentTransactions(transactions, 5);
+      const result: readonly TransactionRow[] = recentTransactions(transactions, 5);
       expect(result).toEqual([]);
     });
   });

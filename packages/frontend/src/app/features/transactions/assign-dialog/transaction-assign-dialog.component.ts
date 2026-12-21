@@ -20,7 +20,7 @@ import {
 } from '../transaction-dialogs.model';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const TRANSACTION_ASSIGN_TITLE_ID = 'transaction-assign-title';
+export const TRANSACTION_ASSIGN_TITLE_ID: string = 'transaction-assign-title';
 
 /**
  * Assigns one or several transactions to a category: picking one in the tree saves at once ("No

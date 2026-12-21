@@ -1,6 +1,7 @@
 import type { TaxTag, TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import type { Db } from '../db/database';
 import { getDb } from '../db/database';
+import type { PostgresErrorFields } from './pg-errors';
 
 /** Parameters of `applyTaxTagUpdate`. */
 export interface TaxTagUpdateParams {
@@ -57,10 +58,12 @@ async function writeChange(tx: Db, params: TaxTagUpdateParams): Promise<void> {
 export async function applyTaxTagUpdate(tx: Db, params: TaxTagUpdateParams): Promise<boolean> {
   const { categoryId, update } = params;
 
-  const rows = await tx.query<{ category_id: number; code: TaxTagCode }>(
-    'SELECT category_id, code FROM category_tax_tags WHERE category_id = $1 FOR UPDATE',
-    [categoryId],
-  );
+  const rows: { category_id: number; code: TaxTagCode }[] = await tx.query<{
+    category_id: number;
+    code: TaxTagCode;
+  }>('SELECT category_id, code FROM category_tax_tags WHERE category_id = $1 FOR UPDATE', [
+    categoryId,
+  ]);
 
   const stored: TaxTagCode | null = rows[0]?.code ?? null;
   if (stored !== update.expected) return false;
@@ -70,7 +73,7 @@ export async function applyTaxTagUpdate(tx: Db, params: TaxTagUpdateParams): Pro
     await writeChange(tx, params);
   } catch (error: unknown) {
     // Another transaction tagged the category between our read and write: a conflict (unique violation).
-    const pgError = error as { code?: string };
+    const pgError: Pick<PostgresErrorFields, 'code'> = error as PostgresErrorFields;
     if (pgError.code === '23505') return false; // unique_violation
     throw error;
   }
@@ -81,8 +84,8 @@ export async function applyTaxTagUpdate(tx: Db, params: TaxTagUpdateParams): Pro
 export class PostgresTaxTagRepository implements TaxTagRepository {
   /** Every tagged category, ordered by category id. */
   async list(): Promise<TaxTag[]> {
-    const db = getDb();
-    const rows = await db.query<TaxTag>(
+    const db: Db = getDb();
+    const rows: TaxTag[] = await db.query<TaxTag>(
       'SELECT category_id, code FROM category_tax_tags ORDER BY category_id',
     );
     return rows;

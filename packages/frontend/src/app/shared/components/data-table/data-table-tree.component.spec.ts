@@ -126,7 +126,7 @@ describe('DataTableComponent tree mode', () => {
   }
 
   function type(selector: string, value: string): void {
-    const input = root.querySelector<HTMLInputElement>(selector);
+    const input: HTMLInputElement | null = root.querySelector<HTMLInputElement>(selector);
     if (!input) throw new Error(`no input ${selector}`);
     input.value = value;
     input.dispatchEvent(new Event('input'));
@@ -149,12 +149,12 @@ describe('DataTableComponent tree mode', () => {
       expect(row.children[0].querySelector('p-treetabletoggler, p-treeTableToggler')).toBeTruthy();
       expect(row.children[1].querySelector('p-treetabletoggler, p-treeTableToggler')).toBeNull();
     }
-    const buttons = Array.from(
+    const buttons: HTMLElement[] = Array.from(
       root.querySelectorAll<HTMLElement>(
         'button.p-treetable-node-toggle-button, .p-treetable-toggler',
       ),
     );
-    const hidden = buttons.filter((button) => button.style.visibility === 'hidden');
+    const hidden: HTMLElement[] = buttons.filter((button) => button.style.visibility === 'hidden');
     expect(buttons.length).toBe(5);
     expect(hidden.length).toBe(3); // Delta, Charlie, Zulu
   });
@@ -182,7 +182,7 @@ describe('DataTableComponent tree mode', () => {
     );
     await settle();
     expect(names()).toEqual(['Alpha', 'Zulu']);
-    const toggler = root.querySelector<HTMLElement>(
+    const toggler: HTMLElement | null = root.querySelector<HTMLElement>(
       'p-treetabletoggler button, p-treeTableToggler button',
     );
     if (!toggler) throw new Error('no toggler');
@@ -250,7 +250,7 @@ describe('DataTableComponent tree mode', () => {
 
   it('clicking a sortable header sorts the tree', async () => {
     await settle();
-    const header = root.querySelector<HTMLElement>(
+    const header: HTMLElement | null = root.querySelector<HTMLElement>(
       'th[data-pc-section="headercell"], th.p-sortable-column',
     );
     if (!header) throw new Error('no sortable header');
@@ -271,7 +271,7 @@ describe('DataTableComponent tree mode', () => {
 
   it('refresh() keeps the expansion the user chose', async () => {
     await settle();
-    const toggler = root.querySelector<HTMLElement>(
+    const toggler: HTMLElement | null = root.querySelector<HTMLElement>(
       'p-treetabletoggler button, p-treeTableToggler button',
     );
     if (!toggler) throw new Error('no toggler');
@@ -371,7 +371,7 @@ describe('DataTableComponent tree mode', () => {
 
   it('default: p-treetable has p-treetable-hoverable-rows and data-table--row-hover', async () => {
     await settle();
-    const treeTable = root.querySelector<HTMLElement>('p-treetable');
+    const treeTable: HTMLElement | null = root.querySelector<HTMLElement>('p-treetable');
     expect(treeTable?.classList.contains('p-treetable-hoverable-rows')).toBe(true);
     expect(treeTable?.classList.contains('data-table--row-hover')).toBe(true);
   });
@@ -379,7 +379,7 @@ describe('DataTableComponent tree mode', () => {
   it('rowHover: false removes p-treetable-hoverable-rows and data-table--row-hover', async () => {
     host.options.set(treeOptions({ rowHover: false }));
     await settle();
-    const treeTable = root.querySelector<HTMLElement>('p-treetable');
+    const treeTable: HTMLElement | null = root.querySelector<HTMLElement>('p-treetable');
     expect(treeTable?.classList.contains('p-treetable-hoverable-rows')).toBe(false);
     expect(treeTable?.classList.contains('data-table--row-hover')).toBe(false);
   });

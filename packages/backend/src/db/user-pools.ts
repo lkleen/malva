@@ -1,3 +1,4 @@
+import { logger } from '../logging/logger';
 import { Pool } from 'pg';
 import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { isDbHostAllowed } from '../config/config';
@@ -42,7 +43,7 @@ export function openUserDatabasePool(target: DatabaseConnectionTarget, username:
   });
   // An idle client's connection error is emitted on the pool; unhandled it would end the process.
   pool.on('error', (error: Error): void => {
-    console.error(`[malva-backend] The database pool of ${username} reported:`, error.message);
+    logger.warn({ err: error, username }, 'A user database pool reported an error');
   });
   return new PgDb(pool);
 }
@@ -88,9 +89,7 @@ export class UserPools implements UserDatabases {
     const record: AppUserDatabaseRecord | null = await this.options.appUsers.getDatabase(username);
     if (record === null) return { status: 'unconfigured' };
     if (!isDbHostAllowed(this.options.allowedHosts, record.settings)) {
-      console.warn(
-        `[malva-backend] The database host of ${username} is not on ALLOWED_DB_HOSTS any more`,
-      );
+      logger.warn({ username }, 'The database host is not on ALLOWED_DB_HOSTS any more');
       this.invalidate(username);
       return { status: 'host-not-allowed' };
     }
@@ -99,7 +98,7 @@ export class UserPools implements UserDatabases {
       await this.ensure(username, entry);
     } catch (error: unknown) {
       if (error instanceof SchemaTooNewError) {
-        console.warn(`[malva-backend] The database of ${username} is refused: ${error.message}`);
+        logger.warn({ username, reason: error.message }, 'The database is refused');
         return { status: 'schema-too-new' };
       }
       throw error;
@@ -166,7 +165,7 @@ export class UserPools implements UserDatabases {
   /** Ends a replaced pool in the background; this is the top level of that work, so it logs. */
   private end(username: string, entry: PoolEntry): void {
     entry.db.close().catch((error: unknown): void => {
-      console.error(`[malva-backend] Ending the old database pool of ${username} failed:`, error);
+      logger.error({ err: error, username }, 'Ending the old database pool failed');
     });
   }
 }

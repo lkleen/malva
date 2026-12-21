@@ -45,7 +45,7 @@ export interface ImportServiceDeps {
 }
 
 /** Rows per `UPDATE … FROM (VALUES …)` of the category parents. */
-const PARENT_BATCH_SIZE = 1000;
+const PARENT_BATCH_SIZE: number = 1000;
 
 const ACCOUNT_COLUMNS: readonly (keyof AccountRow)[] = [
   'id',
@@ -121,7 +121,7 @@ async function setCategoryParents(tx: Db, categories: readonly CategoryRow[]): P
   const children: CategoryRow[] = categories.filter(
     (category: CategoryRow): boolean => category.parent_id !== null,
   );
-  for (let start = 0; start < children.length; start += PARENT_BATCH_SIZE) {
+  for (let start: number = 0; start < children.length; start += PARENT_BATCH_SIZE) {
     const batch: CategoryRow[] = children.slice(start, start + PARENT_BATCH_SIZE);
     const params: unknown[] = batch.flatMap((category: CategoryRow): unknown[] => [
       category.id,
@@ -173,9 +173,11 @@ interface MappedImport {
 
 function mapImport(data: HibiscusData, username: string): MappedImport {
   const accounts: AccountRow[] = mapAccounts(data.accounts);
-  const accountIds = new Set<number>(accounts.map((account: AccountRow): number => account.id));
+  const accountIds: Set<number> = new Set<number>(
+    accounts.map((account: AccountRow): number => account.id),
+  );
   const categories: Mapped<CategoryRow> = mapCategories(data.categories, accountIds);
-  const categoryIds = new Set<number>(
+  const categoryIds: Set<number> = new Set<number>(
     categories.rows.map((category: CategoryRow): number => category.id),
   );
   return {

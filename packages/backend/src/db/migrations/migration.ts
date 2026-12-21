@@ -1,3 +1,4 @@
+import { logger } from '../../logging/logger';
 import type { Db } from '../database';
 
 /** A database migration that creates or alters tables. */
@@ -38,7 +39,7 @@ export interface SchemaInspection {
  */
 export async function inspectSchema(db: Db): Promise<SchemaInspection> {
   // Check if any tables exist in the public schema
-  const tables = await db.query<{ tablename: string }>(
+  const tables: { tablename: string }[] = await db.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
   );
 
@@ -47,18 +48,19 @@ export async function inspectSchema(db: Db): Promise<SchemaInspection> {
   }
 
   // Check if schema_migrations exists
-  const hasMigrations = tables.find((t) => t.tablename === 'schema_migrations') !== undefined;
+  const hasMigrations: boolean =
+    tables.find((t) => t.tablename === 'schema_migrations') !== undefined;
 
   if (!hasMigrations) {
     return { state: 'other', version: null };
   }
 
   // Get the latest migration version
-  const rows = await db.query<{ version: number }>(
+  const rows: { version: number }[] = await db.query<{ version: number }>(
     `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1`,
   );
 
-  const version = rows[0]?.version ?? null;
+  const version: number = rows[0]?.version ?? null;
   return { state: 'malva', version };
 }
 
@@ -115,7 +117,7 @@ export async function applyMigrations(
     )
   `);
 
-  const applied = await db.query<{ version: number }>(
+  const applied: { version: number }[] = await db.query<{ version: number }>(
     `SELECT version FROM ${table} ORDER BY version`,
   );
   const appliedVersions: Set<number> = new Set<number>(applied.map((row) => row.version));
@@ -128,7 +130,7 @@ export async function applyMigrations(
   for (const migration of sorted) {
     if (appliedVersions.has(migration.version)) continue;
 
-    console.log(`[malva-backend] Applying migration ${migration.version}: ${migration.name}`);
+    logger.info({ version: migration.version, name: migration.name }, 'Applying migration');
 
     await db.transaction(async (tx: Db): Promise<void> => {
       await migration.up(tx);

@@ -29,7 +29,7 @@ export interface JsonRow {
   children?: JsonRow[];
 }
 
-const BOM = '\uFEFF';
+const BOM: string = '\uFEFF';
 
 function csvField(value: string, separator: string): string {
   return value.includes(separator) || /["\r\n]/.test(value)
@@ -115,10 +115,10 @@ function scopeLines(scope: ExportScope): string[] {
   return lines;
 }
 
-const TITLE_PT = 14;
-const SCOPE_PT = 9;
-const LINE_MM = 4.5;
-const FOOTER_MM = 6;
+const TITLE_PT: number = 14;
+const SCOPE_PT: number = 9;
+const LINE_MM: number = 4.5;
+const FOOTER_MM: number = 6;
 
 /** The generated PDF and the layout it was planned with (e.g. to warn when it hits the floor). */
 export interface PdfResult {
@@ -209,7 +209,7 @@ export async function toPdf(doc: ExportDocument, options: PdfOptions): Promise<P
   const total: number = pdf.getNumberOfPages();
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(SCOPE_PT);
-  for (let current = 1; current <= total; current++) {
+  for (let current: number = 1; current <= total; current++) {
     pdf.setPage(current);
     pdf.text(
       options.labels.page(current, total),

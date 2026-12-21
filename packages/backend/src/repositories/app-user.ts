@@ -49,14 +49,14 @@ export class PostgresAppUserRepository implements AppUserRepository {
 
   /** The user's database settings; `null` while the user has none. */
   async getDatabase(username: string): Promise<AppUserDatabaseRecord | null> {
-    const rows = await this.appDb.query<AppUserDatabaseRow>(
+    const rows: AppUserDatabaseRow[] = await this.appDb.query<AppUserDatabaseRow>(
       `SELECT db_host, db_port, db_name, db_user, db_password_ciphertext, db_password_iv,
               db_password_tag, db_version
        FROM app_users WHERE username = $1`,
       [username],
     );
 
-    const row = rows[0];
+    const row: AppUserDatabaseRow = rows[0];
     if (row === undefined) return null;
 
     return {
@@ -75,7 +75,7 @@ export class PostgresAppUserRepository implements AppUserRepository {
    * port, name). Only the friendly pre-check; the unique index decides under concurrency.
    */
   async isDatabaseUsedByOther(username: string, settings: UserDatabaseSettings): Promise<boolean> {
-    const rows = await this.appDb.query<{ username: string }>(
+    const rows: { username: string }[] = await this.appDb.query<{ username: string }>(
       `SELECT username FROM app_users
        WHERE username != $1 AND lower(db_host) = $2 AND db_port = $3 AND db_name = $4 LIMIT 1`,
       [username, settings.host.toLowerCase(), settings.port, settings.name],
@@ -123,7 +123,7 @@ export class PostgresAppUserRepository implements AppUserRepository {
 
   /** Every user with a database set up. */
   async listUsersWithDatabase(): Promise<string[]> {
-    const rows = await this.appDb.query<{ username: string }>(
+    const rows: { username: string }[] = await this.appDb.query<{ username: string }>(
       'SELECT username FROM app_users ORDER BY username',
     );
     return rows.map((row): string => row.username);

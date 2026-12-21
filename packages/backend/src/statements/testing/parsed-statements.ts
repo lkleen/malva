@@ -1,7 +1,7 @@
 import type { ParsedStatement, StatementEntry } from '../statement';
 
 /** A made-up IBAN, upper case without spaces as the parser delivers it. */
-export const TEST_IBAN = 'DE02120300000000202051';
+export const TEST_IBAN: string = 'DE02120300000000202051';
 
 /** A booked entry; override only what a test cares about. */
 export function entry(overrides: Partial<StatementEntry> = {}): StatementEntry {

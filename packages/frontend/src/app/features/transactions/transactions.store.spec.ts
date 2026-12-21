@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
@@ -168,7 +172,7 @@ describe('TransactionsStore', () => {
 
     store.saveTransaction(row, { comment: 'new', category_id: null }).subscribe();
 
-    const req = httpMock.expectOne('/api/transactions/1');
+    const req: TestRequest = httpMock.expectOne('/api/transactions/1');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({
       expected: { comment: 'old', category_id: 7 },
@@ -237,7 +241,7 @@ describe('TransactionsStore', () => {
 
     store.assignCategory(rows, 8).subscribe();
 
-    const req = httpMock.expectOne('/api/transactions/assign-category');
+    const req: TestRequest = httpMock.expectOne('/api/transactions/assign-category');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       items: [
@@ -361,7 +365,7 @@ describe('TransactionsStore', () => {
     store
       .saveCategory({ kind: 'create', fields: editable, taxTag: null })
       .subscribe((row: CategoryRow) => (created = row));
-    const req = httpMock.expectOne('/api/categories');
+    const req: TestRequest = httpMock.expectOne('/api/categories');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ ...editable, taxTag: null });
     req.flush(categoryRow({ id: 9, name: 'Food' }), { status: 201, statusText: 'Created' });
@@ -385,7 +389,7 @@ describe('TransactionsStore', () => {
         taxTag: { expected: null, next: null },
       })
       .subscribe();
-    const req = httpMock.expectOne('/api/categories/7');
+    const req: TestRequest = httpMock.expectOne('/api/categories/7');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual({ expected, next, taxTag: { expected: null, next: null } });
     req.flush(null, { status: 204, statusText: 'No Content' });

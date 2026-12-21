@@ -1,10 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 import { describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import type { PostgresConfig } from '../config/config';
 import { createAuthMiddleware, INTERNAL_AUTH_SECRET_HEADER } from './auth';
 
-const VALID_USER = 'alice@example.com';
-const VALID_SECRET = 'super-secret-proxy-value';
+const VALID_USER: string = 'alice@example.com';
+const VALID_SECRET: string = 'super-secret-proxy-value';
 
 function makeConfig(overrides: Partial<PostgresConfig> = {}): PostgresConfig {
   return {
@@ -40,16 +41,16 @@ function lowercaseKeys(headers: Record<string, string>): Record<string, string> 
 }
 
 function makeContext(headers: Record<string, string>): MockContext {
-  const jsonMock = vi.fn();
-  const statusMock = vi.fn().mockReturnValue({ json: jsonMock });
-  const req = { headers: lowercaseKeys(headers) } as unknown as Request;
-  const res = { status: statusMock, locals: {} } as unknown as Response;
-  const next = vi.fn();
+  const jsonMock: Mock = vi.fn();
+  const statusMock: Mock = vi.fn().mockReturnValue({ json: jsonMock });
+  const req: Request = { headers: lowercaseKeys(headers) } as unknown as Request;
+  const res: Response = { status: statusMock, locals: {} } as unknown as Response;
+  const next: Mock = vi.fn();
   return { req, res, next, statusMock };
 }
 
 describe('createAuthMiddleware', () => {
-  const middleware = createAuthMiddleware(makeConfig());
+  const middleware: ReturnType<typeof createAuthMiddleware> = createAuthMiddleware(makeConfig());
 
   it('passes through when the identity header, matching secret, and allowlisted user are all present', () => {
     const { req, res, next } = makeContext({
@@ -142,7 +143,7 @@ describe('createAuthMiddleware', () => {
 
       expect(next).not.toHaveBeenCalled();
       expect(statusMock).toHaveBeenCalledOnce();
-      const statusCode = statusMock.mock.calls[0]?.[0] as number;
+      const statusCode: number = statusMock.mock.calls[0]?.[0] as number;
       expect(statusCode).toBeGreaterThanOrEqual(400);
       expect(statusCode).toBeLessThan(500);
     }

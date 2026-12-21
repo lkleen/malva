@@ -7,8 +7,8 @@ export type AccountKey = 'giro' | 'tagesgeld' | 'kreditkarte' | 'gemeinschaft' |
  * Invented bank: a BLZ starting with 0 is never assigned in Germany, and an IBAN with check
  * digits `00` is never valid, so nothing here can collide with a real account.
  */
-export const DEMO_BLZ = '09912345';
-export const DEMO_BIC = 'TSTBDEX0XXX';
+export const DEMO_BLZ: string = '09912345';
+export const DEMO_BIC: string = 'TSTBDEX0XXX';
 
 interface AccountDef {
   readonly id: number;

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import type { MockInstance } from 'vitest';
 import { LocaleService } from '../../services/locale.service';
 import { ThemeService } from '../../services/theme.service';
 import { installLocalStorageMock } from '../../utils/testing/local-storage-mock';
@@ -61,7 +62,9 @@ describe('UserMenuComponent', () => {
   it('shows the active theme on the Theme row and keeps the options out of the main menu', () => {
     openPanel();
 
-    const trigger = document.querySelector<HTMLButtonElement>('.user-menu__theme-trigger');
+    const trigger: HTMLButtonElement | null = document.querySelector<HTMLButtonElement>(
+      '.user-menu__theme-trigger',
+    );
     expect(trigger?.textContent).toContain('Theme');
     expect(trigger?.textContent).toContain('Classic');
     expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
@@ -71,7 +74,7 @@ describe('UserMenuComponent', () => {
   it('opens a submenu with a radio option for every supported identity', () => {
     openThemeSubmenu();
 
-    const options = themeOptions();
+    const options: HTMLButtonElement[] = themeOptions();
     expect(options.map((o) => o.textContent?.trim())).toEqual([
       'Malva',
       'Classic',
@@ -92,7 +95,7 @@ describe('UserMenuComponent', () => {
   });
 
   it('choosing a theme option switches the identity and closes the menu', () => {
-    const themeService = TestBed.inject(ThemeService);
+    const themeService: ThemeService = TestBed.inject(ThemeService);
     openThemeSubmenu();
 
     themeOptions()
@@ -125,7 +128,9 @@ describe('UserMenuComponent', () => {
     it('shows the active language on the Language row', () => {
       openPanel();
 
-      const trigger = document.querySelector<HTMLButtonElement>('.user-menu__language-trigger');
+      const trigger: HTMLButtonElement | null = document.querySelector<HTMLButtonElement>(
+        '.user-menu__language-trigger',
+      );
       expect(trigger?.textContent).toContain('Language');
       expect(trigger?.textContent).toContain('English');
     });
@@ -133,13 +138,15 @@ describe('UserMenuComponent', () => {
     it('lists every supported locale by its own name, with the active one checked', () => {
       openLanguageSubmenu();
 
-      const options = languageOptions();
+      const options: HTMLButtonElement[] = languageOptions();
       expect(options.map((o) => o.textContent?.trim())).toEqual(['English', 'Deutsch']);
       expect(options.map((o) => o.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     });
 
     it('choosing a language asks LocaleService to switch and closes the menu', () => {
-      const setLocale = vi.spyOn(TestBed.inject(LocaleService), 'setLocale').mockReturnValue();
+      const setLocale: MockInstance<LocaleService['setLocale']> = vi
+        .spyOn(TestBed.inject(LocaleService), 'setLocale')
+        .mockReturnValue();
       openLanguageSubmenu();
 
       languageOptions()
@@ -157,7 +164,9 @@ describe('UserMenuComponent', () => {
 
       openPanel();
 
-      const trigger = document.querySelector<HTMLButtonElement>('.user-menu__language-trigger');
+      const trigger: HTMLButtonElement | null = document.querySelector<HTMLButtonElement>(
+        '.user-menu__language-trigger',
+      );
       expect(trigger?.textContent).toContain('Sprache');
       expect(document.querySelector('.user-menu__identity')?.textContent).toContain(
         'Angemeldet als lars@kleen.email',
@@ -168,7 +177,9 @@ describe('UserMenuComponent', () => {
   it('includes a settings link that navigates to the settings page', () => {
     openPanel();
 
-    const settingsLink = document.querySelector<HTMLAnchorElement>('.user-menu__settings-link');
+    const settingsLink: HTMLAnchorElement | null = document.querySelector<HTMLAnchorElement>(
+      '.user-menu__settings-link',
+    );
     expect(settingsLink).toBeTruthy();
     expect(settingsLink?.getAttribute('href')).toMatch(/\/settings$/);
   });

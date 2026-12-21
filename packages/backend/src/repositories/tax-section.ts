@@ -7,6 +7,7 @@ import { getDb } from '../db/database';
 import type { Db } from '../db/database';
 import { DuplicateKeyError, StillReferencedError } from './repository-errors';
 import { translatePostgresError } from './pg-errors';
+import type { PostgresErrorFields } from './pg-errors';
 import { TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';
 
 export type TaxSectionUpdateResult = 'updated' | 'not-found' | 'conflict' | 'duplicate';
@@ -29,8 +30,8 @@ export interface TaxSectionRepository {
 
 export class PostgresTaxSectionRepository implements TaxSectionRepository {
   async list(): Promise<TaxSection[]> {
-    const db = getDb();
-    const rows = await db.query<TaxSection>(
+    const db: Db = getDb();
+    const rows: TaxSection[] = await db.query<TaxSection>(
       `SELECT code, name, form, belongs, excludes, receipts, note
        FROM tax_sections
        WHERE code != $1
@@ -41,7 +42,7 @@ export class PostgresTaxSectionRepository implements TaxSectionRepository {
   }
 
   async create(section: TaxSection): Promise<void> {
-    const db = getDb();
+    const db: Db = getDb();
     try {
       await db.execute(
         `INSERT INTO tax_sections (code, name, form, belongs, excludes, receipts, note)
@@ -71,12 +72,12 @@ export class PostgresTaxSectionRepository implements TaxSectionRepository {
     request: TaxSectionUpdateRequest,
   ): Promise<TaxSectionUpdateResult> {
     const { expected, next } = request;
-    const db = getDb();
+    const db: Db = getDb();
 
     try {
       return await db.transaction(async (tx: Db) => {
         // Guard: the row must still hold `expected`
-        const affected = await tx.execute(
+        const affected: number = await tx.execute(
           `UPDATE tax_sections
            SET code = $1, name = $2, form = $3, belongs = $4, excludes = $5, receipts = $6, note = $7
            WHERE code = $8
@@ -110,14 +111,14 @@ export class PostgresTaxSectionRepository implements TaxSectionRepository {
         }
 
         // Guard failed: not-found or conflict
-        const stillExists = await tx.query<{ code: string }>(
+        const stillExists: { code: string }[] = await tx.query<{ code: string }>(
           'SELECT code FROM tax_sections WHERE code = $1',
           [code],
         );
         return stillExists.length === 0 ? 'not-found' : 'conflict';
       });
     } catch (error: unknown) {
-      const translated = translatePostgresError(error);
+      const translated: unknown = translatePostgresError(error);
       if (translated instanceof DuplicateKeyError) {
         return 'duplicate';
       }
@@ -130,12 +131,12 @@ export class PostgresTaxSectionRepository implements TaxSectionRepository {
    * that is still a category's tag throws `StillReferencedError`.
    */
   async delete(code: TaxSectionCode): Promise<'deleted' | 'not-found'> {
-    const db = getDb();
+    const db: Db = getDb();
     try {
-      const affected = await db.execute('DELETE FROM tax_sections WHERE code = $1', [code]);
+      const affected: number = await db.execute('DELETE FROM tax_sections WHERE code = $1', [code]);
       return affected === 0 ? 'not-found' : 'deleted';
     } catch (error: unknown) {
-      const pgError = error as { code?: string };
+      const pgError: Pick<PostgresErrorFields, 'code'> = error as PostgresErrorFields;
       if (pgError.code === '23001' || pgError.code === '23503') {
         // Restrict violation (23001) or foreign key violation (23503): section is still referenced
         throw new StillReferencedError('Tax section', { cause: error });

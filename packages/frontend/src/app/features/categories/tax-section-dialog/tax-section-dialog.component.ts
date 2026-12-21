@@ -39,10 +39,10 @@ import {
 } from './tax-section-dialog.model';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const TAX_SECTION_DIALOG_TITLE_ID = 'tax-section-dialog-title';
+export const TAX_SECTION_DIALOG_TITLE_ID: string = 'tax-section-dialog-title';
 
 /** The row key of the unsaved new section; never a valid code (no NUL in codes). */
-const NEW_KEY = '\u0000new';
+const NEW_KEY: string = '\u0000new';
 
 /** The row being edited: an existing section (as the edit started from it) or a new one. */
 type OpenRow =

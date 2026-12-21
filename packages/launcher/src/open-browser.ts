@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 
 export interface OpenCommand {
   command: string;
@@ -15,7 +15,7 @@ export function openCommand(url: string, platform: NodeJS.Platform): OpenCommand
 export function openBrowser(url: string): void {
   const { command, args }: OpenCommand = openCommand(url, process.platform);
   try {
-    const child = spawn(command, args, { stdio: 'ignore', detached: true });
+    const child: ChildProcess = spawn(command, args, { stdio: 'ignore', detached: true });
     child.on('error', () => process.stdout.write(`Could not open a browser. Open ${url}\n`));
     child.unref();
   } catch {

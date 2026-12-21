@@ -12,7 +12,7 @@ export interface LauncherArgs {
   help: boolean;
 }
 
-export const USAGE = `Usage: start [options]
+export const USAGE: string = `Usage: start [options]
 
 Starts Malva locally for testing (no Docker).
 
@@ -26,7 +26,7 @@ Options:
   --help          Show this help
 `;
 
-export const DEFAULT_PORT = 8080;
+export const DEFAULT_PORT: number = 8080;
 
 export function defaultDataDir(): string {
   return join(homedir(), '.malva', 'data');
@@ -38,7 +38,7 @@ export function defaultAppDir(launcherDistDir: string): string {
 
 export function parsePort(value: string, label: string): number {
   if (!/^\d+$/.test(value)) throw new Error(`${label} must be an integer, got "${value}"`);
-  const port = Number(value);
+  const port: number = Number(value);
   if (port < 1 || port > 65535) throw new Error(`${label} must be between 1 and 65535`);
   return port;
 }
@@ -57,7 +57,7 @@ export function parseArgs(argv: string[], defaultDir: string): LauncherArgs {
     if (value === undefined || value.startsWith('--')) throw new Error(`${flag} needs a value`);
     return value;
   };
-  for (let i = 0; i < argv.length; i++) {
+  for (let i: number = 0; i < argv.length; i++) {
     const arg: string = argv[i] as string;
     switch (arg) {
       case '--demo':

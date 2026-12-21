@@ -14,7 +14,7 @@ function build(
   categories: CategoryRow[],
   assigned: Record<number, number | null>,
 ): CategoryReportRow[] {
-  const assignment = new Map<number, CategoryRow | null>(
+  const assignment: Map<number, CategoryRow | null> = new Map<number, CategoryRow | null>(
     transactions.map((t: TransactionRow): [number, CategoryRow | null] => {
       const id: number | null | undefined = assigned[t.id];
       if (id === undefined) return [t.id, null];

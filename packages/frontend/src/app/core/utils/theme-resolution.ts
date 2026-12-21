@@ -1,7 +1,7 @@
 import { SUPPORTED_THEMES, ThemeName } from '../models/theme.model';
 
-export const THEME_STORAGE_KEY = 'bm-theme';
-export const THEME_STORAGE_TTL_MS = 60 * 60 * 1000;
+export const THEME_STORAGE_KEY: string = 'bm-theme';
+export const THEME_STORAGE_TTL_MS: number = 60 * 60 * 1000;
 
 export interface ThemePreference {
   theme: ThemeName;
@@ -20,11 +20,11 @@ function isThemeName(value: unknown): value is ThemeName {
 
 function readStoredPreference(): ThemePreference | null {
   try {
-    const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const raw: string | null = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredPreference>;
+    const parsed: Partial<StoredPreference> = JSON.parse(raw) as Partial<StoredPreference>;
     if (typeof parsed.savedAt !== 'number') return null;
-    const age = Date.now() - parsed.savedAt;
+    const age: number = Date.now() - parsed.savedAt;
     if (age < 0 || age >= THEME_STORAGE_TTL_MS) return null;
 
     // Pre-rework storage used `theme: 'light' | 'dark'` as the identity itself. Both map to the
@@ -33,7 +33,7 @@ function readStoredPreference(): ThemePreference | null {
     if (parsed.theme === 'dark') return { theme: 'default', darkMode: true };
 
     if (!isThemeName(parsed.theme)) return null;
-    const darkMode = typeof parsed.darkMode === 'boolean' ? parsed.darkMode : false;
+    const darkMode: boolean = typeof parsed.darkMode === 'boolean' ? parsed.darkMode : false;
     return { theme: parsed.theme, darkMode };
   } catch {
     return null;

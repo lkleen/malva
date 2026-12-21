@@ -58,9 +58,7 @@ Root `turbo.json` — standard task graph for a web monorepo:
     "build": {
       "outputs": ["dist/**"]
     },
-    "test": {
-      "dependsOn": ["build"]
-    },
+    "test": {},
     "lint": {},
     "typecheck": {},
     "format:fix": {},
@@ -73,6 +71,11 @@ Root `turbo.json` — standard task graph for a web monorepo:
 }
 ```
 
+- `test` does **not** depend on `build`. Unit tests run against sources (Vitest transpiles them,
+  Angular's `unit-test` builder compiles its own bundle), so a `build` dependency only adds a full
+  production build to every test run — and to every pre-push on a cold cache. Add
+  `"dependsOn": ["^build"]` only when a package's tests import another workspace package's *built*
+  output.
 - Add project-specific `env` keys under `build` when the build reads environment variables.
 - Cache outputs live in `.turbo/` — add to `.gitignore`.
 - Only changed packages re-run on each `turbo` invocation.
@@ -90,12 +93,17 @@ Root `package.json` scripts delegate to `turbo run`:
   "typecheck": "turbo run typecheck",
   "format:fix": "turbo run format:fix",
   "format:check": "turbo run format:check",
+  "check": "turbo run typecheck lint format:check test",
   "start:local": "bash scripts/start-local.sh",
   "start:remote": "turbo run start:remote"
 }
 ```
 
 The `prepare` script activates Git hooks automatically after `pnpm install` — no manual setup needed.
+
+`check` is the full pre-push gate in a single `turbo` invocation: one startup instead of four, with
+the tasks running in parallel. The pre-push hook and CI both call it, so they cannot disagree about
+what "green" means.
 
 ## Local Development Setup
 
@@ -187,6 +195,29 @@ module.exports = tseslint.config(
     ],
     rules: {
       '@typescript-eslint/max-params': ['error', { max: 3 }],
+      // core.md requires explicit types even where they could be inferred.
+      '@typescript-eslint/no-inferrable-types': 'off',
+      // With the annotation required above, type arguments belong on the annotation, not on the
+      // constructor: `const m: Map<K, V> = new Map()`.
+      '@typescript-eslint/consistent-generic-constructors': ['error', 'type-annotation'],
+      // core.md: every variable carries an explicit type annotation. Exempt: for…of / for…in
+      // variables (TypeScript cannot annotate them), function expressions (their signature is
+      // written on the function), and declarations that are themselves the source of their type —
+      // `*Schema` constants (zod; types derive via z.infer) and `as const` literals — because
+      // annotating those would restate every field (DRY/SPOT).
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "VariableDeclarator[id.type='Identifier']:not([id.typeAnnotation])" +
+            ":not([init.type='ArrowFunctionExpression']):not([init.type='FunctionExpression'])" +
+            ':not(ForOfStatement > VariableDeclaration > VariableDeclarator)' +
+            ':not(ForInStatement > VariableDeclaration > VariableDeclarator)' +
+            ':not([id.name=/Schema$/])' +
+            ":not([init.type='TSAsExpression'][init.typeAnnotation.typeName.name='const'])",
+          message: 'Annotate the variable with its type, even when it could be inferred (core.md).',
+        },
+      ],
     },
   },
 );
@@ -196,6 +227,18 @@ module.exports = tseslint.config(
   parameters, introduce a dedicated params/config type.
 - Use `typescript-eslint` recommended + stylistic presets as the baseline — do not disable rules
   without a documented reason.
+- Always turn off `@typescript-eslint/no-inferrable-types` (part of `stylistic`). It forbids the
+  explicit annotations `core.md` requires (Strict typing); where the rule and `core.md` disagree,
+  `core.md` wins — never remove an annotation to satisfy a lint rule.
+- Enforce the annotations with the core `no-restricted-syntax` selector shown above, not with
+  `@typescript-eslint/typedef` (deprecated since typescript-eslint 8.33, removed in v9). Keep the
+  exemptions: `for…of`/`for…in` variables cannot be annotated, function expressions already
+  carry their signature, and `*Schema` constants and `as const` literals are the source of their
+  own type (see `core.md`). Schema constants must therefore be named `…Schema`. A project that already uses `no-restricted-syntax` merges the selectors
+  into one rule entry, since a later entry replaces an earlier one.
+- Set `@typescript-eslint/consistent-generic-constructors` to `'type-annotation'`: its default
+  (`'constructor'`) wants `const m = new Map<K, V>()` without an annotation, which contradicts
+  `core.md`.
 - Framework-specific rules (Angular, React, etc.) extend this baseline in the app's own config file.
 
 ## Prettier
@@ -214,7 +257,7 @@ module.exports = tseslint.config(
 
 - `printWidth: 100` — wider than the default 80 to accommodate TypeScript generics and decorators.
 - `trailingComma: "all"` — trailing commas in function parameters (requires ES2017+).
-- Always run `pnpm format:fix` before committing, `pnpm format:check` in CI and pre-push.
+- Always run `pnpm format:fix` before committing; `format:check` runs in CI and pre-push as part of `pnpm check`.
 
 ## Vitest
 
@@ -247,23 +290,39 @@ via `git config core.hooksPath .githooks` on every `pnpm install`.
 #!/bin/sh
 set -e
 
-echo "pre-push: typecheck..."
-pnpm typecheck
+# Git runs hooks from the repository top level; move to this workspace so pnpm finds it.
+# (The workspace may be a subdirectory of a larger repository.)
+cd "$(dirname -- "$0")/.."
 
-echo "pre-push: lint..."
-pnpm lint
+# Git feeds one line per pushed ref: <local ref> <local sha> <remote ref> <remote sha>.
+# Run the checks only when a pushed commit touches this workspace. A new branch, or a remote
+# commit that isn't available locally, cannot be compared — check it.
+zero=0000000000000000000000000000000000000000
+needed=false
+while read -r _ local_sha _ remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # deleting a ref: nothing to check
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha" 2>/dev/null ||
+    [ -n "$(git diff --name-only "$remote_sha" "$local_sha" -- .)" ]; then
+    needed=true
+    break
+  fi
+done
 
-echo "pre-push: format check..."
-pnpm format:check
+if [ "$needed" = false ]; then
+  echo "pre-push: nothing in this workspace changed, skipping checks."
+  exit 0
+fi
 
-echo "pre-push: tests..."
-pnpm test
-
+echo "pre-push: typecheck, lint, format check, tests..."
+pnpm check
 echo "pre-push: all checks passed."
 ```
 
 - `set -e` — any failing check aborts the push immediately.
-- All four checks must pass before a push is accepted: typecheck → lint → format:check → test.
+- All four checks must pass before a push that touches the workspace is accepted: typecheck, lint,
+  format:check and test, run together by `pnpm check`.
+- The skip is path-based only: a push whose commits don't touch the workspace has nothing these
+  checks could catch. CI calls the same `pnpm check`.
 - Do not bypass hooks with `--no-verify` — fix the underlying issue.
 
 ## .gitignore Additions

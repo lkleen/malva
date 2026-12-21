@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../logging/logger';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   BankConnection,
   ConnectionSyncState,
@@ -50,12 +51,17 @@ async function waitUntilIdle(harness: Harness, connectionId: number): Promise<Sy
 }
 
 async function countTransactions(harness: Harness, accountId: number): Promise<number> {
-  const rows = await harness.db.query<{ count: number }>(
+  const rows: { count: number }[] = await harness.db.query<{ count: number }>(
     'SELECT count(*)::int AS count FROM transactions WHERE account_id = $1',
     [accountId],
   );
   return rows[0]?.count ?? 0;
 }
+
+beforeEach(() => {
+  vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+});
 
 describe('SyncService', () => {
   it('stores statements and balances of the linked syncable accounts, then dedupes', async () => {
@@ -71,10 +77,10 @@ describe('SyncService', () => {
     expect(first).toMatchObject({ id: run_id, status: 'ok', new_count: 2, error_code: null });
     expect(await countTransactions(harness, checkingId)).toBe(1);
     expect(await countTransactions(harness, visaId)).toBe(1);
-    const balances = await harness.db.query<{ balance: number | null; balance_date: string }>(
-      'SELECT balance, balance_date FROM accounts WHERE id = $1',
-      [checkingId],
-    );
+    const balances: { balance: number | null; balance_date: string }[] = await harness.db.query<{
+      balance: number | null;
+      balance_date: string;
+    }>('SELECT balance, balance_date FROM accounts WHERE id = $1', [checkingId]);
     // HKSAL's balance wins over the statement's closing balance.
     expect(balances[0]).toEqual({ balance: 987.5, balance_date: TODAY });
     const connection: BankConnection | null = await harness.run(() =>
@@ -97,16 +103,16 @@ describe('SyncService', () => {
   });
 
   it('answers busy for a second sync of the same connection', async () => {
-    const held = gate();
+    const held: ReturnType<typeof gate> = gate();
     const harness: Harness = await createHarness(
       bankScript({ gates: { getStatements: held.promise } }),
     );
     const { connectionId } = await seedConnection(harness);
 
-    const first = harness.run(() =>
+    const first: Promise<{ run_id: number }> = harness.run(() =>
       harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
     );
-    const second = harness.run(() =>
+    const second: Promise<{ run_id: number }> = harness.run(() =>
       harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
     );
 
@@ -184,12 +190,16 @@ describe('SyncService', () => {
 
     const [failed] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
     expect(failed).toMatchObject({ status: 'failed', error_code: 'pin-rejected' });
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: failed?.id, code: 'pin-rejected' }),
+      'Sync run ended',
+    );
     expect(
       (await harness.run(() => harness.bankConnections.get(connectionId)))?.paused_reason,
     ).toBe('pin-rejected');
 
     const healthy: Harness = await createHarness(bankScript());
-    const seeded = await seedConnection(healthy);
+    const seeded: Awaited<ReturnType<typeof seedConnection>> = await seedConnection(healthy);
     await healthy.run(() => healthy.bankConnections.setPaused(seeded.connectionId, 'pin-rejected'));
     await healthy.run(() =>
       healthy.sync.syncNow({
@@ -244,7 +254,7 @@ describe('SyncService', () => {
   });
 
   it('stores a booking a CAMT upload brought in during the sync only once', async () => {
-    const held = gate();
+    const held: ReturnType<typeof gate> = gate();
     const harness: Harness = await createHarness(
       bankScript({ gates: { getStatements: held.promise } }),
     );
@@ -276,7 +286,7 @@ describe('SyncService', () => {
   });
 
   it('merges only into accounts still linked when the merge starts', async () => {
-    const held = gate();
+    const held: ReturnType<typeof gate> = gate();
     const harness: Harness = await createHarness(
       bankScript({ gates: { getStatements: held.promise } }),
     );

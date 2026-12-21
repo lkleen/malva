@@ -1,12 +1,16 @@
 import type { Server } from 'node:http';
-import { createServer as createNetServer, type AddressInfo } from 'node:net';
+import {
+  createServer as createNetServer,
+  type AddressInfo,
+  type Server as NetServer,
+} from 'node:net';
 
-export const PORT_SEARCH_RANGE = 20;
+export const PORT_SEARCH_RANGE: number = 20;
 
 /** Asks the OS for a free port on 127.0.0.1. */
 export function findFreePort(): Promise<number> {
   return new Promise<number>((resolve, reject) => {
-    const probe = createNetServer();
+    const probe: NetServer = createNetServer();
     probe.once('error', reject);
     probe.listen(0, '127.0.0.1', () => {
       const port: number = (probe.address() as AddressInfo).port;

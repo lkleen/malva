@@ -23,7 +23,7 @@ import { BankConnectionsService } from '../bank-connections.service';
 import { TanChallengeComponent } from './tan-challenge.component';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const TAN_DIALOG_TITLE_ID = 'tan-dialog-title';
+export const TAN_DIALOG_TITLE_ID: string = 'tan-dialog-title';
 
 export interface TanDialogData {
   readonly connection: BankConnection;

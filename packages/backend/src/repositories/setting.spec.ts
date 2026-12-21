@@ -15,7 +15,7 @@ describe('PostgresSettingRepository', () => {
 
   describe('get', () => {
     it('returns undefined for a key that does not exist', async () => {
-      const value = await runWithUserContext({ user: 'test', database: db }, () =>
+      const value: unknown = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('nonexistent'),
       );
 
@@ -28,7 +28,7 @@ describe('PostgresSettingRepository', () => {
         JSON.stringify('dark'),
       ]);
 
-      const value = await runWithUserContext({ user: 'test', database: db }, () =>
+      const value: unknown = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('theme'),
       );
 
@@ -36,13 +36,16 @@ describe('PostgresSettingRepository', () => {
     });
 
     it('returns complex JSON objects', async () => {
-      const data = { nested: { count: 42, items: ['a', 'b'] }, active: true };
+      const data: Record<string, unknown> = {
+        nested: { count: 42, items: ['a', 'b'] },
+        active: true,
+      };
       await db.execute(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())`, [
         'config',
         JSON.stringify(data),
       ]);
 
-      const value = await runWithUserContext({ user: 'test', database: db }, () =>
+      const value: unknown = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('config'),
       );
 
@@ -56,10 +59,10 @@ describe('PostgresSettingRepository', () => {
         repo.put({ key: 'lang', value: 'en' }),
       );
 
-      const rows = await db.query<{ key: string; value: unknown }>(
-        'SELECT key, value FROM settings WHERE key = $1',
-        ['lang'],
-      );
+      const rows: { key: string; value: unknown }[] = await db.query<{
+        key: string;
+        value: unknown;
+      }>('SELECT key, value FROM settings WHERE key = $1', ['lang']);
 
       expect(rows).toHaveLength(1);
       expect(rows[0]!.value).toBe('en');
@@ -73,22 +76,23 @@ describe('PostgresSettingRepository', () => {
         repo.put({ key: 'counter', value: 2 }),
       );
 
-      const rows = await db.query<{ value: unknown }>('SELECT value FROM settings WHERE key = $1', [
-        'counter',
-      ]);
+      const rows: { value: unknown }[] = await db.query<{ value: unknown }>(
+        'SELECT value FROM settings WHERE key = $1',
+        ['counter'],
+      );
 
       expect(rows).toHaveLength(1);
       expect(rows[0]!.value).toBe(2);
     });
 
     it('round-trips complex JSON values', async () => {
-      const data = { array: [1, 2, 3], obj: { x: 'y' }, nil: null };
+      const data: Record<string, unknown> = { array: [1, 2, 3], obj: { x: 'y' }, nil: null };
 
       await runWithUserContext({ user: 'test', database: db }, () =>
         repo.put({ key: 'data', value: data }),
       );
 
-      const value = await runWithUserContext({ user: 'test', database: db }, () =>
+      const value: unknown = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('data'),
       );
 
@@ -103,12 +107,15 @@ describe('PostgresSettingRepository', () => {
         await repo.put({ key: 'nil', value: null });
       });
 
-      const values = await runWithUserContext({ user: 'test', database: db }, async () => ({
-        num: await repo.get('num'),
-        bool: await repo.get('bool'),
-        str: await repo.get('str'),
-        nil: await repo.get('nil'),
-      }));
+      const values: Record<string, unknown> = await runWithUserContext(
+        { user: 'test', database: db },
+        async () => ({
+          num: await repo.get('num'),
+          bool: await repo.get('bool'),
+          str: await repo.get('str'),
+          nil: await repo.get('nil'),
+        }),
+      );
 
       expect(values).toEqual({
         num: 123.45,
@@ -128,9 +135,10 @@ describe('PostgresSettingRepository', () => {
 
       await runWithUserContext({ user: 'test', database: db }, () => repo.delete('temp'));
 
-      const rows = await db.query<{ key: string }>('SELECT key FROM settings WHERE key = $1', [
-        'temp',
-      ]);
+      const rows: { key: string }[] = await db.query<{ key: string }>(
+        'SELECT key FROM settings WHERE key = $1',
+        ['temp'],
+      );
 
       expect(rows).toHaveLength(0);
     });

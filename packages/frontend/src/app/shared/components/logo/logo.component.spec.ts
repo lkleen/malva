@@ -30,7 +30,7 @@ describe('LogoComponent', () => {
   it('should apply size class based on input', () => {
     fixture.componentRef.setInput('size', 'sm');
     fixture.detectChanges();
-    const logoEl = fixture.nativeElement.querySelector('.logo');
+    const logoEl: HTMLElement | null = fixture.nativeElement.querySelector('.logo');
     expect(logoEl?.classList.contains('logo--sm')).toBe(true);
     expect(logoEl?.classList.contains('logo--md')).toBe(false);
   });
@@ -38,20 +38,20 @@ describe('LogoComponent', () => {
   it('should hide wordmark when input is false', () => {
     fixture.componentRef.setInput('wordmark', false);
     fixture.detectChanges();
-    const wordmark = fixture.nativeElement.querySelector('.logo__wordmark');
+    const wordmark: HTMLElement | null = fixture.nativeElement.querySelector('.logo__wordmark');
     expect(wordmark).toBeNull();
   });
 
   it('should show wordmark when input is true', () => {
     fixture.componentRef.setInput('wordmark', true);
     fixture.detectChanges();
-    const wordmark = fixture.nativeElement.querySelector('.logo__wordmark');
+    const wordmark: HTMLElement | null = fixture.nativeElement.querySelector('.logo__wordmark');
     expect(wordmark).not.toBeNull();
     expect(wordmark?.textContent).toBe('Malva');
   });
 
   it('should mark SVG as aria-hidden', () => {
-    const svg = fixture.nativeElement.querySelector('svg');
+    const svg: HTMLElement | null = fixture.nativeElement.querySelector('svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
   });
 });

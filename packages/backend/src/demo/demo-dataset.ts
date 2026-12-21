@@ -16,9 +16,9 @@ export interface DemoDataset {
   readonly taxTags: TaxTag[];
 }
 
-export const DEMO_DATA_FILE_NAME = 'demo-data.json.gz';
+export const DEMO_DATA_FILE_NAME: string = 'demo-data.json.gz';
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_PATTERN: RegExp = /^\d{4}-\d{2}-\d{2}$/;
 const ARRAY_KEYS: readonly (keyof DemoDataset)[] = [
   'accounts',
   'categories',

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { DatePresetLimits, DatePresetList } from '@malva/shared/contracts/user-settings';
 
-export const DATE_PRESETS_SETTING_KEY = 'date-presets';
+export const DATE_PRESETS_SETTING_KEY: string = 'date-presets';
 
 /** Typed against the shared `DatePresetLimits` contract, which the frontend's form also uses. */
 export const DATE_PRESET_LIMITS: DatePresetLimits = {

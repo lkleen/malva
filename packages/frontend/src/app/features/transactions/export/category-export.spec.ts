@@ -1,4 +1,5 @@
 import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import {
   colDef,
@@ -42,17 +43,18 @@ const columns: readonly DataTableColDef<CategoryReportRow>[] = [
 ];
 
 function rowsOf(categories: CategoryRow[], amounts: Record<number, number[]>): CategoryReportRow[] {
-  const txs = Object.entries(amounts).flatMap(([categoryId, list]: [string, number[]]) =>
-    list.map((amount: number, index: number) => ({
-      categoryId: Number(categoryId),
-      tx: transaction({
-        id: Number(categoryId) * 100 + index,
-        amount,
-        counterparty_name: `tx${categoryId}-${index}`,
-      }),
-    })),
+  const txs: { categoryId: number; tx: TransactionRow }[] = Object.entries(amounts).flatMap(
+    ([categoryId, list]: [string, number[]]) =>
+      list.map((amount: number, index: number) => ({
+        categoryId: Number(categoryId),
+        tx: transaction({
+          id: Number(categoryId) * 100 + index,
+          amount,
+          counterparty_name: `tx${categoryId}-${index}`,
+        }),
+      })),
   );
-  const assignment = new Map<number, CategoryRow | null>(
+  const assignment: Map<number, CategoryRow | null> = new Map<number, CategoryRow | null>(
     txs.map((entry): [number, CategoryRow | null] => [
       entry.tx.id,
       categories.find((c: CategoryRow) => c.id === entry.categoryId) ?? null,

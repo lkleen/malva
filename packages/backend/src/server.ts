@@ -1,7 +1,8 @@
 import compression from 'compression';
 import cors from 'cors';
 import express from 'express';
-import type { NextFunction, Request, Response } from 'express';
+import type { Express, NextFunction, Request, Response, Router } from 'express';
+import type { Server } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadBankDirectory } from './banks/bank-directory';
@@ -20,7 +21,9 @@ import type { FintsSessionFactory } from './fints/fints-session';
 import { PendingTanRegistry, TAN_TIMEOUT_MS } from './fints/pending-tan-registry';
 import { resolveFintsProductId } from './fints/product-id';
 import type { FintsProductId } from './fints/product-id';
+import { logger } from './logging/logger';
 import { createAuthMiddleware } from './middleware/auth';
+import { createTraceMiddleware } from './middleware/trace';
 import { createUserDbMiddleware } from './middleware/user-db';
 import type { UserDatabases } from './db/user-databases';
 import { MysqlHibiscusReader } from './import/hibiscus-reader';
@@ -60,8 +63,8 @@ async function main(): Promise<void> {
     fromEnvironment: config.FINTS_PRODUCT_ID,
     embeddedDir: join(__dirname, 'fints'),
   });
-  console.log(
-    `[malva-backend] FinTS product ID: ${fintsProductId === null ? 'none (FinTS sync unavailable)' : `from the ${fintsProductId.source}`}`,
+  logger.info(
+    `FinTS product ID: ${fintsProductId === null ? 'none (FinTS sync unavailable)' : `from the ${fintsProductId.source}`}`,
   );
   // The only place the data sources differ; everything below is the same for all three.
   const dataSource: DataSourceParts = await createDataSource({
@@ -104,12 +107,14 @@ async function main(): Promise<void> {
     sync,
   });
 
-  const app = express();
+  const app: Express = express();
 
   // The proxy in front of this app is the real access control, not CORS — see
   // docs/architecture.md#authentication. Allowing all origins here is fine.
   // gzip every response the client accepts it for — mostly for `GET /api/transactions`, which
   // is several MB of JSON uncompressed. Registered first so it wraps every route below.
+  // The trace middleware comes first so every request, including compressed ones, is traced.
+  app.use(createTraceMiddleware());
   app.use(compression());
   app.use(cors());
   // `limit`: the default 100kb would reject `POST /api/transactions/assign-category` well below
@@ -117,11 +122,11 @@ async function main(): Promise<void> {
   // comments.
   app.use(express.json({ limit: '10mb' }));
 
-  const requireAuth = createAuthMiddleware(config);
+  const requireAuth: ReturnType<typeof createAuthMiddleware> = createAuthMiddleware(config);
 
   // Every /api/* route — including /api/me — sits behind the forward-auth gate. There is no
   // unauthenticated route in this app.
-  const api = express.Router();
+  const api: Router = express.Router();
   api.use(requireAuth);
   // The bank directory needs no user database.
   api.use(
@@ -188,7 +193,7 @@ async function main(): Promise<void> {
   // copies packages/frontend's `dist/frontend/browser` to `./public` next to this compiled
   // `dist/server.js`); absent in local dev, where the Angular dev server serves the frontend
   // instead — this block is then simply a no-op.
-  const publicDir = join(__dirname, '..', 'public');
+  const publicDir: string = join(__dirname, '..', 'public');
   if (existsSync(publicDir)) {
     app.use(express.static(publicDir));
     app.get('*', (_req: Request, res: Response) => {
@@ -206,11 +211,11 @@ async function main(): Promise<void> {
     // A body that is not valid JSON: body-parser's error carries the raw body (a PIN on the
     // bank-connection routes), so answer without logging the error itself.
     if (isBodyParserError(err)) {
-      console.log(`[malva-backend] Rejected a request body: ${err.type}`);
+      logger.info(`Rejected a request body: ${err.type}`);
       res.status(err.status).json({ error: 'invalid' });
       return;
     }
-    console.error('[malva-backend] Unhandled error:', err);
+    logger.error({ err }, 'Unhandled error');
     res.status(500).json({ error: 'Internal Server Error' });
   });
 
@@ -226,13 +231,13 @@ async function main(): Promise<void> {
     },
   });
 
-  const server = app.listen(config.PORT, () => {
-    console.log(`[malva-backend] Listening on port ${config.PORT}`);
+  const server: Server = app.listen(config.PORT, () => {
+    logger.info(`Listening on port ${config.PORT}`);
   });
 
   // Graceful stop: no new requests.
   const shutdown = (signal: NodeJS.Signals): void => {
-    console.log(`[malva-backend] ${signal} received, shutting down`);
+    logger.info(`${signal} received, shutting down`);
     scheduler?.stop();
     server.close(() => process.exit(0));
     server.closeAllConnections();
@@ -257,6 +262,6 @@ function isBodyParserError(err: unknown): err is BodyParserError {
 }
 
 main().catch((err: unknown) => {
-  console.error('[malva-backend] Fatal startup error:', err);
+  logger.fatal({ err }, 'Fatal startup error');
   process.exit(1);
 });

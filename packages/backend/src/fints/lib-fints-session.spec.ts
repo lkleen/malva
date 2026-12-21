@@ -29,7 +29,7 @@ type TanMediaRequirement = TanMethod['tanMediaRequirement'];
 type ResponseMock = Mock<(...args: never[]) => Promise<ClientResponse>>;
 
 /** A stand-in for lib-fints: a config holding the banking information and scripted client calls. */
-const fake = vi.hoisted(() => {
+function createFake() {
   class FakeConfig {
     tanMethodId: number | undefined;
     tanMediaName: string | undefined;
@@ -90,7 +90,9 @@ const fake = vi.hoisted(() => {
       new FakeConfig(args[2] as BankingInformation, args[5] as number | undefined),
   );
   return { FakeConfig, FakeClient, state, forFirstTimeUse, fromBankingInformation };
-});
+}
+
+const fake: ReturnType<typeof createFake> = vi.hoisted(createFake);
 
 vi.mock('lib-fints', () => ({
   FinTSClient: fake.FakeClient,
@@ -102,8 +104,8 @@ vi.mock('lib-fints', () => ({
 
 type FakeClient = InstanceType<typeof fake.FakeClient>;
 
-const PIN = '98765';
-const PRODUCT_ID = 'ABCDEFGHIJKLMNOPQRSTUVWXY';
+const PIN: string = '98765';
+const PRODUCT_ID: string = 'ABCDEFGHIJKLMNOPQRSTUVWXY';
 
 const NOT_ALLOWED: TanMediaRequirement = 0 as TanMediaRequirement;
 
@@ -752,7 +754,7 @@ describe('read-only', () => {
     join(__dirname, '../../node_modules/lib-fints/dist/types/client.d.ts'),
     'utf8',
   );
-  const ALLOWED =
+  const ALLOWED: RegExp =
     /^(synchronize\w*|selectTanMethod|selectTanMedia|getAccountBalance\w*|getAccountStatements\w*|getCreditCardStatements\w*|can\w+)$/;
 
   it('names no FinTSClient method beyond dialogs, TANs, balances and statements', () => {

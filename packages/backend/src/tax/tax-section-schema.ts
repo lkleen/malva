@@ -8,11 +8,11 @@ import type {
 import { TAX_NOT_RELEVANT_CODE } from './tax-section-defaults';
 
 /** `hf_tax_section.code` is `VARCHAR(16)`. */
-const CODE_PATTERN = /^[A-Za-z0-9-]{1,16}$/;
+const CODE_PATTERN: RegExp = /^[A-Za-z0-9-]{1,16}$/;
 /** `hf_tax_section.name` and `form` are `VARCHAR(200)`. */
-const VARCHAR_200_MAX_LENGTH = 200;
+const VARCHAR_200_MAX_LENGTH: number = 200;
 /** The guidance columns are `TEXT` (65,535 bytes); at up to 4 bytes per character this many always fit. */
-const TEXT_MAX_LENGTH = 16_383;
+const TEXT_MAX_LENGTH: number = 16_383;
 
 /** A tag code: any well-formed section code, or the built-in `St-0`. */
 export const TaxTagCodeSchema: z.ZodType<TaxTagCode> = z.string().regex(CODE_PATTERN);

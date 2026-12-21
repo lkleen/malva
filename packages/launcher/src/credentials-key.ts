@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const CREDENTIALS_KEY_FILE = 'credentials.key';
-const KEY_BYTES = 32;
-const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+export const CREDENTIALS_KEY_FILE: string = 'credentials.key';
+const KEY_BYTES: number = 32;
+const BASE64_PATTERN: RegExp = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function readKey(file: string): string {
   const value: string = readFileSync(file, 'utf8').trim();

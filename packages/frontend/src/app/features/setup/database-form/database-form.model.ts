@@ -16,7 +16,7 @@ export interface DatabaseDraft {
 export type DatabaseField = keyof DatabaseDraft;
 export type DatabaseProblem = 'host' | 'port' | 'name' | 'user' | 'password';
 
-export const DEFAULT_DATABASE_PORT = '5432';
+export const DEFAULT_DATABASE_PORT: string = '5432';
 
 export function draftOfDatabase(database: UserDatabase | null): DatabaseDraft {
   return {
@@ -53,7 +53,7 @@ export function isAllowedEntry(value: string, allowedHosts: readonly string[]): 
 export function databaseProblems(draft: DatabaseDraft, passwordSet: boolean): DatabaseProblem[] {
   const problems: DatabaseProblem[] = [];
   if (draft.host.trim() === '') problems.push('host');
-  const port = Number(draft.port);
+  const port: number = Number(draft.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push('port');
   if (draft.name.trim() === '') problems.push('name');
   if (draft.user.trim() === '') problems.push('user');

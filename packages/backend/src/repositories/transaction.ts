@@ -56,8 +56,8 @@ export interface TransactionRepository {
 
 export class PostgresTransactionRepository implements TransactionRepository {
   async list(): Promise<TransactionsResponse> {
-    const db = getDb();
-    const result = await db.queryArrays(
+    const db: Db = getDb();
+    const result: Awaited<ReturnType<Db['queryArrays']>> = await db.queryArrays(
       `SELECT ${TRANSACTION_COLUMNS.join(', ')} FROM transactions ORDER BY id`,
     );
     return { columns: TRANSACTION_COLUMNS, rows: result.rows as TransactionValue[][] };
@@ -70,7 +70,7 @@ export class PostgresTransactionRepository implements TransactionRepository {
    * write are one atomic statement. An unknown category throws `MissingReferenceError` (`category`).
    */
   async update(id: number, request: TransactionUpdateRequest): Promise<TransactionUpdateResult> {
-    const db = getDb();
+    const db: Db = getDb();
     const { expected, next } = request;
 
     let affected: number;
@@ -93,9 +93,10 @@ export class PostgresTransactionRepository implements TransactionRepository {
     }
 
     // Nothing matched: either the row is gone or it no longer holds `expected`.
-    const existing = await db.query<{ id: number }>('SELECT id FROM transactions WHERE id = $1', [
-      id,
-    ]);
+    const existing: { id: number }[] = await db.query<{ id: number }>(
+      'SELECT id FROM transactions WHERE id = $1',
+      [id],
+    );
     return existing.length === 0 ? 'not-found' : 'conflict';
   }
 
@@ -107,7 +108,7 @@ export class PostgresTransactionRepository implements TransactionRepository {
    * (`category`) after the rollback.
    */
   async assignCategory(request: TransactionAssignRequest): Promise<TransactionAssignResult> {
-    const db = getDb();
+    const db: Db = getDb();
 
     return await db
       .transaction(async (tx: Db) => {
@@ -121,7 +122,7 @@ export class PostgresTransactionRepository implements TransactionRepository {
 
         for (const item of items) {
           try {
-            const affected = await tx.execute(
+            const affected: number = await tx.execute(
               `UPDATE transactions
              SET category_id = $1
              WHERE id = $2

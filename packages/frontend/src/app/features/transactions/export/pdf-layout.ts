@@ -7,15 +7,15 @@ import type {
   PdfPaperFormat,
 } from './export.model';
 
-export const PDF_MARGIN_MM = 12;
-export const PDF_BASE_FONT_PT = 9;
-export const PDF_FLOOR_FONT_PT = 6;
+export const PDF_MARGIN_MM: number = 12;
+export const PDF_BASE_FONT_PT: number = 9;
+export const PDF_FLOOR_FONT_PT: number = 6;
 /** Left plus right padding of a table cell. */
-export const PDF_CELL_PADDING_MM = 2;
+export const PDF_CELL_PADDING_MM: number = 2;
 /** Narrowest a wrapping column may get before the layout gives up. */
-const MIN_TEXT_COLUMN_MM = 8;
-const MAX_SHRINK_ITERATIONS = 50;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const MIN_TEXT_COLUMN_MM: number = 8;
+const MAX_SHRINK_ITERATIONS: number = 50;
+const ISO_DATE: RegExp = /^\d{4}-\d{2}-\d{2}$/;
 
 const PAPER_MM: Readonly<Record<PdfPaperFormat, readonly [number, number]>> = {
   a5: [148, 210],
@@ -110,9 +110,9 @@ function isFixedColumn(column: ExportColumn, doc: ExportDocument, index: number)
 }
 
 /** Text columns never take more than this share of the printable width. */
-const MAX_TEXT_SHARE = 0.35;
+const MAX_TEXT_SHARE: number = 0.35;
 /** Longest unbreakable word a column reserves; longer tokens may be broken by the table. */
-const MAX_MIN_WORD_MM = 25;
+const MAX_MIN_WORD_MM: number = 25;
 
 interface FitContext {
   readonly params: PlanPdfLayoutParams;
@@ -205,7 +205,7 @@ function allocate(context: FitContext, fontSizePt: number, hitsFloor: boolean): 
 
 function fitShrink(context: FitContext): Fitted {
   let fontSizePt: number = PDF_BASE_FONT_PT;
-  for (let i = 0; i < MAX_SHRINK_ITERATIONS; i++) {
+  for (let i: number = 0; i < MAX_SHRINK_ITERATIONS; i++) {
     const total: number = sum(columnBounds(context, fontSizePt).max);
     if (total <= context.available) return allocate(context, fontSizePt, false);
     if (fontSizePt === PDF_FLOOR_FONT_PT) break;
@@ -226,14 +226,14 @@ function fitSplit(context: FitContext): Fitted & { pages: number[][] } {
   const count: number = max.length;
   const firstCap: number = count === 1 ? available : available / 2;
   const widths: number[] = [Math.min(max[0], firstCap)];
-  for (let i = 1; i < count; i++) widths.push(Math.min(max[i], available - widths[0]));
+  for (let i: number = 1; i < count; i++) widths.push(Math.min(max[i], available - widths[0]));
   const wrap: boolean[] = widths.map(
     (width: number, i: number): boolean => !context.fixed[i] && width < natural[i] - 1e-6,
   );
   const pages: number[][] = [];
   let current: number[] = [0];
   let used: number = widths[0];
-  for (let i = 1; i < count; i++) {
+  for (let i: number = 1; i < count; i++) {
     if (used + widths[i] > available) {
       pages.push(current);
       current = [0];

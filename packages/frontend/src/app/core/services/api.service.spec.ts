@@ -1,5 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import type {
   TransactionAssignRequest,
@@ -42,7 +46,7 @@ describe('ApiService', () => {
   it('requests /api/me', () => {
     service.getMe().subscribe();
 
-    const req = httpMock.expectOne('/api/me');
+    const req: TestRequest = httpMock.expectOne('/api/me');
     expect(req.request.method).toBe('GET');
     req.flush({
       user: 'lars@kleen.email',
@@ -54,7 +58,7 @@ describe('ApiService', () => {
   it('requests /api/accounts', () => {
     service.getAccounts().subscribe();
 
-    const req = httpMock.expectOne('/api/accounts');
+    const req: TestRequest = httpMock.expectOne('/api/accounts');
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
@@ -62,7 +66,7 @@ describe('ApiService', () => {
   it('requests /api/bank-connections', () => {
     service.getBankConnections().subscribe();
 
-    const req = httpMock.expectOne('/api/bank-connections');
+    const req: TestRequest = httpMock.expectOne('/api/bank-connections');
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
@@ -239,7 +243,7 @@ describe('ApiService', () => {
     it('searches the bank directory with the query as a param', () => {
       service.searchBanks('Spark & Co').subscribe();
 
-      const req = httpMock.expectOne(
+      const req: TestRequest = httpMock.expectOne(
         (r) => r.url === '/api/banks' && r.params.get('q') === 'Spark & Co',
       );
       expect(req.request.method).toBe('GET');
@@ -251,7 +255,7 @@ describe('ApiService', () => {
       (_name: string, route: RouteCase) => {
         route.call();
 
-        const req = httpMock.expectOne(route.url);
+        const req: TestRequest = httpMock.expectOne(route.url);
         expect(req.request.method).toBe(route.method);
         expect(req.request.body).toEqual(route.body);
         req.flush(null);
@@ -262,7 +266,7 @@ describe('ApiService', () => {
   it('requests every transaction at once, without paging or filter params', () => {
     service.getTransactions().subscribe();
 
-    const req = httpMock.expectOne('/api/transactions');
+    const req: TestRequest = httpMock.expectOne('/api/transactions');
     expect(req.request.method).toBe('GET');
     expect(req.request.params.keys()).toEqual([]);
     req.flush({ columns: [], rows: [] });
@@ -291,7 +295,7 @@ describe('ApiService', () => {
     };
     service.updateTransaction(42, request).subscribe();
 
-    const req = httpMock.expectOne('/api/transactions/42');
+    const req: TestRequest = httpMock.expectOne('/api/transactions/42');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual(request);
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -307,7 +311,7 @@ describe('ApiService', () => {
     };
     service.assignCategory(request).subscribe();
 
-    const req = httpMock.expectOne('/api/transactions/assign-category');
+    const req: TestRequest = httpMock.expectOne('/api/transactions/assign-category');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(request);
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -337,7 +341,7 @@ describe('ApiService', () => {
     let received: CategoryRow | undefined = undefined;
     service.createCategory(request).subscribe((row: CategoryRow) => (received = row));
 
-    const req = httpMock.expectOne('/api/categories');
+    const req: TestRequest = httpMock.expectOne('/api/categories');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(request);
     req.flush(stored, { status: 201, statusText: 'Created' });
@@ -366,7 +370,7 @@ describe('ApiService', () => {
     };
     service.updateCategory(9, request).subscribe();
 
-    const req = httpMock.expectOne('/api/categories/9');
+    const req: TestRequest = httpMock.expectOne('/api/categories/9');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(request);
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -375,7 +379,7 @@ describe('ApiService', () => {
   it('requests the table densities', () => {
     service.getTableDensities().subscribe();
 
-    const req = httpMock.expectOne('/api/settings/table-densities');
+    const req: TestRequest = httpMock.expectOne('/api/settings/table-densities');
     expect(req.request.method).toBe('GET');
     req.flush({});
   });
@@ -384,7 +388,7 @@ describe('ApiService', () => {
     const densities: TableDensities = { categories: 'compact' };
     service.saveTableDensities(densities).subscribe();
 
-    const req = httpMock.expectOne('/api/settings/table-densities');
+    const req: TestRequest = httpMock.expectOne('/api/settings/table-densities');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(densities);
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -393,7 +397,7 @@ describe('ApiService', () => {
   it('requests the tax tags', () => {
     service.getTaxTags().subscribe();
 
-    const req = httpMock.expectOne('/api/tax-tags');
+    const req: TestRequest = httpMock.expectOne('/api/tax-tags');
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
@@ -409,25 +413,25 @@ describe('ApiService', () => {
       note: null,
     };
     service.getTaxSections().subscribe();
-    const get = httpMock.expectOne('/api/tax-sections');
+    const get: TestRequest = httpMock.expectOne('/api/tax-sections');
     expect(get.request.method).toBe('GET');
     get.flush([]);
 
     service.createTaxSection(section).subscribe();
-    const post = httpMock.expectOne('/api/tax-sections');
+    const post: TestRequest = httpMock.expectOne('/api/tax-sections');
     expect(post.request.method).toBe('POST');
     expect(post.request.body).toEqual(section);
     post.flush(section, { status: 201, statusText: 'Created' });
 
     const request: TaxSectionUpdateRequest = { expected: section, next: { ...section, name: 'Y' } };
     service.updateTaxSection('St-X', request).subscribe();
-    const put = httpMock.expectOne('/api/tax-sections/St-X');
+    const put: TestRequest = httpMock.expectOne('/api/tax-sections/St-X');
     expect(put.request.method).toBe('PUT');
     expect(put.request.body).toEqual(request);
     put.flush(null, { status: 204, statusText: 'No Content' });
 
     service.deleteTaxSection('St-X').subscribe();
-    const del = httpMock.expectOne('/api/tax-sections/St-X');
+    const del: TestRequest = httpMock.expectOne('/api/tax-sections/St-X');
     expect(del.request.method).toBe('DELETE');
     del.flush(null, { status: 204, statusText: 'No Content' });
   });
@@ -435,7 +439,7 @@ describe('ApiService', () => {
   it('requests the date presets', () => {
     service.getDatePresets().subscribe();
 
-    const req = httpMock.expectOne('/api/settings/date-presets');
+    const req: TestRequest = httpMock.expectOne('/api/settings/date-presets');
     expect(req.request.method).toBe('GET');
     req.flush([]);
   });
@@ -446,7 +450,7 @@ describe('ApiService', () => {
     ];
     service.saveDatePresets(presets).subscribe();
 
-    const req = httpMock.expectOne('/api/settings/date-presets');
+    const req: TestRequest = httpMock.expectOne('/api/settings/date-presets');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(presets);
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -455,7 +459,7 @@ describe('ApiService', () => {
   it('deletes the stored date presets', () => {
     service.resetDatePresets().subscribe();
 
-    const req = httpMock.expectOne('/api/settings/date-presets');
+    const req: TestRequest = httpMock.expectOne('/api/settings/date-presets');
     expect(req.request.method).toBe('DELETE');
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
@@ -471,14 +475,14 @@ describe('ApiService', () => {
 
     it('requests /api/import/status', () => {
       service.getImportStatus().subscribe();
-      const req = httpMock.expectOne('/api/import/status');
+      const req: TestRequest = httpMock.expectOne('/api/import/status');
       expect(req.request.method).toBe('GET');
       req.flush({ available: true, reason: null });
     });
 
     it('posts the source to the test route', () => {
       service.testHibiscusImport(source).subscribe();
-      const req = httpMock.expectOne('/api/import/hibiscus/test');
+      const req: TestRequest = httpMock.expectOne('/api/import/hibiscus/test');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(source);
       req.flush({ ok: false, contents: null, error: 'x' });
@@ -486,7 +490,7 @@ describe('ApiService', () => {
 
     it('posts the source to the import route', () => {
       service.importHibiscus(source).subscribe();
-      const req = httpMock.expectOne('/api/import/hibiscus');
+      const req: TestRequest = httpMock.expectOne('/api/import/hibiscus');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(source);
       req.flush({});

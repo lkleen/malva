@@ -25,7 +25,7 @@ export interface TaxSectionsRouterDeps {
 }
 
 export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** GET /: every user-maintained section ordered by code, without `St-0`. */
   router.get('/', (_req: Request, res: Response, next: NextFunction): void => {
@@ -37,7 +37,9 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
 
   /** POST /: create a section. 201 with it as stored, 400 invalid body, 409 `duplicate`. */
   router.post('/', (req: Request, res: Response, next: NextFunction): void => {
-    const bodyResult = TaxSectionSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof TaxSectionSchema.safeParse> = TaxSectionSchema.safeParse(
+      req.body,
+    );
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;
@@ -58,12 +60,14 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
    * (the new code is taken).
    */
   router.put('/:code', (req: Request, res: Response, next: NextFunction): void => {
-    const codeResult = TaxSectionCodeSchema.safeParse(req.params['code']);
+    const codeResult: ReturnType<typeof TaxSectionCodeSchema.safeParse> =
+      TaxSectionCodeSchema.safeParse(req.params['code']);
     if (!codeResult.success) {
       respondWithValidationError(res, codeResult.error);
       return;
     }
-    const bodyResult = TaxSectionUpdateSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof TaxSectionUpdateSchema.safeParse> =
+      TaxSectionUpdateSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;
@@ -89,7 +93,8 @@ export function createTaxSectionsRouter(deps: TaxSectionsRouterDeps): Router {
 
   /** DELETE /:code: 204, 400 invalid code, 404 no such section, 409 `in-use` (still a tag). */
   router.delete('/:code', (req: Request, res: Response, next: NextFunction): void => {
-    const codeResult = TaxSectionCodeSchema.safeParse(req.params['code']);
+    const codeResult: ReturnType<typeof TaxSectionCodeSchema.safeParse> =
+      TaxSectionCodeSchema.safeParse(req.params['code']);
     if (!codeResult.success) {
       respondWithValidationError(res, codeResult.error);
       return;

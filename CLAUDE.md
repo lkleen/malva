@@ -32,6 +32,8 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Creating or modifying a theme file                                        | `frontend-theming` skill + `frontend-theming-custom` skill             |
 | Transactions table — columns, `/api/transactions`, grid sort/filter/group | `transactions-table` skill (`.claude/skills/transactions-table`)       |
 | Any table or grid work (`p-table`, `p-treetable`)                         | `angular-primeng-table` skill (`.claude/skills/angular-primeng-table`) |
+| Logging, log levels, trace ids, request tracing, log storage/retention    | `logging` + `pino` skills + `logging-project` skill                    |
+| Log consumer (collector/store/UI) setup                                   | `log-consumer` skill + `logging-project` skill                         |
 | Architecture decisions, ADRs (`docs/adr/`)                                | `adr` skill                                                            |
 | Planning / plan mode (writing or updating a plan)                         | `plan-mode` skill                                                      |
 | Executing an approved plan                                                | `plan-execution` skill (`.claude/skills/plan-execution`)               |

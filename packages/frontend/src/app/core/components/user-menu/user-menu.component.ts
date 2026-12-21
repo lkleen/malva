@@ -39,7 +39,7 @@ export class UserMenuComponent {
   protected readonly localeOptions: readonly Locale[] = SUPPORTED_LOCALES;
 
   protected readonly ariaLabel = computed<string>(() => {
-    const u = this.user();
+    const u: string | null = this.user();
     if (u) return this.i18n.t('userMenu.triggerLoggedIn', { user: u });
     if (this.loadError()) return this.i18n.t('userMenu.triggerError');
     return this.i18n.t('userMenu.triggerLoading');

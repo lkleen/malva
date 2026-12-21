@@ -37,7 +37,7 @@ describe('OverviewComponent', () => {
   }
 
   it('should create and load data', async () => {
-    const component = await harness.navigateByUrl('/en', OverviewComponent);
+    const component: OverviewComponent = await harness.navigateByUrl('/en', OverviewComponent);
     flushData();
     harness.detectChanges();
     await harness.fixture.whenStable();
@@ -47,7 +47,7 @@ describe('OverviewComponent', () => {
   it('should render loading state initially', async () => {
     await harness.navigateByUrl('/en', OverviewComponent);
     const root: HTMLElement = harness.routeNativeElement as HTMLElement;
-    const loadingText = root.querySelector('.status-text');
+    const loadingText: Element | null = root.querySelector('.status-text');
     expect(loadingText?.textContent).toBeTruthy();
     flushData();
   });
@@ -59,7 +59,7 @@ describe('OverviewComponent', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const root: HTMLElement = harness.routeNativeElement as HTMLElement;
-    const sections = root.querySelectorAll('.overview__section');
+    const sections: NodeListOf<Element> = root.querySelectorAll('.overview__section');
     expect(sections.length).toBeGreaterThan(0);
   });
 });

@@ -61,11 +61,12 @@ function statementErrorOf(error: unknown): StatementImportError | null {
  * `contracts/statements.d.ts`.
  */
 export function createStatementRouter(deps: StatementRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   /** Validates the body as a `StatementImportRequest`; `null` once it answered `400`. */
   function parseRequest(req: Request, res: Response): StatementImportRequest | null {
-    const parsed = StatementImportRequestSchema.safeParse(req.body);
+    const parsed: z.SafeParseReturnType<StatementImportRequest, StatementImportRequest> =
+      StatementImportRequestSchema.safeParse(req.body);
     if (parsed.success) return parsed.data;
     respondWithValidationError(res, parsed.error);
     return null;

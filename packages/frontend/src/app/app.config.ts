@@ -7,6 +7,7 @@ import Aura from '@primeuix/themes/aura';
 import { PrimeNG, providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { databaseNotConfiguredInterceptor } from './core/interceptors/database-not-configured.interceptor';
+import { traceInterceptor } from './core/interceptors/trace.interceptor';
 import { TableDensityService } from './core/services/table-density.service';
 import { TranslationService } from './core/services/translation.service';
 import { primengTranslation } from './core/utils/primeng-translation';
@@ -17,7 +18,10 @@ registerLocaleData(localeDe);
 export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(routes),
-    provideHttpClient(withFetch(), withInterceptors([databaseNotConfiguredInterceptor])),
+    provideHttpClient(
+      withFetch(),
+      withInterceptors([traceInterceptor, databaseNotConfiguredInterceptor]),
+    ),
     providePrimeNG({
       // `.dark-mode` (not the default `'system'`, which reads prefers-color-scheme) keeps the
       // dark axis under ThemeService's control across all five theme identities; `cssLayer` lets
@@ -30,8 +34,8 @@ export const appConfig: ApplicationConfig = {
     // creates there lives for the app's lifetime, re-running `primengTranslation()` — which reads
     // the locale internally via `TranslationService.t()` — on every later locale switch.
     provideAppInitializer(() => {
-      const primeng = inject(PrimeNG);
-      const i18n = inject(TranslationService);
+      const primeng: PrimeNG = inject(PrimeNG);
+      const i18n: TranslationService = inject(TranslationService);
       effect(() => primeng.setTranslation(primengTranslation(i18n)));
     }),
     // Instantiates TableDensityService at startup, so the per-view densities are loaded before

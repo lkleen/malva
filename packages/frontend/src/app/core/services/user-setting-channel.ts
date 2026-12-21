@@ -1,12 +1,13 @@
-import { DestroyRef, Signal, computed, signal } from '@angular/core';
-import { Observable, Subject, catchError, concatMap, of, tap } from 'rxjs';
+import { DestroyRef, Signal, computed, inject, signal } from '@angular/core';
+import { Observable, Subject, Subscription, catchError, concatMap, of, tap } from 'rxjs';
+import { LoggerService } from './logger.service';
 
 export interface UserSettingChannelOptions<T> {
   /** Fetches the stored value; called once on construction. */
   readonly load: () => Observable<T>;
   /** Shown until the first load or write is confirmed. */
   readonly initial: T;
-  /** Names the setting in console error messages, e.g. 'date presets'. */
+  /** Names the setting in log messages, e.g. 'date presets'. */
   readonly label: string;
   readonly destroyRef: DestroyRef;
 }
@@ -15,15 +16,16 @@ export interface UserSettingChannelOptions<T> {
  * Loads one per-user setting once and funnels every write through a single serial queue, so the
  * server receives them in call order. `value` only changes after the server confirmed a write or
  * the load answered — unsaved state is never exposed. A failed write sets `saveError` and the
- * queue keeps running. Not injectable: a service owns one instance, created in its constructor.
+ * queue keeps running. Not injectable: a service owns one instance, created in its constructor (an injection context, for the logger).
  */
 export class UserSettingChannel<T> {
+  private readonly logger: LoggerService = inject(LoggerService);
   private readonly valueState: ReturnType<typeof signal<T>>;
   private readonly loadedState = signal<boolean>(false);
   private readonly loadErrorState = signal<boolean>(false);
   private readonly pending = signal<number>(0);
   private readonly saveErrorState = signal<boolean>(false);
-  private readonly writes = new Subject<Observable<T>>();
+  private readonly writes: Subject<Observable<T>> = new Subject();
 
   readonly value: Signal<T>;
   readonly loaded: Signal<boolean> = this.loadedState.asReadonly();
@@ -35,19 +37,19 @@ export class UserSettingChannel<T> {
     this.valueState = signal<T>(options.initial);
     this.value = this.valueState.asReadonly();
 
-    const load = options.load().subscribe({
+    const load: Subscription = options.load().subscribe({
       next: (value: T) => {
         // A write that finished before the initial load did is newer than the load result.
         if (!this.loadedState()) this.valueState.set(value);
         this.loadedState.set(true);
       },
       error: (error: unknown) => {
-        console.error(`Could not load ${options.label}`, error);
+        this.logger.error('Could not load setting', { label: options.label, err: error });
         this.loadErrorState.set(true);
       },
     });
 
-    const queue = this.writes
+    const queue: Subscription = this.writes
       .pipe(
         concatMap((write: Observable<T>) =>
           write.pipe(
@@ -57,7 +59,7 @@ export class UserSettingChannel<T> {
               this.saveErrorState.set(false);
             }),
             catchError((error: unknown) => {
-              console.error(`Could not save ${options.label}`, error);
+              this.logger.error('Could not save setting', { label: options.label, err: error });
               this.saveErrorState.set(true);
               return of(null);
             }),

@@ -1,11 +1,13 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { AccountRepository } from '../repositories/account';
 import { createAccountsRouter } from './accounts';
 
-const listAccounts = vi.fn<AccountRepository['list']>();
-const updateType = vi.fn<AccountRepository['updateType']>();
+const listAccounts: Mock<AccountRepository['list']> = vi.fn<AccountRepository['list']>();
+const updateType: Mock<AccountRepository['updateType']> = vi.fn<AccountRepository['updateType']>();
 const accounts: AccountRepository = { list: listAccounts, updateType };
 
 let server: ReturnType<Express['listen']>;
@@ -30,7 +32,7 @@ beforeAll(
       );
       /* eslint-enable @typescript-eslint/no-unused-vars,@typescript-eslint/max-params */
       server = app.listen(0, () => {
-        const address = server.address();
+        const address: AddressInfo | string | null = server.address();
         if (address === null || typeof address === 'string') {
           throw new Error('Test server has no port');
         }

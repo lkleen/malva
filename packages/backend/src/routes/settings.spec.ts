@@ -1,3 +1,5 @@
+import type { AddressInfo } from 'node:net';
+import type { Mock } from 'vitest';
 import express, { Express } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatePresetList } from '@malva/shared/contracts/user-settings';
@@ -7,9 +9,9 @@ import { createSettingsRouter } from './settings';
 
 import type { SettingRepository } from '../repositories/setting';
 
-const getUserSetting = vi.fn<SettingRepository['get']>();
-const putUserSetting = vi.fn<SettingRepository['put']>();
-const deleteUserSetting = vi.fn<SettingRepository['delete']>();
+const getUserSetting: Mock<SettingRepository['get']> = vi.fn<SettingRepository['get']>();
+const putUserSetting: Mock<SettingRepository['put']> = vi.fn<SettingRepository['put']>();
+const deleteUserSetting: Mock<SettingRepository['delete']> = vi.fn<SettingRepository['delete']>();
 const settings: SettingRepository = {
   get: getUserSetting,
   put: putUserSetting,
@@ -39,7 +41,7 @@ async function fetchSettings(params: FetchSettingsParams): Promise<FetchResponse
     'content-type': 'application/json',
   };
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response: Response = await fetch(`${baseUrl}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -94,7 +96,7 @@ describe('settings router', () => {
 
         // Start server on port 0 (random available port)
         server = app.listen(0, () => {
-          const addr = server.address();
+          const addr: AddressInfo | string | null = server.address();
           if (addr && typeof addr === 'object' && 'port' in addr) {
             baseUrl = `http://127.0.0.1:${addr.port}`;
           }
@@ -115,7 +117,10 @@ describe('settings router', () => {
     it('returns DEFAULT_DATE_PRESETS when no stored row exists', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce(undefined);
 
-      const response = await fetchSettings({ path: '/settings/date-presets', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/date-presets',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(DEFAULT_DATE_PRESETS);
@@ -135,7 +140,10 @@ describe('settings router', () => {
       ];
       vi.mocked(getUserSetting).mockResolvedValueOnce(storedPresets);
 
-      const response = await fetchSettings({ path: '/settings/date-presets', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/date-presets',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(storedPresets);
@@ -145,7 +153,10 @@ describe('settings router', () => {
     it('returns 500 when stored value is corrupt (fails schema validation)', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce([{ id: 'x' }]);
 
-      const response = await fetchSettings({ path: '/settings/date-presets', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/date-presets',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(500);
       expect(typeof response.body).toBe('object');
@@ -187,7 +198,7 @@ describe('settings router', () => {
       ];
       vi.mocked(putUserSetting).mockResolvedValueOnce(undefined);
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -212,7 +223,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -233,7 +244,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -263,7 +274,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -285,7 +296,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -307,7 +318,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -327,7 +338,7 @@ describe('settings router', () => {
         name: null,
       }));
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -349,7 +360,7 @@ describe('settings router', () => {
         },
       ];
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/date-presets',
         method: 'PUT',
         body: presets,
@@ -390,7 +401,10 @@ describe('settings router', () => {
     it('returns the default empty map when no stored row exists', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce(undefined);
 
-      const response = await fetchSettings({ path: '/settings/table-densities', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/table-densities',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(DEFAULT_TABLE_DENSITIES);
@@ -404,7 +418,10 @@ describe('settings router', () => {
       };
       vi.mocked(getUserSetting).mockResolvedValueOnce(stored);
 
-      const response = await fetchSettings({ path: '/settings/table-densities', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/table-densities',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual(stored);
@@ -413,7 +430,10 @@ describe('settings router', () => {
     it('returns 500 when the stored value is corrupt (unknown density)', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce({ 'transactions-list': 'huge' });
 
-      const response = await fetchSettings({ path: '/settings/table-densities', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/table-densities',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(500);
     });
@@ -421,7 +441,10 @@ describe('settings router', () => {
     it('returns 500 when the stored value has an unknown view key', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce({ 'no-such-view': 'compact' });
 
-      const response = await fetchSettings({ path: '/settings/table-densities', method: 'GET' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/table-densities',
+        method: 'GET',
+      });
 
       expect(response.status).toBe(500);
     });
@@ -435,7 +458,7 @@ describe('settings router', () => {
         'transactions-by-category': 'comfortable',
       };
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/table-densities',
         method: 'PUT',
         body: densities,
@@ -451,7 +474,7 @@ describe('settings router', () => {
     it('saves an empty map and returns 204', async () => {
       vi.mocked(putUserSetting).mockResolvedValueOnce(undefined);
 
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/table-densities',
         method: 'PUT',
         body: {},
@@ -465,7 +488,7 @@ describe('settings router', () => {
     });
 
     it('rejects an unknown density with 400', async () => {
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/table-densities',
         method: 'PUT',
         body: { categories: 'huge' },
@@ -476,7 +499,7 @@ describe('settings router', () => {
     });
 
     it('rejects an unknown view key with 400', async () => {
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/table-densities',
         method: 'PUT',
         body: { 'no-such-view': 'compact' },
@@ -487,7 +510,7 @@ describe('settings router', () => {
     });
 
     it('rejects a bare string body with 400', async () => {
-      const response = await fetchSettings({
+      const response: FetchResponse = await fetchSettings({
         path: '/settings/table-densities',
         method: 'PUT',
         body: 'compact',
@@ -502,7 +525,10 @@ describe('settings router', () => {
     it('deletes the user setting and returns 204', async () => {
       vi.mocked(deleteUserSetting).mockResolvedValueOnce(undefined);
 
-      const response = await fetchSettings({ path: '/settings/date-presets', method: 'DELETE' });
+      const response: FetchResponse = await fetchSettings({
+        path: '/settings/date-presets',
+        method: 'DELETE',
+      });
 
       expect(response.status).toBe(204);
       expect(deleteUserSetting).toHaveBeenCalledWith('date-presets');

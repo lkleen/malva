@@ -3,6 +3,7 @@ import type {
   HibiscusContents,
   HibiscusImportResult,
   HibiscusSource,
+  HibiscusTestResponse,
 } from '@malva/shared/contracts/import';
 import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
@@ -16,8 +17,8 @@ import type { HibiscusData, HibiscusReader } from './hibiscus-reader';
 import { ImportRefusedError, ImportService } from './import-service';
 import { konto, umsatz, umsatztyp } from './testing/hibiscus-fixtures';
 
-const USER = 'alice';
-const PASSWORD = 'hibiscus-secret-4711';
+const USER: string = 'alice';
+const PASSWORD: string = 'hibiscus-secret-4711';
 const SOURCE: HibiscusSource = {
   host: 'hibiscus-db',
   port: 3306,
@@ -118,12 +119,16 @@ function asUser<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 async function count(table: string): Promise<number> {
-  const rows = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`);
+  const rows: { n: number }[] = await db.query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM ${table}`,
+  );
   return rows[0]?.n ?? -1;
 }
 
 async function codes(): Promise<string[]> {
-  const rows = await db.query<{ code: string }>('SELECT code FROM tax_sections ORDER BY code');
+  const rows: { code: string }[] = await db.query<{ code: string }>(
+    'SELECT code FROM tax_sections ORDER BY code',
+  );
   return rows.map((row: { code: string }) => row.code);
 }
 
@@ -178,7 +183,7 @@ describe('ImportService.test', () => {
 
   it('answers ok: false with the password masked', async () => {
     reader.failure = new HibiscusSourceError(`Access denied (password ${PASSWORD})`);
-    const result = await asUser(() => service().test(SOURCE));
+    const result: HibiscusTestResponse = await asUser(() => service().test(SOURCE));
     expect(result.ok).toBe(false);
     expect(result.contents).toBeNull();
     expect(result.error).not.toContain(PASSWORD);
@@ -257,7 +262,7 @@ describe('ImportService.importHibiscus', () => {
 
   it('keeps the seeded tax sections when the source has none', async () => {
     reader.data = { ...sampleData(), taxSections: null };
-    const result = await asUser(() => service().importHibiscus(SOURCE));
+    const result: HibiscusImportResult = await asUser(() => service().importHibiscus(SOURCE));
 
     expect(result.taxSections).toBe(0);
     expect(await codes()).toEqual(
@@ -272,7 +277,7 @@ describe('ImportService.importHibiscus', () => {
 
   it('imports a source without hf_* tables', async () => {
     reader.data = { ...sampleData(), taxSections: null, taxTags: null, settings: null };
-    const result = await asUser(() => service().importHibiscus(SOURCE));
+    const result: HibiscusImportResult = await asUser(() => service().importHibiscus(SOURCE));
 
     expect(result).toMatchObject({ taxSections: 0, taxTags: 0, settings: 0 });
     expect(await count('settings')).toBe(0);
@@ -399,7 +404,7 @@ describe('ImportService.importHibiscus', () => {
       ],
     };
 
-    const result = await asUser(() => service().importHibiscus(SOURCE));
+    const result: HibiscusImportResult = await asUser(() => service().importHibiscus(SOURCE));
     expect(result.settings).toBe(1);
     expect(await db.query('SELECT value FROM settings')).toEqual([
       { value: { categories: 'normal' } },

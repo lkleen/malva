@@ -17,6 +17,7 @@ function main(): void {
   }
   const productId: string = readFileSync(secretFile, 'utf8').trim();
   writeEmbeddedProductId(productId, join(distDir, 'fints'));
+  // eslint-disable-next-line no-console -- build script output, not an app log
   console.log('[embed-product-id] FinTS product ID embedded');
 }
 

@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '../logging/logger';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   BankConnection,
   BankConnectionSetupCompleteRequest,
+  BankConnectionSetupCompleteResponse,
+  BankConnectionSetupStartRequest,
   BankConnectionSetupState,
   ConnectionSyncState,
   SyncRun,
@@ -27,7 +30,7 @@ import {
 } from './testing/fixtures';
 import type { Harness } from './testing/fixtures';
 
-const START = {
+const START: BankConnectionSetupStartRequest = {
   bank_code: '12030000',
   bank_name: 'Testbank',
   server_url: 'https://fints.example.com/',
@@ -88,6 +91,11 @@ const COMPLETE: Omit<BankConnectionSetupCompleteRequest, 'links'> = {
   first_sync: 'all',
 };
 
+beforeEach(() => {
+  vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+  vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+});
+
 describe('SetupService', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -143,7 +151,7 @@ describe('SetupService', () => {
     ]);
     expect(harness.bank.calls.tans).toEqual(['123456']);
 
-    const response = await harness.run(() =>
+    const response: BankConnectionSetupCompleteResponse = await harness.run(() =>
       harness.setup.complete(USER, {
         ...COMPLETE,
         links: [
@@ -252,7 +260,7 @@ describe('SetupService', () => {
   });
 
   it('refuses steps out of order, with no setup, while a dialog runs and in demo mode', async () => {
-    const held = gate();
+    const held: ReturnType<typeof gate> = gate();
     const harness: Harness = await createHarness(
       bankScript({ gates: { synchronize: held.promise } }),
     );
@@ -337,7 +345,7 @@ describe('SetupService', () => {
     expect((await harness.run(() => harness.setup.state(USER))).step).toBe('accounts');
     expect(await harness.run(() => harness.bankConnections.list())).toHaveLength(1);
     // Without storing the PIN, a connection with automatic sync off is fine.
-    const response = await harness.run(() =>
+    const response: BankConnectionSetupCompleteResponse = await harness.run(() =>
       harness.setup.complete(USER, {
         sync_interval: 'off',
         store_pin: false,

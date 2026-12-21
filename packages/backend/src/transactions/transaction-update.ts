@@ -7,7 +7,7 @@ import type {
 
 /** `transactions.comment` is `TEXT`; at up to 4 bytes per UTF-8 character this many characters
  *  always fit, so a longer comment is a 400 rather than a DB error or truncation. */
-const COMMENT_MAX_LENGTH = 16_383;
+const COMMENT_MAX_LENGTH: number = 16_383;
 
 const TransactionEditableFieldsSchema: z.ZodType<TransactionEditableFields> = z
   .object({
@@ -25,7 +25,7 @@ export const TransactionUpdateSchema: z.ZodType<TransactionUpdateRequest> = z
   .strict();
 
 /** Upper bound of rows per bulk assignment; bigger requests are a 400, not a long transaction. */
-const ASSIGN_MAX_ITEMS = 10_000;
+const ASSIGN_MAX_ITEMS: number = 10_000;
 
 /** Body of `POST /api/transactions/assign-category`: 1 to 10,000 unique rows and the category. */
 export const TransactionAssignSchema: z.ZodType<TransactionAssignRequest> = z

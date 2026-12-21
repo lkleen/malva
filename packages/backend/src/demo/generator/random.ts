@@ -54,8 +54,8 @@ export class Random {
 
 /** A stable 32-bit hash of `text` (FNV-1a), used to derive fake account numbers from names. */
 export function hashText(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
+  let hash: number = 0x811c9dc5;
+  for (let i: number = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }

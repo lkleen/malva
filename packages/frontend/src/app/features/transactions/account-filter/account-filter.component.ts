@@ -23,7 +23,7 @@ export interface AccountFilterItem {
   readonly checked: boolean;
 }
 
-let nextId = 0;
+let nextId: number = 0;
 
 /**
  * Account picker for the transactions toolbar: a dropdown of checkboxes, one per account, plus an

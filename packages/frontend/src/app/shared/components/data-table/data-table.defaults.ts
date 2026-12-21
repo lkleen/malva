@@ -38,8 +38,8 @@ export function dashFormatter(value: unknown): string {
  * this produces, once the component applies direction, is identical to PrimeNG's own.
  */
 export function defaultComparator<Value>(a: Value, b: Value, isDescending: boolean): number {
-  const emptyA = isEmpty(a);
-  const emptyB = isEmpty(b);
+  const emptyA: boolean = isEmpty(a);
+  const emptyB: boolean = isEmpty(b);
   if (emptyA && emptyB) return 0;
   if (emptyA) return isDescending ? -1 : 1;
   if (emptyB) return isDescending ? 1 : -1;
@@ -66,7 +66,7 @@ function isEmpty(value: unknown): boolean {
  * onto this component; the copy there is removed by that migration, not by this change.
  */
 export function parseIsoDate(value: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  const match: RegExpExecArray | null = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return null;
   const [, year, month, day] = match;
   return new Date(Number(year), Number(month) - 1, Number(day));
@@ -103,8 +103,8 @@ function removeAccents(value: string): string {
  */
 export function containsMatcher(text: string, query: string): boolean {
   if (query.trim() === '') return true;
-  const filterValue = removeAccents(query).toLocaleLowerCase();
-  const stringValue = removeAccents(text).toLocaleLowerCase();
+  const filterValue: string = removeAccents(query).toLocaleLowerCase();
+  const stringValue: string = removeAccents(text).toLocaleLowerCase();
   return stringValue.includes(filterValue);
 }
 

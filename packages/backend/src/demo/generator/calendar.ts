@@ -1,8 +1,8 @@
 /** Dates as day numbers (days since 1970-01-01, UTC), so date maths never meets a time zone. */
 export type Day = number;
 
-const MS_PER_DAY = 86_400_000;
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY: number = 86_400_000;
+const DATE_PATTERN: RegExp = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function dayOf(year: number, month: number, dayOfMonth: number): Day {
   return Date.UTC(year, month - 1, dayOfMonth) / MS_PER_DAY;

@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import type { TaxSection, TaxSectionCode, TaxSectionError } from '@malva/shared/contracts/tax-tags';
 
 /** A section code: 1 to 16 letters, digits or hyphens (the server checks the same). */
-export const TAX_SECTION_CODE_PATTERN = /^[A-Za-z0-9-]{1,16}$/;
-export const TAX_SECTION_CODE_MAX_LENGTH = 16;
+export const TAX_SECTION_CODE_PATTERN: RegExp = /^[A-Za-z0-9-]{1,16}$/;
+export const TAX_SECTION_CODE_MAX_LENGTH: number = 16;
 /** Built in ("not tax-relevant"); never a user-maintained section. */
 const RESERVED_CODE: TaxSectionCode = 'St-0';
 

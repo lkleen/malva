@@ -5,10 +5,16 @@ import type {
   TableViewId,
 } from '@malva/shared/contracts/user-settings';
 
-export const TABLE_DENSITIES_SETTING_KEY = 'table-densities';
+export const TABLE_DENSITIES_SETTING_KEY: string = 'table-densities';
 
 /** Every `TableDensity` id; the compile-time check below fails if the contract gains an id. */
-export const TABLE_DENSITIES = [
+export const TABLE_DENSITIES: readonly [
+  'extra-compact',
+  'compact',
+  'normal',
+  'comfortable',
+  'spacious',
+] = [
   'extra-compact',
   'compact',
   'normal',
@@ -21,7 +27,11 @@ type MissingTableDensity = Exclude<TableDensity, (typeof TABLE_DENSITIES)[number
 export const TABLE_DENSITIES_COMPLETE: [MissingTableDensity] extends [never] ? true : never = true;
 
 /** Every `TableViewId`; the compile-time check below fails if the contract gains an id. */
-export const TABLE_VIEW_IDS = [
+export const TABLE_VIEW_IDS: readonly [
+  'transactions-list',
+  'transactions-by-category',
+  'categories',
+] = [
   'transactions-list',
   'transactions-by-category',
   'categories',

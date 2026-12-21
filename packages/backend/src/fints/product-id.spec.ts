@@ -12,8 +12,8 @@ import {
 } from './product-id';
 
 /** Made up; the real ID never appears in the repository. */
-const TEST_ID = 'ABCDEF0123456789ABCDEF012';
-const OTHER_ID = 'ZYXWVUTSRQPONMLKJIHGFEDCB';
+const TEST_ID: string = 'ABCDEF0123456789ABCDEF012';
+const OTHER_ID: string = 'ZYXWVUTSRQPONMLKJIHGFEDCB';
 
 describe('FinTS product ID', () => {
   let dir: string;

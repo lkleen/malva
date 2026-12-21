@@ -31,7 +31,7 @@ export interface Payment {
 }
 
 /** The credit card's foreign transaction fee. */
-const FOREIGN_FEE_RATE = 0.0175;
+const FOREIGN_FEE_RATE: number = 0.0175;
 
 /** Books a payment the way the bank would deliver it; returns whether it was booked. */
 export function pay(ctx: StoryContext, payment: Payment): boolean {

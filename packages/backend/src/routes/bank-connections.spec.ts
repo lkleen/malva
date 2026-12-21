@@ -1,8 +1,10 @@
+import type { AddressInfo } from 'node:net';
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type {
   BankConnection,
+  BankConnectionSettings,
   BankConnectionSetupCompleteRequest,
   BankConnectionSetupState,
   BankConnectionSetupStartRequest,
@@ -33,8 +35,8 @@ interface HttpResponse {
 }
 
 /** A PIN no id or amount in a response can match by accident. */
-const SECRET_PIN = 'sekret-pin-4711';
-const SECRET_TAN = 'sekret-tan-081507';
+const SECRET_PIN: string = 'sekret-pin-4711';
+const SECRET_TAN: string = 'sekret-tan-081507';
 
 const START: BankConnectionSetupStartRequest = {
   bank_code: '12030000',
@@ -75,7 +77,7 @@ function serve(deps: BankConnectionsRouterDeps): Promise<void> {
       res.status(500).json({ error: 'Internal Server Error' });
     });
     server = app.listen(0, (): void => {
-      const address = server.address();
+      const address: AddressInfo | string | null = server.address();
       if (address === null || typeof address === 'string') throw new Error('No port');
       baseUrl = `http://localhost:${address.port}`;
       resolve();
@@ -106,7 +108,7 @@ async function call(method: string, path: string, body?: unknown): Promise<HttpR
 }
 
 async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
-  for (let attempt = 0; attempt < 200; attempt++) {
+  for (let attempt: number = 0; attempt < 200; attempt++) {
     const value: T = await read();
     if (done(value)) return value;
     await new Promise<void>((resolve: () => void): void => {
@@ -294,13 +296,17 @@ describe('setup', () => {
 describe('one connection', () => {
   it('manages settings, PIN, links, TAN methods and removal', async () => {
     const { connectionId, checkingId } = await seedConnection(harness, { pin: true });
-    const base = `/${connectionId}`;
+    const base: string = `/${connectionId}`;
 
     const methods: HttpResponse = await call('GET', `${base}/tan-methods`);
     expect(methods.status).toBe(200);
     expect((methods.body as { id: string }[]).map((m) => m.id)).toContain('921');
 
-    const settings = { sync_interval: 'off', tan_method: '902', tan_medium: null };
+    const settings: BankConnectionSettings = {
+      sync_interval: 'off',
+      tan_method: '902',
+      tan_medium: null,
+    };
     const updated: HttpResponse = await call('PUT', `${base}/settings`, {
       expected: settings,
       next: { ...settings, sync_interval: 'daily' },
@@ -379,7 +385,7 @@ describe('one connection', () => {
 describe('sync now', () => {
   it('starts a run, refuses a second one with busy and lists the run', async () => {
     await closeServer();
-    const held = gate();
+    const held: ReturnType<typeof gate> = gate();
     harness = await createHarness(bankScript({ gates: { getStatements: held.promise } }));
     await serve(depsOf(harness));
     const { connectionId } = await seedConnection(harness);

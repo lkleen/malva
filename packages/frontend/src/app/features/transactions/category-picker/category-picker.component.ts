@@ -10,7 +10,7 @@ import {
 } from '../../../shared/components/data-table/data-table.model';
 
 /** The search field of the picker; the dialogs focus it when they open. */
-export const CATEGORY_PICKER_SEARCH_SELECTOR = 'app-category-picker input[type="search"]';
+export const CATEGORY_PICKER_SEARCH_SELECTOR: string = 'app-category-picker input[type="search"]';
 
 /**
  * A single-selection category tree with a search field (`<app-data-table>` in tree mode) and a

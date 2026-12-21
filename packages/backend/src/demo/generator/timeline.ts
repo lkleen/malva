@@ -24,8 +24,8 @@ export const PARENTAL_LEAVE_END: Day = dayOf(2023, 7, 1);
 export const D_TICKET: Day = dayOf(2023, 5, 1);
 export const KITA_START: Day = dayOf(2024, 8, 1);
 
-export const OLD_EMPLOYER = 'Kleinkram Software GmbH';
-export const NEW_EMPLOYER = 'Wolkenschieber Systems AG';
+export const OLD_EMPLOYER: string = 'Kleinkram Software GmbH';
+export const NEW_EMPLOYER: string = 'Wolkenschieber Systems AG';
 
 /** Net monthly salary in euros, by year; the 2022 entry applies from the job change. */
 const NET_SALARY: Record<number, number> = {

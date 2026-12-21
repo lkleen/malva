@@ -17,14 +17,14 @@ describe('category-report-flags', () => {
   describe('isSkippedInReports', () => {
     it('returns true when the category itself skips reports', () => {
       const category: CategoryRow = mockCategory({ id: 1, skip_in_reports: true });
-      const categoriesById = new Map([[1, category]]);
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category]]);
       expect(isSkippedInReports(category, categoriesById)).toBe(true);
     });
 
     it('returns true when a parent skips reports', () => {
       const parent: CategoryRow = mockCategory({ id: 1, parent_id: null, skip_in_reports: true });
       const child: CategoryRow = mockCategory({ id: 2, parent_id: 1, skip_in_reports: false });
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, parent],
         [2, child],
       ]);
@@ -39,7 +39,7 @@ describe('category-report-flags', () => {
       });
       const parent: CategoryRow = mockCategory({ id: 2, parent_id: 1, skip_in_reports: false });
       const child: CategoryRow = mockCategory({ id: 3, parent_id: 2, skip_in_reports: false });
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, grandparent],
         [2, parent],
         [3, child],
@@ -50,7 +50,7 @@ describe('category-report-flags', () => {
     it('returns false when neither the category nor ancestors skip reports', () => {
       const parent: CategoryRow = mockCategory({ id: 1, parent_id: null, skip_in_reports: false });
       const child: CategoryRow = mockCategory({ id: 2, parent_id: 1, skip_in_reports: false });
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, parent],
         [2, child],
       ]);
@@ -63,13 +63,13 @@ describe('category-report-flags', () => {
         parent_id: null,
         skip_in_reports: false,
       });
-      const categoriesById = new Map([[1, category]]);
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category]]);
       expect(isSkippedInReports(category, categoriesById)).toBe(false);
     });
 
     it('throws when a category is its own ancestor', () => {
       const category: CategoryRow = mockCategory({ id: 1, parent_id: 1, skip_in_reports: false });
-      const categoriesById = new Map([[1, category]]);
+      const categoriesById: Map<number, CategoryRow> = new Map([[1, category]]);
       expect(() => isSkippedInReports(category, categoriesById)).toThrowError(
         'category 1 is its own ancestor',
       );
@@ -79,7 +79,7 @@ describe('category-report-flags', () => {
       const parent: CategoryRow = mockCategory({ id: 1, parent_id: null, skip_in_reports: true });
       const child1: CategoryRow = mockCategory({ id: 2, parent_id: 1, skip_in_reports: false });
       const child2: CategoryRow = mockCategory({ id: 3, parent_id: 1, skip_in_reports: false });
-      const categoriesById = new Map([
+      const categoriesById: Map<number, CategoryRow> = new Map([
         [1, parent],
         [2, child1],
         [3, child2],

@@ -7,7 +7,7 @@ import { installMutationObserverMock } from '../../../core/utils/testing/mutatio
 import { DateRange } from '../../../core/utils/date-range';
 import { DateRangeFilterComponent } from './date-range-filter.component';
 
-const URL = '/api/settings/date-presets';
+const URL: string = '/api/settings/date-presets';
 
 const PRESETS: DatePresetList = [
   { id: 'a', name: 'Everything this year', kind: 'fixed', from: '2026-01-01', to: '2026-12-31' },

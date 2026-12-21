@@ -35,14 +35,16 @@ export class ThemeService {
   }
 
   private readInitialTheme(): ThemeName {
-    const root = document.documentElement;
-    const fromDom = SUPPORTED_THEMES.find((name) => root.classList.contains(`theme-${name}`));
+    const root: HTMLElement = document.documentElement;
+    const fromDom: ThemeName | undefined = SUPPORTED_THEMES.find((name) =>
+      root.classList.contains(`theme-${name}`),
+    );
     return fromDom ?? resolveInitialPreference().theme;
   }
 
   private readInitialDarkMode(): boolean {
-    const root = document.documentElement;
-    const themeAlreadyApplied = SUPPORTED_THEMES.some((name) =>
+    const root: HTMLElement = document.documentElement;
+    const themeAlreadyApplied: boolean = SUPPORTED_THEMES.some((name) =>
       root.classList.contains(`theme-${name}`),
     );
     if (themeAlreadyApplied) {
@@ -52,7 +54,7 @@ export class ThemeService {
   }
 
   private applyClasses(name: ThemeName, dark: boolean): void {
-    const root = document.documentElement;
+    const root: HTMLElement = document.documentElement;
     for (const n of SUPPORTED_THEMES) root.classList.remove(`theme-${n}`);
     root.classList.add(`theme-${name}`);
     root.classList.toggle('dark-mode', dark);

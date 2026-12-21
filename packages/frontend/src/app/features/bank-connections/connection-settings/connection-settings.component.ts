@@ -46,9 +46,9 @@ import { BankConnectionsService } from '../bank-connections.service';
 import { INTERVALS, INTERVAL_LABEL_KEYS } from '../sync-intervals';
 
 /** The `ariaLabelledBy` target of the dialog. */
-export const CONNECTION_SETTINGS_TITLE_ID = 'connection-settings-title';
+export const CONNECTION_SETTINGS_TITLE_ID: string = 'connection-settings-title';
 /** The removal confirmation's heading; the opener focuses it for the ⋮ menu's "Remove". */
-export const CONNECTION_SETTINGS_REMOVE_ID = 'connection-settings-remove-title';
+export const CONNECTION_SETTINGS_REMOVE_ID: string = 'connection-settings-remove-title';
 
 export interface ConnectionSettingsData {
   readonly connection: BankConnection;

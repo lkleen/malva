@@ -27,7 +27,7 @@ export interface TransactionsRouterDeps {
 }
 
 export function createTransactionsRouter(deps: TransactionsRouterDeps): Router {
-  const router = Router();
+  const router: Router = Router();
 
   // Every row, unfiltered: sorting, filtering and paging are the grid's job (see the
   // `transactions-table` skill).
@@ -44,7 +44,8 @@ export function createTransactionsRouter(deps: TransactionsRouterDeps): Router {
    * holds its `expected` values. Registered before `/:id` so the literal path is never an id.
    */
   router.post('/assign-category', (req: Request, res: Response, next: NextFunction): void => {
-    const bodyResult = TransactionAssignSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof TransactionAssignSchema.safeParse> =
+      TransactionAssignSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;
@@ -77,12 +78,14 @@ export function createTransactionsRouter(deps: TransactionsRouterDeps): Router {
    * id/body or unknown category, 404 no such transaction, 409 it no longer holds `expected`.
    */
   router.patch('/:id', (req: Request, res: Response, next: NextFunction): void => {
-    const idResult = TransactionIdSchema.safeParse(req.params['id']);
+    const idResult: ReturnType<typeof TransactionIdSchema.safeParse> =
+      TransactionIdSchema.safeParse(req.params['id']);
     if (!idResult.success) {
       respondWithValidationError(res, idResult.error);
       return;
     }
-    const bodyResult = TransactionUpdateSchema.safeParse(req.body);
+    const bodyResult: ReturnType<typeof TransactionUpdateSchema.safeParse> =
+      TransactionUpdateSchema.safeParse(req.body);
     if (!bodyResult.success) {
       respondWithValidationError(res, bodyResult.error);
       return;

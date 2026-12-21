@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { TaxTag } from '@malva/shared/contracts/tax-tags';
 import { createTestDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { runWithUserContext } from '../db/database';
@@ -36,7 +37,7 @@ describe('PostgresTaxTagRepository', () => {
         note: null,
       });
 
-      const id1 = await seedCategory(db, {
+      const id1: number = await seedCategory(db, {
         name: 'Cat1',
         parent_id: null,
         number: null,
@@ -50,7 +51,7 @@ describe('PostgresTaxTagRepository', () => {
         skip_in_reports: false,
       });
 
-      const id2 = await seedCategory(db, {
+      const id2: number = await seedCategory(db, {
         name: 'Cat2',
         parent_id: null,
         number: null,
@@ -67,7 +68,9 @@ describe('PostgresTaxTagRepository', () => {
       await seedTaxTag(db, id2, 'St-B');
       await seedTaxTag(db, id1, 'St-A');
 
-      const tags = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const tags: TaxTag[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(tags).toEqual([
         { category_id: id1, code: 'St-A' },
@@ -76,7 +79,9 @@ describe('PostgresTaxTagRepository', () => {
     });
 
     it('returns an empty array when no tags exist', async () => {
-      const tags = await runWithUserContext({ user: 'test', database: db }, () => repo.list());
+      const tags: TaxTag[] = await runWithUserContext({ user: 'test', database: db }, () =>
+        repo.list(),
+      );
 
       expect(tags).toEqual([]);
     });
@@ -92,7 +97,7 @@ describe('applyTaxTagUpdate', () => {
 
   describe('expected === next (no-op)', () => {
     it('returns true without writing when both are null', async () => {
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -106,7 +111,7 @@ describe('applyTaxTagUpdate', () => {
         skip_in_reports: false,
       });
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: null, next: null },
@@ -116,7 +121,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(true);
 
       // Verify no tag was created
-      const tags = await db.query<{ category_id: number }>(
+      const tags: { category_id: number }[] = await db.query<{ category_id: number }>(
         'SELECT category_id FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -134,7 +139,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -150,7 +155,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-X');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-X', next: 'St-X' },
@@ -160,7 +165,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(true);
 
       // Verify the tag was not changed
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -180,7 +185,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -194,7 +199,7 @@ describe('applyTaxTagUpdate', () => {
         skip_in_reports: false,
       });
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: null, next: 'St-A' },
@@ -204,7 +209,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(true);
 
       // Verify the tag was inserted
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -232,7 +237,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -248,7 +253,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-A');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: null, next: 'St-B' },
@@ -258,7 +263,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(false);
 
       // Verify the tag was not changed
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -278,7 +283,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -294,7 +299,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-X');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-X', next: null },
@@ -304,7 +309,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(true);
 
       // Verify the tag was deleted
-      const tags = await db.query<{ category_id: number }>(
+      const tags: { category_id: number }[] = await db.query<{ category_id: number }>(
         'SELECT category_id FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -322,7 +327,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -338,7 +343,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-A');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-X', next: null },
@@ -348,7 +353,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(false);
 
       // Verify the tag was not deleted
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -378,7 +383,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -394,7 +399,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-OLD');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-OLD', next: 'St-NEW' },
@@ -404,7 +409,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(true);
 
       // Verify the tag was updated
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -432,7 +437,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -448,7 +453,7 @@ describe('applyTaxTagUpdate', () => {
 
       await seedTaxTag(db, categoryId, 'St-A');
 
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-B', next: 'St-A' },
@@ -458,7 +463,7 @@ describe('applyTaxTagUpdate', () => {
       expect(result).toBe(false);
 
       // Verify the tag was not changed
-      const tags = await db.query<{ code: string }>(
+      const tags: { code: string }[] = await db.query<{ code: string }>(
         'SELECT code FROM category_tax_tags WHERE category_id = $1',
         [categoryId],
       );
@@ -478,7 +483,7 @@ describe('applyTaxTagUpdate', () => {
         note: null,
       });
 
-      const categoryId = await seedCategory(db, {
+      const categoryId: number = await seedCategory(db, {
         name: 'Test',
         parent_id: null,
         number: null,
@@ -495,7 +500,7 @@ describe('applyTaxTagUpdate', () => {
       await seedTaxTag(db, categoryId, 'St-X');
 
       // The lock should not error when acquired
-      const result = await db.transaction((tx) =>
+      const result: boolean = await db.transaction((tx) =>
         applyTaxTagUpdate(tx, {
           categoryId,
           update: { expected: 'St-X', next: 'St-X' },

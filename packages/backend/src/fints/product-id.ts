@@ -13,10 +13,10 @@ import { join } from 'node:path';
  */
 
 /** A DK product registration number: 25 characters, digits and capital letters. */
-export const FINTS_PRODUCT_ID_PATTERN = /^[0-9A-Z]{25}$/;
+export const FINTS_PRODUCT_ID_PATTERN: RegExp = /^[0-9A-Z]{25}$/;
 
 /** Written next to the compiled module, `dist/fints/`, by official release builds only. */
-export const EMBEDDED_PRODUCT_ID_FILE = 'product-id.embedded.json';
+export const EMBEDDED_PRODUCT_ID_FILE: string = 'product-id.embedded.json';
 
 /**
  * The embedded form: the ID XOR a random key, both base64. Obfuscation, not encryption — the
@@ -52,7 +52,7 @@ function assertProductId(value: string): void {
 
 function xor(data: Buffer, key: Buffer): Buffer {
   const result: Buffer = Buffer.alloc(data.length);
-  for (let index = 0; index < data.length; index++) {
+  for (let index: number = 0; index < data.length; index++) {
     // readUInt8 throws when `key` is shorter than `data`.
     result.writeUInt8(data.readUInt8(index) ^ key.readUInt8(index), index);
   }

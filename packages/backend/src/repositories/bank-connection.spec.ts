@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type {
+  BankConnection,
   BankConnectionSettings,
   SyncInterval,
 } from '@malva/shared/contracts/bank-connections';
@@ -71,7 +72,7 @@ describe('PostgresBankConnectionRepository', () => {
     await run(() => repo.create(newConnection({ bank_name: 'Zeta', pin: SECRET })));
     await run(() => repo.create(newConnection({ bank_name: 'Alpha' })));
 
-    const list = await run(() => repo.list());
+    const list: BankConnection[] = await run(() => repo.list());
 
     expect(list.map((c) => c.bank_name)).toEqual(['Alpha', 'Zeta']);
     expect(list.map((c) => c.has_pin)).toEqual([false, true]);
@@ -112,7 +113,7 @@ describe('PostgresBankConnectionRepository', () => {
         repo.updateSettings(999, { expected: settings('off'), next: settings('daily') }),
       ),
     ).toBe('not-found');
-    const connection = await run(() => repo.get(id));
+    const connection: BankConnection | null = await run(() => repo.get(id));
     expect(connection).toMatchObject({
       sync_interval: 'daily',
       tan_method: '920',
@@ -144,7 +145,7 @@ describe('PostgresBankConnectionRepository', () => {
     await run(() => repo.updateSettings(id, { expected: settings('off'), next: settings('6h') }));
     await run(() => repo.clearPin(id));
 
-    const connection = await run(() => repo.get(id));
+    const connection: BankConnection | null = await run(() => repo.get(id));
     expect(connection!.has_pin).toBe(false);
     expect(connection!.sync_interval).toBe('off');
     expect(await run(() => repo.getPin(id))).toBeNull();
@@ -190,14 +191,16 @@ describe('PostgresBankConnectionRepository', () => {
         bankSubaccount: null,
       }),
     );
-    const linked = await db.query<{ bank_connection_id: number | null }>(
-      'SELECT bank_connection_id FROM accounts WHERE id = $1',
-      [accountId],
-    );
+    const linked: { bank_connection_id: number | null }[] = await db.query<{
+      bank_connection_id: number | null;
+    }>('SELECT bank_connection_id FROM accounts WHERE id = $1', [accountId]);
     expect(linked[0]!.bank_connection_id).toBe(id);
 
     await run(() => repo.unlinkAccounts(id));
-    const unlinked = await db.query<{
+    const unlinked: {
+      bank_connection_id: number | null;
+      bank_account_number: string | null;
+    }[] = await db.query<{
       bank_connection_id: number | null;
       bank_account_number: string | null;
     }>('SELECT bank_connection_id, bank_account_number FROM accounts WHERE id = $1', [accountId]);
@@ -213,10 +216,9 @@ describe('PostgresBankConnectionRepository', () => {
     );
     await run(() => repo.delete(id));
 
-    const after = await db.query<{ bank_connection_id: number | null }>(
-      'SELECT bank_connection_id FROM accounts WHERE id = $1',
-      [accountId],
-    );
+    const after: { bank_connection_id: number | null }[] = await db.query<{
+      bank_connection_id: number | null;
+    }>('SELECT bank_connection_id FROM accounts WHERE id = $1', [accountId]);
     expect(after).toEqual([{ bank_connection_id: null }]);
     expect(await run(() => repo.list())).toEqual([]);
   });
@@ -314,7 +316,7 @@ describe('PostgresBankConnectionRepository', () => {
         last_booking_date: '2026-12-01',
       },
     ]);
-    const rows = await db.query<{ type: string; label: string }>(
+    const rows: { type: string; label: string }[] = await db.query<{ type: string; label: string }>(
       'SELECT type, label FROM accounts WHERE id = $1',
       [created],
     );

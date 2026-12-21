@@ -230,10 +230,10 @@ export class TransactionsByCategoryComponent {
     const tags: ReadonlyMap<number, TaxTagCode> | null = this.taxTags.tags();
     const sections: readonly TaxSection[] | null = this.taxSections.sections();
     if (tags === null || sections === null) throw new Error('tax tags and sections are not loaded');
-    const sectionsByCode = new Map<string, TaxSection>(
+    const sectionsByCode: Map<string, TaxSection> = new Map<string, TaxSection>(
       sections.map((section: TaxSection): [string, TaxSection] => [section.code, section]),
     );
-    const byId = new Map<number, CategoryRow>(
+    const byId: Map<number, CategoryRow> = new Map<number, CategoryRow>(
       this.store
         .categories()
         .map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),

@@ -12,7 +12,7 @@ import { APP_DIALOG_CLASS } from '../../../dialog/dialog-classes';
 import type { DataTableVisibleColDef } from '../data-table.model';
 
 /** The `ariaLabelledBy` target of the dialog (`DataTableComponent.openRowDetails`). */
-export const ROW_DETAILS_TITLE_ID = 'data-table-row-details-title';
+export const ROW_DETAILS_TITLE_ID: string = 'data-table-row-details-title';
 
 /** What `DataTableComponent` hands to the dialog. */
 export interface DataTableRowDetailsData<Row> {
