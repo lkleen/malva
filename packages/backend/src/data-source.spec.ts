@@ -187,7 +187,8 @@ describe('createDataSource with the local database', () => {
         second.repositories.settings.get(DATE_PRESETS_SETTING_KEY),
       ),
     ).toEqual([]);
-  }, 30_000); // Opens a PGlite folder twice; slow while the other suites run in parallel.
+  }, 90_000); // Opens a PGlite folder twice: ~1 s alone, but over 30 s seen while the frontend and
+  // backend suites run in parallel.
 
   it('has no app users and tests no database connection', async () => {
     const parts: DataSourceParts = await create(localConfig(join(directory, 'local-db-2')));
