@@ -25,6 +25,7 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Backend routes, repositories, the DB client                               | `docs/architecture.md`                                                 |
 | Forward-auth contract, `ALLOWED_USERS`, the demo compose                  | `docs/architecture.md#authentication`                                  |
 | Build commands, local dev, environment setup                              | `web-toolchain` skill                                                  |
+| Dependencies, `pnpm-workspace.yaml`, lockfile, pnpm version               | `pnpm` skill                                                           |
 | Layout, flexbox, responsive design, CSS conventions                       | `frontend` skill                                                       |
 | Component architecture, signals, DI, i18n                                 | `frontend-angular` skill                                               |
 | CDK overlays, a11y, virtual scroll, drag-drop                             | `frontend-angular-cdk` skill                                           |
