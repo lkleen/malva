@@ -35,7 +35,9 @@ In order of preference:
 3. **From a symptom**: query the period around the reported time for `level:error` (or `fatal`,
    `warn`), a status code (`res.statusCode:>=500`), a route (`req.url`) or a message word, and
    list the distinct `traceId` values with their first time and message. Ask the user which one
-   matches when several do.
+   matches when several do. A group with an **empty** `traceId` holds lines outside any request or
+   job: startup and shutdown, connection pools, other services (e.g. a proxy failing to reach a
+   service that is still starting). List them with `-traceId:*`; they are context, not a trace.
 4. **Background job**: a scheduled run has its own `traceId`; find the job's start line ("sync run
    started" or similar) near the reported time.
 

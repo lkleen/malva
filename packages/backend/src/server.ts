@@ -215,7 +215,8 @@ async function main(): Promise<void> {
       res.status(err.status).json({ error: 'invalid' });
       return;
     }
-    logger.error({ err }, 'Unhandled error');
+    // Logged once, with its stack, on the request's completion line (middleware/trace.ts).
+    res.err = err instanceof Error ? err : new Error(String(err));
     res.status(500).json({ error: 'Internal Server Error' });
   });
 

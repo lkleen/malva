@@ -129,11 +129,30 @@ export function createRequestLogger(logger: Logger): HttpLogger {
   return pinoHttp({
     logger,
     genReqId: (req) => parseTraceId(req.headers['traceparent'] as string | undefined),
-    customLogLevel: (_req, res, err) =>
-      err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
-    customSuccessMessage: (req, res) => `${req.method} ${req.url} ${res.statusCode}`,
+    // res.err: set by the error handler (below); the completion line is the error's one log line.
+    customLogLevel: (req, res) =>
+      res.err !== undefined
+        ? 'error'
+        : res.statusCode >= 500
+          ? 'warn' // a mapped failure, e.g. an upstream is unavailable
+          : // Express strips a router's mount path from req.url; originalUrl keeps it.
+            res.statusCode < 400 && !(req.originalUrl ?? req.url ?? '').startsWith('/api')
+            ? 'silent' // static files and the app shell
+            : 'info',
+    // pino-http invents Error('failed with status code …') for a 5xx without res.err; its stack
+    // only points into pino-http, so drop it.
+    customErrorObject: (_req, res, _error, fields) =>
+      res.err === undefined ? { res: fields.res, responseTime: fields.responseTime } : fields,
+    customErrorMessage: (_req, res) =>
+      res.err === undefined ? 'request completed' : 'request failed',
   });
 }
+
+// The Express error handler hands the error over instead of logging it a second time:
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+  res.err = err instanceof Error ? err : new Error(String(err));
+  res.status(500).json({ error: 'Internal Server Error' });
+});
 
 export function traceMiddleware(req: Request, res: Response, next: NextFunction): void {
   const traceId: string = parseTraceId(req.headers['traceparent'] as string | undefined);

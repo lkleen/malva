@@ -105,4 +105,15 @@ describe('TableDensityService', () => {
     expect(categories()).toBe('compact');
     expect(service.saveError()).toBe(false);
   });
+
+  it('leaves logging a failed load to the trace interceptor', () => {
+    const errorLog: ReturnType<typeof vi.spyOn> = vi.spyOn(console, 'error');
+    errorLog.mockClear(); // the spy from beforeEach carries earlier tests' calls
+    TestBed.tick();
+    httpMock
+      .expectOne(URL)
+      .flush({ error: 'database-not-configured' }, { status: 409, statusText: 'Conflict' });
+    expect(service.loadError()).toBe(true);
+    expect(errorLog).not.toHaveBeenCalled();
+  });
 });

@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, Subject, Subscription, catchError, concatMap, of, tap } from 'rxjs';
 import { LoggerService } from './logger.service';
@@ -44,7 +45,7 @@ export class UserSettingChannel<T> {
         this.loadedState.set(true);
       },
       error: (error: unknown) => {
-        this.logger.error('Could not load setting', { label: options.label, err: error });
+        this.logUnlessHttp('Could not load setting', options.label, error);
         this.loadErrorState.set(true);
       },
     });
@@ -59,7 +60,7 @@ export class UserSettingChannel<T> {
               this.saveErrorState.set(false);
             }),
             catchError((error: unknown) => {
-              this.logger.error('Could not save setting', { label: options.label, err: error });
+              this.logUnlessHttp('Could not save setting', options.label, error);
               this.saveErrorState.set(true);
               return of(null);
             }),
@@ -79,5 +80,14 @@ export class UserSettingChannel<T> {
   enqueue(write: Observable<T>): void {
     this.pending.update((count: number) => count + 1);
     this.writes.next(write);
+  }
+
+  /**
+   * A failed HTTP call is already logged by the trace interceptor, with its trace id and a level
+   * that fits its status (a 409 before the database is set up is expected); anything else is not.
+   */
+  private logUnlessHttp(msg: string, label: string, error: unknown): void {
+    if (error instanceof HttpErrorResponse) return;
+    this.logger.error(msg, { label, err: error });
   }
 }

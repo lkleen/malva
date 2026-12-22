@@ -37,7 +37,10 @@ Rules that go with the table:
   app handles by design (a remote service rejects a credential, the user cancels a prompt) is
   `info` or `warn` with an error code, not a stack trace.
 - **Log an error once**, at the top-level handler that decides the outcome (`core.md`, Error
-  Handling). Code mid-stack throws; it does not log and rethrow.
+  Handling). Code mid-stack throws; it does not log and rethrow. When a request logger writes a
+  completion line, the error handler hands the error to it instead of logging a second line.
+- **Log only what someone reads.** Successful requests for static files and the app shell are not
+  logged; their failures are.
 - `error` and `fatal` carry the error object under `err` (with stack). `warn` and below carry an
   error code or reason, not necessarily a stack.
 - Production runs at `info`. `debug` and `trace` must be safe to switch on, so the redaction rules
@@ -74,6 +77,10 @@ exception is the bootstrap fatal fallback, for the case that the logger itself c
 A logger service uses the same field names as the backend, writes to the browser console, and
 uses the trace id of the request an entry relates to. Components and services use it instead of
 `console.*`. The same redaction rules apply.
+
+A failed HTTP call is logged once, by the HTTP interceptor that knows its trace id and status
+(4xx as `info`, the rest as `error`). Code that reacts to the failure does not log it again; it
+logs only failures that are not HTTP errors.
 
 ## 7. Storage, retention and size cap
 
