@@ -22,14 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v3 # pnpm from package.json, Node from .nvmrc
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          cache: true
+          require-lockfile: true # runs `pnpm install --frozen-lockfile`
 
-      - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck

@@ -1,8 +1,9 @@
 packages:
   - 'packages/*'
 
-onlyBuiltDependencies:
-  - '@parcel/watcher'
-  - esbuild
-  - lmdb
-  - msgpackr-extract
+allowBuilds:
+  '@parcel/watcher': true
+  core-js: false # only prints a funding message
+  esbuild: true
+  lmdb: true
+  msgpackr-extract: true

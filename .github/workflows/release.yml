@@ -18,12 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v3 # pnpm from package.json, Node from .nvmrc
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          cache: true
+          require-lockfile: true # runs `pnpm install --frozen-lockfile`
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm test
@@ -53,14 +51,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: pnpm/setup@v3 # pnpm from package.json, Node from .nvmrc
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
+          cache: true
+          require-lockfile: true # runs `pnpm install --frozen-lockfile`
 
       # Only tag builds are official and get the FinTS product ID (see image.yml for why). It goes
       # into a file readable only by the runner, never into an argument or log.
