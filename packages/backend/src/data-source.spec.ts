@@ -1,7 +1,16 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import type { TransactionRow, TransactionsResponse } from '@malva/shared/contracts/transactions';
 import type { Config, DemoConfig, LocalConfig } from './config/config';
 import { createDataSource } from './data-source';
@@ -91,6 +100,10 @@ beforeAll(() => {
   directory = mkdtempSync(join(tmpdir(), 'malva-data-source-'));
   demoDataPath = join(directory, DEMO_DATA_FILE_NAME);
   writeFileSync(demoDataPath, encodeDemoDataset(dataset));
+});
+
+// Before every test: `restoreMocks` undoes spies between tests.
+beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation((): void => undefined);
 });
 
@@ -135,10 +148,14 @@ describe('createDataSource with the demo data', () => {
     }
   });
 
-  it('logs that changes stay in memory', () => {
-    expect(console.log).toHaveBeenCalledWith(
-      expect.stringContaining('Demo data: changes stay in memory'),
-    );
+  it('logs that changes stay in memory', async () => {
+    const log: MockInstance<typeof console.log> = vi
+      .spyOn(console, 'log')
+      .mockImplementation((): void => undefined);
+
+    await create(demoConfig);
+
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Demo data: changes stay in memory'));
   });
 
   it('has no app users and tests no database connection', async () => {

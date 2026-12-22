@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
+import { ApplicationRef, NgZone, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
@@ -102,21 +102,31 @@ describe('CategoryEditDialogComponent', () => {
   });
 
   afterEach(() => {
-    vi.useRealTimers();
-    TestBed.inject(Dialog).closeAll();
+    try {
+      // RxJS reports errors from a timer. Fire what is pending, or a hidden error never surfaces.
+      vi.runOnlyPendingTimers();
+    } finally {
+      vi.useRealTimers();
+      TestBed.inject(Dialog).closeAll();
+    }
   });
 
+  /** Renders inside the zone, as the app does. Outside it, effects cause NG0101 (recursive tick). */
+  function render(): void {
+    TestBed.inject(NgZone).run((): void => appRef.tick());
+  }
+
   async function settle(): Promise<void> {
-    appRef.tick();
+    render();
     await vi.advanceTimersByTimeAsync(50);
-    appRef.tick();
+    render();
   }
 
   /** Runs the 300 ms debounce of the preview. */
   function flushPreview(): void {
-    appRef.tick();
+    render();
     vi.advanceTimersByTime(300);
-    appRef.tick();
+    render();
   }
 
   function dialog(): HTMLElement {
@@ -142,7 +152,7 @@ describe('CategoryEditDialogComponent', () => {
   function type(el: HTMLInputElement, text: string): void {
     el.value = text;
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    appRef.tick();
+    render();
   }
 
   function previewRow(text: string): string {
@@ -184,7 +194,7 @@ describe('CategoryEditDialogComponent', () => {
     await openCreate();
 
     type(input('category-edit-pattern'), 'rewe');
-    appRef.tick();
+    render();
     expect(summary()).toBe('0 matching · 0 assigned here');
     flushPreview();
 
@@ -207,7 +217,7 @@ describe('CategoryEditDialogComponent', () => {
 
     type(input('category-edit-pattern'), '(rewe');
     dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
-    appRef.tick();
+    render();
     flushPreview();
 
     expect(dialog().querySelector('.category-edit__problem')?.getAttribute('role')).toBe('alert');
@@ -229,7 +239,7 @@ describe('CategoryEditDialogComponent', () => {
     expect(button('Apply').disabled).toBe(false);
 
     button('Apply').click();
-    appRef.tick();
+    render();
     const fields: CategoryEditableFields = editableFieldsOf(category);
     expect(saveCalls).toEqual([
       {
@@ -257,7 +267,7 @@ describe('CategoryEditDialogComponent', () => {
     const el: HTMLSelectElement = taxSelect();
     el.value = value;
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    appRef.tick();
+    render();
   }
 
   it('lets an edit that only changes the tax section be saved, expecting the opened tag', async () => {
@@ -281,7 +291,7 @@ describe('CategoryEditDialogComponent', () => {
     // A change made elsewhere meanwhile must not move `expected`.
     tags.set(new Map<number, TaxTagCode>([[2, 'St-0']]));
     button('Apply').click();
-    appRef.tick();
+    render();
     expect(saveCalls[0]).toMatchObject({ taxTag: { expected: 'St-VA', next: 'St-WK' } });
 
     saves.next(category);
@@ -294,7 +304,7 @@ describe('CategoryEditDialogComponent', () => {
 
     pickTax('St-0');
     button('Create').click();
-    appRef.tick();
+    render();
     expect(saveCalls[0]).toMatchObject({ kind: 'create', taxTag: 'St-0' });
 
     saves.next(categoryRow({ id: 9, name: 'Shop' }));
@@ -314,7 +324,7 @@ describe('CategoryEditDialogComponent', () => {
     ).find((el: HTMLElement) => el.children.length === 0 && el.textContent?.trim() === 'Living');
     if (!item) throw new Error('parent option not rendered');
     item.click();
-    appRef.tick();
+    render();
 
     expect(inheritText()).toContain('St-VA');
     expect(dialog().querySelector('app-tax-description')?.textContent).toContain(
@@ -337,7 +347,7 @@ describe('CategoryEditDialogComponent', () => {
     type(input('category-edit-name'), 'Changed');
     button('Apply').click();
     saves.error(new HttpErrorResponse({ status: 409 }));
-    appRef.tick();
+    render();
 
     expect(dialog().querySelector('.app-dialog__error')?.textContent).toContain(
       'changed elsewhere',
@@ -351,7 +361,7 @@ describe('CategoryEditDialogComponent', () => {
     type(input('category-edit-name'), 'Changed');
     button('Apply').click();
     saves.error(new HttpErrorResponse({ status: 400, error: { error: 'cycle' } }));
-    appRef.tick();
+    render();
 
     expect(dialog().querySelector('.app-dialog__error')?.textContent).toContain('subcategories');
     expect(button('Apply').disabled).toBe(false);

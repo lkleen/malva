@@ -28,6 +28,8 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Dependencies, `pnpm-workspace.yaml`, lockfile, pnpm version               | `pnpm` skill                                                           |
 | Layout, flexbox, responsive design, CSS conventions                       | `frontend` skill                                                       |
 | Component architecture, signals, DI, i18n                                 | `frontend-angular` skill                                               |
+| Unit tests (`*.spec.ts`), fake timers, stubs, test log output             | `vitest` skill (Angular rendering: `frontend-angular` skill)           |
+| Test runner setup, isolation, parallel or order-dependent tests           | `unit-testing` skill + `vitest` skill                                  |
 | CDK overlays, a11y, virtual scroll, drag-drop                             | `frontend-angular-cdk` skill                                           |
 | Tokens, theming, dark mode                                                | `frontend-theming` skill                                               |
 | Creating or modifying a theme file                                        | `frontend-theming` skill + `frontend-theming-custom` skill             |

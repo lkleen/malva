@@ -1,6 +1,6 @@
 ---
 name: web-toolchain
-description: Toolchain conventions for pnpm + Turborepo web monorepos — script naming (start:local / start:remote, never an unprefixed alias), pnpm workspace and packageManager pinning, turbo.json task graph, root scripts, .nvmrc, the strict tsconfig baseline, ESLint flat config with max-params 3, Prettier settings, Vitest setup, .githooks pre-push, .gitignore additions and local env files. Use when touching package.json scripts, build/lint/test/format config, git hooks, local dev setup or environment files in a web project.
+description: Toolchain conventions for pnpm + Turborepo web monorepos — script naming (start:local / start:remote, never an unprefixed alias), pnpm workspace and packageManager pinning, turbo.json task graph, root scripts, .nvmrc, the strict tsconfig baseline, ESLint flat config with max-params 3, Prettier settings, .githooks pre-push, .gitignore additions and local env files. Use when touching package.json scripts, build/lint/test/format config, git hooks, local dev setup or environment files in a web project.
 ---
 
 # Web Toolchain
@@ -269,23 +269,8 @@ module.exports = tseslint.config(
 
 ## Vitest
 
-Per-app `tsconfig.spec.json` extends the app tsconfig and adds Vitest globals:
-
-```json
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "outDir": "./out-tsc/spec",
-    "types": ["vitest/globals", "node"]
-  },
-  "include": ["src/**/*.spec.ts", "src/**/*.d.ts"]
-}
-```
-
-- Use `happy-dom` as the DOM implementation for unit tests (lighter than jsdom).
-- Test files: `*.spec.ts` co-located next to the source file.
-- Angular projects use `@angular/build:unit-test` with `runner: "vitest"` in `angular.json` instead
-  of a standalone `vite.config.ts`.
+Setup (`tsconfig.spec.json`, `happy-dom`, the Angular builder) and how to write tests are in the
+`vitest` skill, the general rules (isolation, stateless specs) in `unit-testing`.
 
 ## Git Hooks
 
