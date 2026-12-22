@@ -38,3 +38,7 @@ release/
 
 # FinTS product ID embedded by official release builds — never committed
 product-id.embedded.json
+
+# Local preview helpers. No trailing slash on `public`: it is a symlink, which `public/` would not match.
+.claude/launch.json
+packages/backend/public
