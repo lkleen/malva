@@ -21,4 +21,7 @@ export const KNOWN_BANK_SERVERS: readonly KnownBankServer[] = [
   { bank_code: '20041177', server_url: 'https://fints.comdirect.de/fints' },
   { bank_code: '20041188', server_url: 'https://fints.comdirect.de/fints' },
   { bank_code: '20041199', server_url: 'https://fints.comdirect.de/fints' },
+  // Consorsbank, and the former DAB Bank it runs.
+  { bank_code: '70120400', server_url: 'https://brokerage-hbci.consorsbank.de/hbci' },
+  { bank_code: '76030080', server_url: 'https://brokerage-hbci.consorsbank.de/hbci' },
 ];

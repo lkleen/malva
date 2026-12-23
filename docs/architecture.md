@@ -491,7 +491,9 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   `fints/fake-bank.ts` is the spec double, never behind a runtime flag.
 - `fints/library-console.ts` — `lib-fints` reports an answer it cannot read only on the console and
   then returns an empty list, or prints the bank's whole answer. Every library call runs through
-  `runLibraryCall`, which prints nothing and turns such a complaint into `unreadable-answer`.
+  `runLibraryCall`, which prints nothing and turns such a complaint into `unreadable-answer`. The
+  log line's `complaint` names the error class and stack frames, never the message, which can quote
+  the answer.
 - `fints/pending-tan-registry.ts` — open TAN challenges, keyed per setup or run. TANs and photoTAN
   images live in memory only. A challenge times out after 15 minutes; a decoupled one is polled
   by the session after the bank's delay, and an answer makes it ask at once.

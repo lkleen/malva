@@ -18,11 +18,20 @@ describe('runLibraryCall', () => {
   it('reports a complaint without printing it', async () => {
     const outcome: LibraryOutcome<string> = await runLibraryCall(async (): Promise<string> => {
       await later();
-      console.warn('CAMT parsing failed:', 'canary');
+      console.warn(
+        'CAMT parsing failed:',
+        new SyntaxError('canary\n    at canary (canary.js:1:1)'),
+      );
       return 'empty';
     });
 
-    expect(outcome).toEqual({ status: 'returned', value: 'empty', complained: true });
+    expect(outcome).toMatchObject({
+      status: 'returned',
+      value: 'empty',
+      complaint: { errorName: 'SyntaxError' },
+    });
+    expect(outcome.complaint?.frames[0]).toContain('library-console.spec.ts:');
+    expect(JSON.stringify(outcome)).not.toContain('canary');
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -37,8 +46,8 @@ describe('runLibraryCall', () => {
     warn.mockClear();
     console.warn('from elsewhere');
 
-    expect(loud?.complained).toBe(true);
-    expect(quiet?.complained).toBe(false);
+    expect(loud?.complaint).toEqual({ errorName: null, frames: [] });
+    expect(quiet?.complaint).toBeNull();
     expect(warn).toHaveBeenCalledExactlyOnceWith('from elsewhere');
   });
 
@@ -57,7 +66,7 @@ describe('runLibraryCall', () => {
       new HttpClient('https://bank.example').sendMessage(message as never),
     );
 
-    expect(outcome).toMatchObject({ status: 'threw', complained: true });
+    expect(outcome).toMatchObject({ status: 'threw', complaint: { errorName: 'Error' } });
     expect(error).not.toHaveBeenCalled();
   });
 });

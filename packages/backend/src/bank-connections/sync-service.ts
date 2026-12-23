@@ -12,7 +12,7 @@ import type { DataSource } from '../config/config';
 import type { CredentialCrypto, EncryptedSecret } from '../db/credential-crypto';
 import { getDb } from '../db/database';
 import { UserBusyError, whileUserBusy } from '../db/user-activity';
-import { FintsError, TanRequiredError } from '../fints/fints-session';
+import { FintsError, loggableDetails, TanRequiredError } from '../fints/fints-session';
 import type {
   FintsAccountRef,
   FintsBankAccount,
@@ -481,14 +481,14 @@ export class SyncService {
     let status: SyncRunStatus = 'failed';
     let errorCode = 'internal';
     let pause: BankConnectionPauseReason | null = null;
-    let bankCodes: readonly number[] = [];
+    let details: Record<string, unknown> = {};
     if (error instanceof TanRequiredError) {
       status = 'tan-required';
       errorCode = 'tan-required';
       pause = 'tan-required';
     } else if (error instanceof FintsError) {
       errorCode = error.code;
-      bankCodes = error.bankCodes;
+      details = loggableDetails(error);
       // Repeating a rejected login could make the bank lock it.
       if (error.code === 'pin-rejected' || error.code === 'login-rejected') pause = 'pin-rejected';
     }
@@ -497,7 +497,7 @@ export class SyncService {
     } else {
       // Only the code: a bank's message may quote personal data.
       getLogger().warn(
-        { runId: context.runId, connectionId, code: errorCode, bankCodes },
+        { runId: context.runId, connectionId, code: errorCode, ...details },
         'A sync run did not succeed',
       );
     }

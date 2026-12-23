@@ -12,7 +12,7 @@ import type {
 } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import type { CredentialCrypto } from '../db/credential-crypto';
-import { FintsError } from '../fints/fints-session';
+import { FintsError, loggableDetails } from '../fints/fints-session';
 import type {
   FintsBankAccount,
   FintsSession,
@@ -350,7 +350,7 @@ export class SetupService {
           getLogger().error({ err: error }, 'A bank connection setup failed');
         } else {
           // Only the code: a bank's message may quote personal data.
-          getLogger().warn({ code, bankCodes: error.bankCodes }, 'A bank connection setup failed');
+          getLogger().warn({ code, ...loggableDetails(error) }, 'A bank connection setup failed');
         }
         // The dialog runs in the context of the request that started it.
         return { step: 'failed', error: code, traceId: currentTraceId() ?? null };

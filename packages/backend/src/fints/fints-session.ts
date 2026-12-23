@@ -5,6 +5,7 @@ import type {
   TanMethodOption,
 } from '@malva/shared/contracts/bank-connections';
 import type { StatementBalance, StatementEntry } from '../statements/statement';
+import type { LibraryComplaint } from './library-console';
 
 /**
  * The FinTS dialogs Malva has with a bank, independent of `lib-fints`. Read-only by design: the
@@ -148,6 +149,21 @@ export class FintsError extends Error {
     super(message);
     this.name = 'FintsError';
   }
+}
+
+/** The library could not read the bank's answer; `complaint` says where, never what. */
+export class UnreadableAnswerError extends FintsError {
+  constructor(readonly complaint: LibraryComplaint) {
+    super('unreadable-answer', "The bank's answer could not be read");
+  }
+}
+
+/** The fields of a `FintsError` that are safe to log. */
+export function loggableDetails(error: FintsError): Record<string, unknown> {
+  return {
+    bankCodes: error.bankCodes,
+    ...(error instanceof UnreadableAnswerError ? { complaint: error.complaint } : {}),
+  };
 }
 
 /** A TAN was needed where nobody can answer it (a scheduled run); the connection gets paused. */

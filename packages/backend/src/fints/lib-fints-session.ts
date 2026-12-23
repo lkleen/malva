@@ -18,7 +18,7 @@ import type {
 import type { BankAccountKind, TanMethodOption } from '@malva/shared/contracts/bank-connections';
 import { roundToCents } from '../import/hibiscus-mapping';
 import type { StatementBalance, StatementEntry } from '../statements/statement';
-import { FintsError } from './fints-session';
+import { FintsError, UnreadableAnswerError } from './fints-session';
 import { runLibraryCall } from './library-console';
 import type { LibraryOutcome } from './library-console';
 import type {
@@ -696,9 +696,7 @@ class LibFintsSession implements FintsSession {
    */
   private async call<T>(request: () => Promise<T>, tans: readonly string[]): Promise<T> {
     const outcome: LibraryOutcome<T> = await runLibraryCall(request);
-    if (outcome.complained) {
-      throw new FintsError('unreadable-answer', "The bank's answer could not be read");
-    }
+    if (outcome.complaint !== null) throw new UnreadableAnswerError(outcome.complaint);
     if (outcome.status === 'returned') return outcome.value;
     const unreachable: string | null = unreachableMessage(outcome.error);
     if (unreachable === null) throw outcome.error;
