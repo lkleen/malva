@@ -21,6 +21,8 @@ import { accountLabel } from '../../core/utils/account-label';
 import { ApiService } from '../../core/services/api.service';
 import { LocaleService } from '../../core/services/locale.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf, traceIdOf } from '../../core/utils/trace-id';
 
 /** The label of each account type; a `Record` so a new `AccountType` cannot be forgotten here. */
 const TYPE_LABEL_KEYS: Record<AccountType, TranslationKey> = {
@@ -54,14 +56,17 @@ export interface AccountGroup {
   accounts: AccountRow[];
 }
 
-type TypeMessage = 'accounts.type.saveError' | 'accounts.type.conflict';
+/** The message of the last failed type save. */
+interface TypeFailure extends RequestFailure {
+  readonly key: 'accounts.type.saveError' | 'accounts.type.conflict';
+}
 
 @Component({
   selector: 'app-accounts',
   templateUrl: './accounts.component.html',
   styleUrl: './accounts.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, TraceIdComponent],
 })
 export class AccountsComponent {
   private readonly api = inject(ApiService);
@@ -101,10 +106,10 @@ export class AccountsComponent {
   });
   protected readonly hasHeaders = computed<boolean>(() => this.connections().length > 0);
   protected readonly loading = signal(true);
-  protected readonly error = signal(false);
+  protected readonly error = signal<RequestFailure | null>(null);
   /** Accounts whose type is being saved; their select is disabled so no second write can race. */
   protected readonly savingIds = signal<ReadonlySet<number>>(new Set<number>());
-  protected readonly typeMessage = signal<TypeMessage | null>(null);
+  protected readonly typeMessage = signal<TypeFailure | null>(null);
 
   constructor() {
     this.load();
@@ -130,11 +135,11 @@ export class AccountsComponent {
           // The bound value did not change, so Angular would not put the old one back itself.
           select.value = account.type ?? UNSET;
           if (failure instanceof HttpErrorResponse && failure.status === 409) {
-            this.typeMessage.set('accounts.type.conflict');
+            this.typeMessage.set({ key: 'accounts.type.conflict', traceId: traceIdOf(failure) });
             this.load();
             return;
           }
-          this.typeMessage.set('accounts.type.saveError');
+          this.typeMessage.set({ key: 'accounts.type.saveError', traceId: traceIdOf(failure) });
         },
       });
   }
@@ -157,8 +162,8 @@ export class AccountsComponent {
           this.connections.set(result.connections);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set(true);
+        error: (failure: unknown) => {
+          this.error.set(requestFailureOf(failure));
           this.loading.set(false);
         },
       });

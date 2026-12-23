@@ -1,16 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-  type MockInstance,
-} from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { TransactionRow, TransactionsResponse } from '@malva/shared/contracts/transactions';
 import type { Config, DemoConfig, LocalConfig } from './config/config';
 import { createDataSource } from './data-source';
@@ -22,9 +13,12 @@ import { DEMO_DATA_FILE_NAME, encodeDemoDataset } from './demo/demo-dataset';
 import type { DemoDataset } from './demo/demo-dataset';
 import { DemoUserDatabases } from './demo/demo-user-databases';
 import { demoDatePresets } from './demo/demo-date-presets';
+import { captureLogs } from './logging/testing/capture-logs.fixture';
+import type { LogCapture } from './logging/testing/capture-logs.fixture';
 import { DATE_PRESETS_SETTING_KEY } from './settings/date-presets';
 
 const COMMON = {
+  LOG_LEVEL: 'silent',
   PORT: 3000,
   AUTH_HEADER_USER: 'X-Forwarded-User',
   INTERNAL_PROXY_SECRET: 'secret',
@@ -102,14 +96,8 @@ beforeAll(() => {
   writeFileSync(demoDataPath, encodeDemoDataset(dataset));
 });
 
-// Before every test: `restoreMocks` undoes spies between tests.
-beforeEach(() => {
-  vi.spyOn(console, 'log').mockImplementation((): void => undefined);
-});
-
 afterAll(() => {
   rmSync(directory, { recursive: true, force: true });
-  vi.restoreAllMocks();
 });
 
 function create(config: Config): Promise<DataSourceParts> {
@@ -149,13 +137,16 @@ describe('createDataSource with the demo data', () => {
   });
 
   it('logs that changes stay in memory', async () => {
-    const log: MockInstance<typeof console.log> = vi
-      .spyOn(console, 'log')
-      .mockImplementation((): void => undefined);
+    const capture: LogCapture = captureLogs();
 
     await create(demoConfig);
 
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('Demo data: changes stay in memory'));
+    expect(capture.lines()).toContainEqual(
+      expect.objectContaining({
+        level: 'info',
+        msg: 'Demo data: changes stay in memory and are lost on restart',
+      }),
+    );
   });
 
   it('has no app users and tests no database connection', async () => {

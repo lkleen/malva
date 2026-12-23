@@ -37,7 +37,6 @@ async function appliedVersions(): Promise<number[]> {
 
 beforeEach(() => {
   db = new PgliteDb(new PGlite());
-  vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
 
 afterEach(async () => {

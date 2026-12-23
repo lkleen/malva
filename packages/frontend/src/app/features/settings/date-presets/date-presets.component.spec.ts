@@ -9,6 +9,7 @@ import { provideRouter } from '@angular/router';
 import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { resolvePreset } from '../../../core/utils/date-range';
 import { DatePresetsComponent } from './date-presets.component';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
 
 const URL = '/api/settings/date-presets';
 
@@ -86,7 +87,6 @@ describe('DatePresetsComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne(URL).flush([month, holiday, lastYear]);
     fixture.detectChanges();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -216,5 +216,23 @@ describe('DatePresetsComponent', () => {
     httpMock.expectOne(URL).flush([month]);
     fixture.detectChanges();
     expect(texts('.presets__label')).toHaveLength(1);
+  });
+
+  it('shows the trace id of the latest failed save, and none without a header', () => {
+    const save = (traceId?: string): void => {
+      click('.presets__edit', 0);
+      click('.editor__save');
+      httpMock.expectOne(URL).flush('boom', serverError(traceId));
+      fixture.detectChanges();
+    };
+    const alert = (): string => root.querySelector('.presets__status--error')?.textContent ?? '';
+
+    save(TRACE_ID_A);
+    expect(alert()).toContain(TRACE_ID_A);
+    save(TRACE_ID_B);
+    expect(alert()).toContain(TRACE_ID_B);
+    expect(alert()).not.toContain(TRACE_ID_A);
+    save();
+    expect(root.querySelector('.trace-id')).toBeNull();
   });
 });

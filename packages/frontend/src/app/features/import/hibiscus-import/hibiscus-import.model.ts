@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { HibiscusSource, ImportError } from '@malva/shared/contracts/import';
 import type { TranslationKey } from '../../../core/models/translation.model';
+import { type RequestFailure, traceIdOf } from '../../../core/utils/trace-id';
 
 /** The form's fields as typed. */
 export interface HibiscusDraft {
@@ -72,7 +73,7 @@ export function importErrorOf(failure: unknown): ImportError | null {
 }
 
 /** A failure shown to the user: a translation key plus the server's detail, when it sent one. */
-export interface ImportFailure {
+export interface ImportFailure extends RequestFailure {
   readonly key: TranslationKey;
   readonly detail: string;
 }
@@ -80,18 +81,19 @@ export interface ImportFailure {
 export function importFailureOf(failure: unknown): ImportFailure {
   const error: ImportError | null = importErrorOf(failure);
   const detail: string = error?.message ?? '–';
+  const traceId: string | null = traceIdOf(failure);
   switch (error?.error) {
     case 'not-empty':
-      return { key: 'import.error.notEmpty', detail };
+      return { key: 'import.error.notEmpty', detail, traceId };
     case 'demo-mode':
-      return { key: 'import.error.demo', detail };
+      return { key: 'import.error.demo', detail, traceId };
     case 'busy':
-      return { key: 'import.error.busy', detail };
+      return { key: 'import.error.busy', detail, traceId };
     case 'host-not-allowed':
-      return { key: 'import.error.host', detail };
+      return { key: 'import.error.host', detail, traceId };
     case 'source-failed':
-      return { key: 'import.error.source', detail };
+      return { key: 'import.error.source', detail, traceId };
     default:
-      return { key: 'import.error.failed', detail };
+      return { key: 'import.error.failed', detail, traceId };
   }
 }

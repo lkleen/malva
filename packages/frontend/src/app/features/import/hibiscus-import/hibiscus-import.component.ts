@@ -31,6 +31,8 @@ import {
   type HibiscusProblem,
   type ImportFailure,
 } from './hibiscus-import.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf } from '../../../core/utils/trace-id';
 
 /**
  * Imports an existing Hibiscus database (MariaDB/MySQL) into the user's empty Malva database:
@@ -43,6 +45,7 @@ import {
   templateUrl: './hibiscus-import.component.html',
   styleUrl: './hibiscus-import.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TraceIdComponent],
 })
 export class HibiscusImportComponent {
   private readonly api = inject(ApiService);
@@ -61,7 +64,7 @@ export class HibiscusImportComponent {
   protected readonly status = signal<ImportStatus | null>(null);
   protected readonly allowedHosts = signal<readonly string[]>([]);
   protected readonly hostsLoaded = signal(this.local);
-  protected readonly loadError = signal(false);
+  protected readonly loadError = signal<RequestFailure | null>(null);
   protected readonly draft = signal<HibiscusDraft>(emptyHibiscusDraft(this.local));
   protected readonly showProblems = signal(false);
   protected readonly testing = signal(false);
@@ -99,7 +102,7 @@ export class HibiscusImportComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (status: ImportStatus): void => this.status.set(status),
-        error: (): void => this.loadError.set(true),
+        error: (failure: unknown): void => this.loadError.set(requestFailureOf(failure)),
       });
     if (!this.local) {
       // The allowed hosts come with the database settings (the operator's `ALLOWED_DB_HOSTS`).
@@ -111,7 +114,7 @@ export class HibiscusImportComponent {
             this.allowedHosts.set(response.allowedHosts);
             this.hostsLoaded.set(true);
           },
-          error: (): void => this.loadError.set(true),
+          error: (failure: unknown): void => this.loadError.set(requestFailureOf(failure)),
         });
     }
   }

@@ -1,14 +1,18 @@
 import { DestroyRef, Signal, computed, signal } from '@angular/core';
 import { Observable, Subject, catchError, concatMap, of, tap } from 'rxjs';
+import { requestFailureOf, type RequestFailure } from '../utils/trace-id';
+import type { LoggerService } from './logger.service';
 
 export interface UserSettingChannelOptions<T> {
   /** Fetches the stored value; called once on construction. */
   readonly load: () => Observable<T>;
   /** Shown until the first load or write is confirmed. */
   readonly initial: T;
-  /** Names the setting in console error messages, e.g. 'date presets'. */
+  /** Names the setting in log messages, e.g. 'date presets'. */
   readonly label: string;
   readonly destroyRef: DestroyRef;
+  /** Logs the failures that are not HTTP errors. */
+  readonly logger: LoggerService;
 }
 
 /**
@@ -20,16 +24,16 @@ export interface UserSettingChannelOptions<T> {
 export class UserSettingChannel<T> {
   private readonly valueState: ReturnType<typeof signal<T>>;
   private readonly loadedState = signal<boolean>(false);
-  private readonly loadErrorState = signal<boolean>(false);
+  private readonly loadErrorState = signal<RequestFailure | null>(null);
   private readonly pending = signal<number>(0);
-  private readonly saveErrorState = signal<boolean>(false);
+  private readonly saveErrorState = signal<RequestFailure | null>(null);
   private readonly writes = new Subject<Observable<T>>();
 
   readonly value: Signal<T>;
   readonly loaded: Signal<boolean> = this.loadedState.asReadonly();
-  readonly loadError: Signal<boolean> = this.loadErrorState.asReadonly();
+  readonly loadError: Signal<RequestFailure | null> = this.loadErrorState.asReadonly();
   readonly saving: Signal<boolean> = computed((): boolean => this.pending() > 0);
-  readonly saveError: Signal<boolean> = this.saveErrorState.asReadonly();
+  readonly saveError: Signal<RequestFailure | null> = this.saveErrorState.asReadonly();
 
   constructor(options: UserSettingChannelOptions<T>) {
     this.valueState = signal<T>(options.initial);
@@ -42,8 +46,8 @@ export class UserSettingChannel<T> {
         this.loadedState.set(true);
       },
       error: (error: unknown) => {
-        console.error(`Could not load ${options.label}`, error);
-        this.loadErrorState.set(true);
+        options.logger.unexpected(`Could not load ${options.label}`, error);
+        this.loadErrorState.set(requestFailureOf(error));
       },
     });
 
@@ -54,11 +58,11 @@ export class UserSettingChannel<T> {
             tap((value: T) => {
               this.valueState.set(value);
               this.loadedState.set(true);
-              this.saveErrorState.set(false);
+              this.saveErrorState.set(null);
             }),
             catchError((error: unknown) => {
-              console.error(`Could not save ${options.label}`, error);
-              this.saveErrorState.set(true);
+              options.logger.unexpected(`Could not save ${options.label}`, error);
+              this.saveErrorState.set(requestFailureOf(error));
               return of(null);
             }),
             tap(() => this.pending.update((count: number) => count - 1)),

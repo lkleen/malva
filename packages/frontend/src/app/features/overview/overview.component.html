@@ -2,8 +2,11 @@
 
 @if (loading()) {
   <p class="status-text">{{ i18n.t('overview.loading') }}</p>
-} @else if (error()) {
-  <p class="status-text status-text--error">{{ i18n.t('overview.error') }}</p>
+} @else if (error(); as failure) {
+  <p class="status-text status-text--error">
+    {{ i18n.t('overview.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
 } @else {
   <div class="overview">
     <!-- Total balances -->

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { StatementSummary } from '@malva/shared/contracts/statements';
 import { CamtImportComponent } from './camt-import.component';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
 
 const SUMMARY: StatementSummary = {
   file: 'a.xml',
@@ -125,5 +126,21 @@ describe('CamtImportComponent', () => {
   it('refuses more than 20 files', async () => {
     await drop(Array.from({ length: 21 }, (_: unknown, i: number) => `${i}.xml`));
     expect(el.querySelector('.app-form__notice--danger')?.textContent).toContain('at most 20');
+  });
+
+  it('shows the trace id of the latest failed preview only', async () => {
+    const fail = async (traceId?: string): Promise<string> => {
+      await drop(['a.xml']);
+      httpMock.expectOne('/api/import/camt/preview').flush('boom', serverError(traceId));
+      fixture.detectChanges();
+      return el.querySelector('.app-form__notice--danger')?.textContent ?? '';
+    };
+
+    expect(await fail(TRACE_ID_A)).toContain(TRACE_ID_A);
+    const second: string = await fail(TRACE_ID_B);
+    expect(second).toContain(TRACE_ID_B);
+    expect(second).not.toContain(TRACE_ID_A);
+    await fail();
+    expect(el.querySelector('.trace-id')).toBeNull();
   });
 });

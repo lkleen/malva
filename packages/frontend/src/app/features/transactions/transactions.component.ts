@@ -27,6 +27,7 @@ import { TransactionDialogs } from './transaction-dialogs';
 import { TransactionsExport } from './export/transactions-export';
 import { TRANSACTIONS_TABS, TransactionsTab } from './transactions-tabs';
 import { TransactionsStore } from './transactions.store';
+import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
 
 /**
  * The transactions page shell: tabs (child routes) over one shared ribbon (Filter, Period, View,
@@ -58,6 +59,7 @@ import { TransactionsStore } from './transactions.store';
     RibbonBandDirective,
     RibbonComponent,
     RibbonGroupComponent,
+    TraceIdComponent,
   ],
 })
 export class TransactionsComponent {

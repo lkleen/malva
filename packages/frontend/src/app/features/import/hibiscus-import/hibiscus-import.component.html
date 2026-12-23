@@ -1,9 +1,10 @@
 <div class="hibiscus-import">
   <p class="hibiscus-import__intro">{{ i18n.t('import.intro') }}</p>
 
-  @if (loadError()) {
+  @if (loadError(); as failed) {
     <p class="app-form__notice app-form__notice--danger" role="alert">
       {{ i18n.t('import.loadError') }}
+      <app-trace-id [traceId]="failed.traceId" />
     </p>
   } @else if (status() === null || !hostsLoaded()) {
     <p class="app-form__hint">{{ i18n.t('import.loading') }}</p>
@@ -225,6 +226,7 @@
       @if (failure(); as shown) {
         <p class="app-form__notice app-form__notice--danger" role="alert">
           {{ i18n.t(shown.key, { message: shown.detail }) }}
+          <app-trace-id [traceId]="shown.traceId" />
         </p>
       }
 

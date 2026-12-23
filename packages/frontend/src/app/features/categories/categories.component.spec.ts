@@ -21,6 +21,7 @@ import { CategoriesComponent } from './categories.component';
 import { CategoryDialogs } from './category-dialogs';
 import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -360,5 +361,29 @@ describe('CategoriesComponent', () => {
     }
     edit.action();
     expect(openEdit).toHaveBeenCalledWith(store, row);
+  });
+
+  it('shows the trace id of the latest failed tax request', async () => {
+    const unhandled: unknown[] = [];
+    config.onUnhandledError = (cause: unknown): void => {
+      unhandled.push(cause);
+    };
+    try {
+      fixture.detectChanges();
+      httpMock.expectOne('/api/tax-tags').flush('boom', serverError(TRACE_ID_A));
+      httpMock.expectOne('/api/tax-sections').flush('boom', serverError(TRACE_ID_B));
+      httpMock.expectOne('/api/accounts').flush([]);
+      httpMock.expectOne('/api/categories').flush([]);
+      httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+      httpMock.expectOne('/api/settings/table-densities').flush({});
+      await settle();
+    } finally {
+      config.onUnhandledError = null;
+    }
+
+    const text: string = root.querySelector('.status-text--error')?.textContent ?? '';
+    expect(unhandled).toHaveLength(2);
+    expect(text).toContain(TRACE_ID_B);
+    expect(text).not.toContain(TRACE_ID_A);
   });
 });

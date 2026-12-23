@@ -228,13 +228,14 @@
     <p class="app-dialog__error" role="alert">
       {{
         i18n.t(
-          failure === 'conflict'
+          failure.kind === 'conflict'
             ? 'categories.edit.conflict'
-            : failure === 'cycle'
+            : failure.kind === 'cycle'
               ? 'categories.edit.cycle'
               : 'categories.edit.error'
         )
       }}
+      <app-trace-id [traceId]="failure.traceId" />
     </p>
   }
   <button type="button" class="app-dialog__button" [disabled]="saving()" (click)="cancel()">

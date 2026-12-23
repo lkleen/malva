@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { TaxSection, TaxSectionCode, TaxSectionError } from '@malva/shared/contracts/tax-tags';
+import { type RequestFailure } from '../../../core/utils/trace-id';
 
 /** A section code: 1 to 16 letters, digits or hyphens (the server checks the same). */
 export const TAX_SECTION_CODE_PATTERN = /^[A-Za-z0-9-]{1,16}$/;
@@ -42,6 +43,11 @@ export type TaxSectionCodeProblem = 'required' | 'pattern' | 'reserved' | 'dupli
 
 /** What went wrong with the open row's last request. */
 export type TaxSectionRowError = TaxSectionError['error'] | 'generic';
+
+/** The last failed request of the open row. */
+export interface TaxSectionRowFailure extends RequestFailure {
+  readonly kind: TaxSectionRowError;
+}
 
 export function draftOf(section: TaxSection): TaxSectionDraft {
   return {

@@ -9,6 +9,7 @@ import type {
 import type { TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { Observable } from 'rxjs';
+import { type RequestFailure } from '../../../core/utils/trace-id';
 
 /** A save from the category dialog: a new category, or an edit of a stored one. */
 export type CategorySave =
@@ -52,6 +53,11 @@ export type CategoryEditDialogData =
 
 /** Why a category save failed: changed elsewhere (409), a parent cycle (400), or anything else. */
 export type CategorySaveError = 'conflict' | 'cycle' | 'generic';
+
+/** The last failed save of the dialog. */
+export interface CategorySaveFailure extends RequestFailure {
+  readonly kind: CategorySaveError;
+}
 
 export function toCategorySaveError(cause: unknown): CategorySaveError {
   if (!(cause instanceof HttpErrorResponse)) return 'generic';

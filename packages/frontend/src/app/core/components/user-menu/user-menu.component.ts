@@ -8,6 +8,8 @@ import { LocaleService } from '../../services/locale.service';
 import { MeService } from '../../services/me.service';
 import { ThemeService } from '../../services/theme.service';
 import { TranslationService } from '../../services/translation.service';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure } from '../../../core/utils/trace-id';
 
 /**
  * User identity trigger + menu, built on `@angular/cdk/menu` per frontend-angular-cdk.md (no
@@ -20,7 +22,7 @@ import { TranslationService } from '../../services/translation.service';
   templateUrl: './user-menu.component.html',
   styleUrl: './user-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger, RouterLink],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger, RouterLink, TraceIdComponent],
 })
 export class UserMenuComponent {
   private readonly meService = inject(MeService);
@@ -29,7 +31,7 @@ export class UserMenuComponent {
   protected readonly i18n = inject(TranslationService);
 
   protected readonly user: Signal<string | null> = this.meService.user;
-  protected readonly loadError: Signal<boolean> = this.meService.error;
+  protected readonly loadError: Signal<RequestFailure | null> = this.meService.error;
 
   protected readonly theme = this.themeService.currentTheme;
 

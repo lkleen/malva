@@ -65,6 +65,9 @@
 
 <router-outlet />
 
-@if (store.error()) {
-  <p class="status-text status-text--error">{{ i18n.t('transactions.error') }}</p>
+@if (store.error(); as failure) {
+  <p class="status-text status-text--error">
+    {{ i18n.t('transactions.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
 }

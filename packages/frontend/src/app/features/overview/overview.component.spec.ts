@@ -9,6 +9,7 @@ import {
   transactionsResponse,
 } from '../transactions/testing/transaction-fixture';
 import { OverviewComponent } from './overview.component';
+import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-response';
 
 describe('OverviewComponent', () => {
   let httpMock: HttpTestingController;
@@ -62,4 +63,19 @@ describe('OverviewComponent', () => {
     const sections = root.querySelectorAll('.overview__section');
     expect(sections.length).toBeGreaterThan(0);
   });
+
+  it.each([TRACE_ID_A, undefined])(
+    'shows the trace id of a failed load exactly when answered (%s)',
+    async (traceId: string | undefined) => {
+      await harness.navigateByUrl('/en', OverviewComponent);
+      httpMock.expectOne('/api/accounts').flush([]);
+      httpMock.expectOne('/api/transactions').flush(transactionsResponse([]));
+      httpMock.expectOne('/api/categories').flush('boom', serverError(traceId));
+      harness.detectChanges();
+
+      const root: HTMLElement = harness.routeNativeElement as HTMLElement;
+      expect(root.querySelector('.status-text--error')).not.toBeNull();
+      expect(root.querySelector('.trace-id__value')?.textContent ?? undefined).toBe(traceId);
+    },
+  );
 });

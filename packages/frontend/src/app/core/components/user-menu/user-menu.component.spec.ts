@@ -7,6 +7,7 @@ import { ThemeService } from '../../services/theme.service';
 import { installLocalStorageMock } from '../../utils/testing/local-storage-mock';
 import { installMutationObserverMock } from '../../utils/testing/mutation-observer-mock';
 import { UserMenuComponent } from './user-menu.component';
+import { TRACE_ID_A, serverError } from '../../utils/testing/traced-response';
 
 describe('UserMenuComponent', () => {
   let fixture: ComponentFixture<UserMenuComponent>;
@@ -172,4 +173,41 @@ describe('UserMenuComponent', () => {
     expect(settingsLink).toBeTruthy();
     expect(settingsLink?.getAttribute('href')).toMatch(/\/settings$/);
   });
+});
+
+describe('UserMenuComponent identity error', () => {
+  beforeEach(() => {
+    installLocalStorageMock();
+    installMutationObserverMock();
+    TestBed.configureTestingModule({
+      imports: [UserMenuComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.className = '';
+  });
+
+  it.each([TRACE_ID_A, undefined])(
+    'shows the trace id of a failed load exactly when answered (%s)',
+    (traceId: string | undefined) => {
+      const fixture: ComponentFixture<UserMenuComponent> =
+        TestBed.createComponent(UserMenuComponent);
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/me')
+        .flush('boom', serverError(traceId));
+      fixture.detectChanges();
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.user-menu__trigger')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(document.querySelector('.user-menu__identity--error')).not.toBeNull();
+      expect(document.querySelector('.trace-id__value')?.textContent ?? undefined).toBe(traceId);
+      fixture.destroy();
+    },
+  );
 });

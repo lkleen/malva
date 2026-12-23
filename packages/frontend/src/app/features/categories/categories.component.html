@@ -73,9 +73,15 @@
   </ng-template>
 </app-data-table>
 
-@if (store.error()) {
-  <p class="status-text status-text--error">{{ i18n.t('categories.error') }}</p>
+@if (store.error(); as failure) {
+  <p class="status-text status-text--error">
+    {{ i18n.t('categories.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
 }
-@if (taxError()) {
-  <p class="status-text status-text--error">{{ i18n.t('categories.taxTagsError') }}</p>
+@if (taxError(); as failure) {
+  <p class="status-text status-text--error">
+    {{ i18n.t('categories.taxTagsError') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
 }

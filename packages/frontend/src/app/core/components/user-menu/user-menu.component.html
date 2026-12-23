@@ -24,10 +24,11 @@
   <div class="user-menu__panel" cdkMenu [attr.aria-label]="i18n.t('userMenu.panelLabel')">
     @if (user(); as u) {
       <span class="user-menu__identity">{{ i18n.t('userMenu.loggedInAs', { user: u }) }}</span>
-    } @else if (loadError()) {
-      <span class="user-menu__identity user-menu__identity--error">{{
-        i18n.t('userMenu.identityError')
-      }}</span>
+    } @else if (loadError(); as failure) {
+      <span class="user-menu__identity user-menu__identity--error">
+        {{ i18n.t('userMenu.identityError') }}
+        <app-trace-id [traceId]="failure.traceId" />
+      </span>
     } @else {
       <span class="user-menu__identity">{{ i18n.t('userMenu.identityLoading') }}</span>
     }

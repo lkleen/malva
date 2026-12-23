@@ -6,6 +6,7 @@ import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { DateRange } from '../../../core/utils/date-range';
 import { DateRangeFilterComponent } from './date-range-filter.component';
+import { TRACE_ID_A, serverError } from '../../../core/utils/testing/traced-response';
 
 const URL = '/api/settings/date-presets';
 
@@ -202,7 +203,6 @@ describe('DateRangeFilterComponent', () => {
 
   it('still offers All dates and shows an error when the presets failed to load', async () => {
     fixture.detectChanges();
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
     httpMock.expectOne(URL).flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -272,5 +272,12 @@ describe('DateRangeFilterComponent', () => {
       fixture.detectChanges();
       expect(fixture.componentInstance.range()).toEqual({ from: '2026-09-01', to: '2026-09-30' });
     });
+  });
+
+  it('shows the trace id under the load error', async () => {
+    fixture.detectChanges();
+    httpMock.expectOne(URL).flush(null, serverError(TRACE_ID_A));
+    await openMenu();
+    expect(document.querySelector('.date-range-filter__error')?.textContent).toContain(TRACE_ID_A);
   });
 });

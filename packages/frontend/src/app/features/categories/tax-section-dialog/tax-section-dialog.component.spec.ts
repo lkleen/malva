@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type {
@@ -8,11 +8,12 @@ import type {
   TaxSectionUpdateRequest,
   TaxTagCode,
 } from '@malva/shared/contracts/tax-tags';
-import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
+import { EMPTY, Subject, config, of, throwError, type Observable } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { TaxSectionDialogs } from './tax-section-dialogs';
+import { TRACE_ID_A, TRACE_ID_B, traceparentOf } from '../../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -30,8 +31,12 @@ function section(code: string, name: string): TaxSection {
   };
 }
 
-function conflict(kind: string): HttpErrorResponse {
-  return new HttpErrorResponse({ status: 409, error: { error: kind } });
+function conflict(kind: string, traceId?: string): HttpErrorResponse {
+  return new HttpErrorResponse({
+    status: 409,
+    error: { error: kind },
+    headers: new HttpHeaders(traceId === undefined ? {} : traceparentOf(traceId)),
+  });
 }
 
 describe('TaxSectionDialogComponent', () => {
@@ -292,5 +297,51 @@ describe('TaxSectionDialogComponent', () => {
     // No `settle()`: the reset destroyed the ApplicationRef it would tick.
     await wait(20);
     expect(document.querySelector('app-tax-section-dialog')).toBeNull();
+  });
+
+  it('shows the server trace id under the duplicate code, and none for a browser check', async () => {
+    update.mockReturnValue(throwError(() => conflict('duplicate', TRACE_ID_A)));
+    await open();
+    await click(head('St-VA'));
+    await type('tax-section-code', 'St-WK');
+    const problem = (): string =>
+      dialog().querySelector('#tax-section-code-error')?.textContent ?? '';
+    expect(problem()).not.toBe('');
+    expect(dialog().querySelector('.trace-id')).toBeNull();
+
+    await type('tax-section-code', 'St-XY');
+    await click(button('Save changes'));
+    expect(problem()).toContain(TRACE_ID_A);
+  });
+
+  it('replaces the trace id of a failed delete with the next one', async () => {
+    remove.mockReturnValueOnce(throwError(() => conflict('in-use', TRACE_ID_A)));
+    remove.mockReturnValueOnce(throwError(() => conflict('unknown', TRACE_ID_B)));
+    await open();
+    await click(head('St-WK'));
+    const alert = (): string => dialog().querySelector('[role="alert"]')?.textContent ?? '';
+
+    await click(button('Delete'));
+    expect(alert()).toContain(TRACE_ID_A);
+    await click(button('Delete'));
+    expect(alert()).toContain(TRACE_ID_B);
+    expect(alert()).not.toContain(TRACE_ID_A);
+  });
+
+  it('shows the trace id under the load error', async () => {
+    sections.set(null);
+    load.mockReturnValue(throwError(() => conflict('unknown', TRACE_ID_A)));
+    const unhandled: unknown[] = [];
+    config.onUnhandledError = (cause: unknown): void => {
+      unhandled.push(cause);
+    };
+    try {
+      await open();
+    } finally {
+      config.onUnhandledError = null;
+    }
+
+    expect(unhandled).toHaveLength(1);
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(TRACE_ID_A);
   });
 });

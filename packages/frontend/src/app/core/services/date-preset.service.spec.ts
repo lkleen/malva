@@ -8,6 +8,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from './date-preset.service';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../utils/testing/traced-response';
 
 const URL = '/api/settings/date-presets';
 
@@ -31,7 +32,6 @@ describe('DatePresetService', () => {
     httpMock = TestBed.inject(HttpTestingController);
     service = TestBed.inject(DatePresetService);
     httpMock.expectOne(URL).flush(defaults);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -41,7 +41,7 @@ describe('DatePresetService', () => {
   it('loads once on construction', () => {
     expect(service.loaded()).toBe(true);
     expect(service.presets()).toEqual(defaults);
-    expect(service.loadError()).toBe(false);
+    expect(service.loadError()).toBeNull();
   });
 
   it('updates presets only after the server confirmed the save', () => {
@@ -96,7 +96,7 @@ describe('DatePresetService', () => {
     service.save([relative('day', 0, 1)]);
     httpMock.expectOne(URL).flush('boom', { status: 500, statusText: 'Server Error' });
 
-    expect(service.saveError()).toBe(true);
+    expect(service.saveError()).toEqual({ traceId: null });
     expect(service.saving()).toBe(false);
     expect(service.presets()).toEqual(defaults);
 
@@ -104,7 +104,7 @@ describe('DatePresetService', () => {
     service.save(ok);
     noContent(httpMock.expectOne(URL));
     expect(service.presets()).toEqual(ok);
-    expect(service.saveError()).toBe(false);
+    expect(service.saveError()).toBeNull();
   });
 
   describe('label', () => {
@@ -123,5 +123,15 @@ describe('DatePresetService', () => {
         service.label({ id: 'g', name: null, kind: 'fixed', from: '2026-01-01', to: '2026-02-01' }),
       ).toBe('2026-01-01 to 2026-02-01');
     });
+  });
+
+  it('keeps the trace id of the latest failed save', () => {
+    service.save([relative('day', 0, 1)]);
+    httpMock.expectOne(URL).flush('boom', serverError(TRACE_ID_A));
+    expect(service.saveError()).toEqual({ traceId: TRACE_ID_A });
+
+    service.save([relative('day', 0, 1)]);
+    httpMock.expectOne(URL).flush('boom', serverError(TRACE_ID_B));
+    expect(service.saveError()).toEqual({ traceId: TRACE_ID_B });
   });
 });

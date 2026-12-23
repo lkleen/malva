@@ -9,6 +9,7 @@ const BASE_ENV: Record<string, string> = {
   DB_USER: 'malva',
   DB_PASSWORD: 'password',
   PORT: '3000',
+  LOG_LEVEL: 'info',
   AUTH_HEADER_USER: 'X-Forwarded-User',
   ALLOWED_USERS: 'alice@example.com',
   INTERNAL_PROXY_SECRET: 'secret',
@@ -206,4 +207,51 @@ describe('isDbHostAllowed', () => {
       expect(isDbHostAllowed(allowed, { host, port: 3307 })).toBe(false);
     },
   );
+});
+
+describe('loadConfig LOG_LEVEL', () => {
+  it.each(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])(
+    'accepts %s',
+    (level: string) => {
+      withEnv({ LOG_LEVEL: level });
+
+      expect(loadConfig().LOG_LEVEL).toBe(level);
+    },
+  );
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['unknown', 'verbose'],
+  ])('fails startup when it is %s', (_label: string, value: string | undefined) => {
+    withEnv({ LOG_LEVEL: value });
+
+    expect(() => loadConfig()).toThrow('LOG_LEVEL: must be one of: fatal, error, warn, info');
+  });
+});
+
+describe('loadConfig errors', () => {
+  it('names the invalid variables but never prints their values', () => {
+    const values: Record<string, string> = {
+      PORT: 'canary-port',
+      LOG_LEVEL: 'canary-level',
+      FINTS_PRODUCT_ID: 'canary-product',
+      CREDENTIALS_KEY: 'canary-key!',
+      ALLOWED_DB_HOSTS: 'canary host',
+      DB_PORT: 'canary-db-port',
+    };
+    withEnv({ ...values, INTERNAL_PROXY_SECRET: '' });
+
+    let message: string = '';
+    try {
+      loadConfig();
+    } catch (error: unknown) {
+      message = String(error);
+    }
+
+    for (const name of [...Object.keys(values), 'INTERNAL_PROXY_SECRET']) {
+      expect(message).toContain(name);
+    }
+    expect(message).not.toContain('canary');
+  });
 });

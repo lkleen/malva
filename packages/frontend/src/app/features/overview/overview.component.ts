@@ -29,13 +29,15 @@ import {
   type ExpenseEntry,
   type PeriodSummary,
 } from './overview-aggregations';
+import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 
 @Component({
   selector: 'app-overview',
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, RouterLink],
+  imports: [DecimalPipe, RouterLink, TraceIdComponent],
 })
 export class OverviewComponent {
   protected readonly i18n = inject(TranslationService);
@@ -45,7 +47,7 @@ export class OverviewComponent {
 
   protected readonly accountLabel: typeof accountLabel = accountLabel;
   protected readonly loading = signal(true);
-  protected readonly error = signal(false);
+  protected readonly error = signal<RequestFailure | null>(null);
 
   protected readonly accounts = signal<readonly AccountRow[]>([]);
   private readonly transactions = signal<readonly TransactionRow[]>([]);
@@ -147,8 +149,8 @@ export class OverviewComponent {
           this.categories.set(categories);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set(true);
+        error: (failure: unknown) => {
+          this.error.set(requestFailureOf(failure));
           this.loading.set(false);
         },
       });

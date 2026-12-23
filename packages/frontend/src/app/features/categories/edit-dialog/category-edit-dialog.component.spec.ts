@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ApplicationRef, NgZone, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
@@ -18,6 +18,7 @@ import {
   type CategoryEditSource,
   type CategorySave,
 } from './category-edit-dialog.model';
+import { TRACE_ID_A, traceparentOf } from '../../../core/utils/testing/traced-response';
 
 function section(code: string, name: string): TaxSection {
   return {
@@ -366,4 +367,23 @@ describe('CategoryEditDialogComponent', () => {
     expect(dialog().querySelector('.app-dialog__error')?.textContent).toContain('subcategories');
     expect(button('Apply').disabled).toBe(false);
   });
+
+  it.each([TRACE_ID_A, undefined])(
+    'shows the trace id of a failed save exactly when answered (%s)',
+    async (traceId: string | undefined) => {
+      await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
+      type(input('category-edit-name'), 'Changed');
+      button('Apply').click();
+      saves.error(
+        new HttpErrorResponse({
+          status: 500,
+          headers: new HttpHeaders(traceId === undefined ? {} : traceparentOf(traceId)),
+        }),
+      );
+      render();
+
+      expect(dialog().querySelector('.app-dialog__error')).not.toBeNull();
+      expect(dialog().querySelector('.trace-id__value')?.textContent ?? undefined).toBe(traceId);
+    },
+  );
 });

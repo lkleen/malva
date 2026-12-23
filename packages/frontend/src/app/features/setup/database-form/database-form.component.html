@@ -1,6 +1,7 @@
-@if (loadError()) {
+@if (loadError(); as failure) {
   <p class="app-form__notice app-form__notice--danger" role="alert">
     {{ i18n.t('database.loadError') }}
+    <app-trace-id [traceId]="failure.traceId" />
   </p>
 } @else if (loaded() === null) {
   <p class="app-form__hint">{{ i18n.t('database.loading') }}</p>
@@ -102,7 +103,8 @@
       </p>
     }
 
-    @if (testResult(); as result) {
+    @if (testResult(); as outcome) {
+      @let result = outcome.response;
       <div role="status">
         @if (result.ok && result.schema === 'empty') {
           <p class="app-form__notice app-form__notice--ok">{{ i18n.t('database.test.empty') }}</p>
@@ -111,16 +113,21 @@
         } @else if (result.ok && result.schema === 'other') {
           <p class="app-form__notice app-form__notice--danger">
             {{ i18n.t('database.test.other') }}
+            <app-trace-id [traceId]="outcome.traceId" />
           </p>
         } @else {
           <p class="app-form__notice app-form__notice--danger">
             {{ i18n.t('database.test.failed', { error: result.error ?? '–' }) }}
+            <app-trace-id [traceId]="outcome.traceId" />
           </p>
         }
       </div>
     }
-    @if (saveError(); as key) {
-      <p class="app-form__notice app-form__notice--danger" role="alert">{{ i18n.t(key) }}</p>
+    @if (saveError(); as failure) {
+      <p class="app-form__notice app-form__notice--danger" role="alert">
+        {{ i18n.t(failure.key) }}
+        <app-trace-id [traceId]="failure.traceId" />
+      </p>
     }
     @if (savedNotice()) {
       <p class="app-form__notice app-form__notice--ok" role="status">
@@ -135,7 +142,9 @@
       <button
         type="submit"
         class="app-form__button app-form__button--primary"
-        [disabled]="saving() || (testResult()?.ok && testResult()?.schema === 'other')"
+        [disabled]="
+          saving() || (testResult()?.response?.ok && testResult()?.response?.schema === 'other')
+        "
       >
         {{ i18n.t(saving() ? 'database.saving' : 'database.save') }}
       </button>

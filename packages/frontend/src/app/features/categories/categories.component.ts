@@ -41,6 +41,8 @@ import { ColorCellComponent } from './cells/color-cell/color-cell.component';
 import { CategoryDialogs } from './category-dialogs';
 import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
+import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 
 /**
  * The category tree (`categories`), shown with `<app-data-table>` in tree mode. Every column is
@@ -61,6 +63,7 @@ import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
     RibbonBandDirective,
     RibbonComponent,
     RibbonGroupComponent,
+    TraceIdComponent,
   ],
   providers: [
     CategoriesStore,
@@ -104,12 +107,14 @@ export class CategoriesComponent {
     });
 
   /** The tax tags or sections could not be loaded; the "Tax section" column stays empty. */
-  protected readonly taxError: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly taxError: WritableSignal<RequestFailure | null> =
+    signal<RequestFailure | null>(null);
 
   /** The table shows its loading state until the tax tags and sections are loaded too. */
   protected readonly taxPending: Signal<boolean> = computed(
     (): boolean =>
-      (this.taxTags.tags() === null || this.taxSections.sections() === null) && !this.taxError(),
+      (this.taxTags.tags() === null || this.taxSections.sections() === null) &&
+      this.taxError() === null,
   );
 
   protected readonly search: WritableSignal<string> = signal<string>('');
@@ -124,7 +129,7 @@ export class CategoriesComponent {
     effect((): void => tableToolbar.outlet.set(this.toolbarOutlet()));
     const destroyRef: DestroyRef = inject(DestroyRef);
     const onError = (cause: unknown): void => {
-      this.taxError.set(true);
+      this.taxError.set(requestFailureOf(cause));
       throw cause;
     };
     if (this.taxTags.tags() === null) {

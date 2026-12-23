@@ -15,6 +15,7 @@ import { TransactionDialogs } from '../transaction-dialogs';
 import { CategoryDialogs } from '../../categories/category-dialogs';
 import { account, transaction, transactionsResponse } from '../testing/transaction-fixture';
 import { TransactionsStore } from '../transactions.store';
+import { TRACE_ID_A, serverError } from '../../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -285,5 +286,21 @@ describe('TransactionAssignDialogComponent', () => {
     button('Cancel').click();
     await settle();
     expect(document.querySelector('app-transaction-assign-dialog')).toBeNull();
+  });
+
+  it('shows the trace id of a failed save only when the answer has one', async () => {
+    await setup(transaction(assigned));
+    await open();
+    const fail = async (traceId?: string): Promise<void> => {
+      treeRow('Food').click();
+      await settle();
+      post().flush(null, serverError(traceId));
+      await settle();
+    };
+
+    await fail(TRACE_ID_A);
+    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(TRACE_ID_A);
+    await fail();
+    expect(dialog().querySelector('.trace-id')).toBeNull();
   });
 });

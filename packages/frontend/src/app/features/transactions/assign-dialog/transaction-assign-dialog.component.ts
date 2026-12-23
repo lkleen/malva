@@ -16,8 +16,11 @@ import {
   conflictCountOf,
   toSaveError,
   type SaveError,
+  type SaveFailure,
   type TransactionAssignDialogData,
 } from '../transaction-dialogs.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { traceIdOf } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const TRANSACTION_ASSIGN_TITLE_ID = 'transaction-assign-title';
@@ -34,7 +37,7 @@ export const TRANSACTION_ASSIGN_TITLE_ID = 'transaction-assign-title';
   styleUrl: './transaction-assign-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
-  imports: [CategoryPickerComponent, AmountCellComponent],
+  imports: [CategoryPickerComponent, AmountCellComponent, TraceIdComponent],
 })
 export class TransactionAssignDialogComponent {
   protected readonly i18n = inject(TranslationService);
@@ -61,12 +64,14 @@ export class TransactionAssignDialogComponent {
   /** The tree's selection: the current category, or the pick that is being saved. */
   protected readonly selectedId = signal<number | null>(this.initialId ?? null);
   protected readonly saving = signal<boolean>(false);
-  protected readonly error = signal<SaveError | null>(null);
+  protected readonly error = signal<SaveFailure | null>(null);
   /** How many of several rows the 409 reported as changed elsewhere. */
   protected readonly conflictCount = signal<number>(0);
 
   /** No pick or "No category" while a save runs, or after the row proved stale. */
-  protected readonly locked = computed<boolean>(() => this.saving() || this.error() === 'conflict');
+  protected readonly locked = computed<boolean>(
+    () => this.saving() || this.error()?.kind === 'conflict',
+  );
 
   /** The current category as its path from the root, "No category", or "Mixed categories". */
   protected readonly categoryLabel = computed<string>(() => {
@@ -132,6 +137,6 @@ export class TransactionAssignDialogComponent {
       if (count === null) failure = 'generic';
       else this.conflictCount.set(count);
     }
-    this.error.set(failure);
+    this.error.set({ kind: failure, traceId: traceIdOf(cause) });
   }
 }

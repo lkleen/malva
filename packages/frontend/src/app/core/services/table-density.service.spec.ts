@@ -5,6 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import type { MockInstance } from 'vitest';
 import type { TableDensities } from '@malva/shared/contracts/user-settings';
 import { TableDensityService } from './table-density.service';
 
@@ -13,6 +14,7 @@ const URL = '/api/settings/table-densities';
 describe('TableDensityService', () => {
   let service: TableDensityService;
   let httpMock: HttpTestingController;
+  let error: MockInstance;
 
   function noContent(req: TestRequest): void {
     req.flush(null, { status: 204, statusText: 'No Content' });
@@ -24,7 +26,7 @@ describe('TableDensityService', () => {
     });
     httpMock = TestBed.inject(HttpTestingController);
     service = TestBed.inject(TableDensityService);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -85,7 +87,11 @@ describe('TableDensityService', () => {
   it('refuses to save before the load answered, so no other view is erased', () => {
     service.save('categories', 'compact');
     TestBed.tick();
-    expect(service.saveError()).toBe(true);
+    expect(service.saveError()).toEqual({ traceId: null });
+    // Not an HTTP failure, so no interceptor logs it: the channel does.
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ msg: 'Could not save table densities' }),
+    );
     httpMock.expectOne(URL).flush({ categories: 'normal' });
     httpMock.verify();
   });
@@ -95,13 +101,14 @@ describe('TableDensityService', () => {
     httpMock.expectOne(URL).flush({});
     service.save('categories', 'compact');
     httpMock.expectOne(URL).flush('boom', { status: 500, statusText: 'Server Error' });
-    expect(service.saveError()).toBe(true);
+    expect(service.saveError()).toEqual({ traceId: null });
+    expect(error).not.toHaveBeenCalled();
     expect(service.saving()).toBe(false);
     expect(categories()).toBe('normal');
 
     service.save('categories', 'compact');
     noContent(httpMock.expectOne(URL));
     expect(categories()).toBe('compact');
-    expect(service.saveError()).toBe(false);
+    expect(service.saveError()).toBeNull();
   });
 });

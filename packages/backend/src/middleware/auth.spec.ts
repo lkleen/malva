@@ -9,6 +9,7 @@ const VALID_SECRET = 'super-secret-proxy-value';
 function makeConfig(overrides: Partial<PostgresConfig> = {}): PostgresConfig {
   return {
     DATA_SOURCE: 'postgres',
+    LOG_LEVEL: 'silent',
     DB_HOST: 'localhost',
     DB_PORT: 5432,
     DB_NAME: 'test',

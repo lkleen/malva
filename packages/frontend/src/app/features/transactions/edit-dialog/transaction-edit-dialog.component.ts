@@ -17,9 +17,11 @@ import { AmountCellComponent } from '../cells/amount-cell/amount-cell.component'
 import { CategoryPickerComponent } from '../category-picker/category-picker.component';
 import {
   toSaveError,
-  type SaveError,
+  type SaveFailure,
   type TransactionDialogData,
 } from '../transaction-dialogs.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { traceIdOf } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const TRANSACTION_EDIT_TITLE_ID = 'transaction-edit-title';
@@ -42,7 +44,7 @@ function normalizeComment(comment: string | null): string | null {
   styleUrl: './transaction-edit-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
-  imports: [CategoryPickerComponent, AmountCellComponent],
+  imports: [CategoryPickerComponent, AmountCellComponent, TraceIdComponent],
 })
 export class TransactionEditDialogComponent {
   protected readonly i18n = inject(TranslationService);
@@ -64,7 +66,7 @@ export class TransactionEditDialogComponent {
   protected readonly comment = signal<string>(this.row.comment ?? '');
   protected readonly categoryId = signal<number | null>(this.row.category_id);
   protected readonly saving = signal<boolean>(false);
-  protected readonly error = signal<SaveError | null>(null);
+  protected readonly error = signal<SaveFailure | null>(null);
 
   protected readonly changed = computed<boolean>(
     () =>
@@ -72,7 +74,7 @@ export class TransactionEditDialogComponent {
       this.categoryId() !== this.initial.category_id,
   );
   protected readonly canSave = computed<boolean>(
-    () => this.changed() && !this.saving() && this.error() !== 'conflict',
+    () => this.changed() && !this.saving() && this.error()?.kind !== 'conflict',
   );
 
   /** The chosen category as its path from the root, or "No category". */
@@ -124,7 +126,7 @@ export class TransactionEditDialogComponent {
         if (this.destroyed()) return;
         this.dialogRef.disableClose = false;
         this.saving.set(false);
-        this.error.set(toSaveError(cause));
+        this.error.set({ kind: toSaveError(cause), traceId: traceIdOf(cause) });
       },
     });
   }

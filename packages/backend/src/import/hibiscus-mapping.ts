@@ -140,7 +140,7 @@ function roundOrNull(value: number | null): number | null {
 function datePart(value: string): string {
   const date: string = value.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    throw new HibiscusDataError(`Unreadable date: ${value}`);
+    throw new HibiscusDataError('A Hibiscus row holds an unreadable date');
   }
   return date;
 }

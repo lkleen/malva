@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { HibiscusContents, ImportStatus } from '@malva/shared/contracts/import';
 import { MeService } from '../../../core/services/me.service';
 import { HibiscusImportComponent } from './hibiscus-import.component';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
 
 const CONTENTS: HibiscusContents = {
   accounts: 2,
@@ -206,5 +207,58 @@ describe('HibiscusImportComponent', () => {
     TestBed.resetTestingModule();
     setup(false, { available: true, reason: null }, false);
     expect(el.textContent).not.toContain('Start empty');
+  });
+
+  function alertText(): string {
+    return el.querySelector('[role="alert"]')?.textContent ?? '';
+  }
+
+  it('shows the trace id under a load error', () => {
+    TestBed.configureTestingModule({
+      imports: [HibiscusImportComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MeService, useValue: { isLocal: signal(true) } },
+      ],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(HibiscusImportComponent);
+    el = fixture.nativeElement;
+    fixture.detectChanges();
+    httpMock.expectOne('/api/import/status').flush('boom', serverError(TRACE_ID_A));
+    fixture.detectChanges();
+    expect(alertText()).toContain(TRACE_ID_A);
+  });
+
+  it('shows the trace id of a failed test, then that of a failed import', () => {
+    setup(false, { available: true, reason: null });
+    fillAndTest();
+    httpMock.expectOne('/api/import/hibiscus/test').flush('boom', serverError(TRACE_ID_A));
+    fixture.detectChanges();
+    expect(alertText()).toContain(TRACE_ID_A);
+
+    button('Test connection').click();
+    fixture.detectChanges();
+    httpMock
+      .expectOne('/api/import/hibiscus/test')
+      .flush({ ok: true, contents: CONTENTS, error: null });
+    fixture.detectChanges();
+    button('Import').click();
+    fixture.detectChanges();
+    httpMock.expectOne('/api/import/hibiscus').flush('boom', serverError(TRACE_ID_B));
+    fixture.detectChanges();
+    expect(alertText()).toContain(TRACE_ID_B);
+    expect(el.textContent).not.toContain(TRACE_ID_A);
+  });
+
+  it('shows no trace id for a test that answered ok:false', () => {
+    setup(false, { available: true, reason: null });
+    fillAndTest();
+    httpMock
+      .expectOne('/api/import/hibiscus/test')
+      .flush({ ok: false, contents: null, error: 'Access denied' });
+    fixture.detectChanges();
+    expect(el.querySelector('.trace-id')).toBeNull();
   });
 });

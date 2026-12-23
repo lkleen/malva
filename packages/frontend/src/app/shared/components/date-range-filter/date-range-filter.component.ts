@@ -27,6 +27,8 @@ import {
   formatRange,
   resolvePreset,
 } from '../../../core/utils/date-range';
+import { TraceIdComponent } from '../trace-id/trace-id.component';
+import { type RequestFailure } from '../../../core/utils/trace-id';
 
 /** A menu row: the preset and the dates it resolves to on the day the menu was opened. */
 export interface DateRangePresetItem {
@@ -51,7 +53,7 @@ let nextId = 0;
   templateUrl: './date-range-filter.component.html',
   styleUrl: './date-range-filter.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, RibbonGroupComponent],
+  imports: [CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, RibbonGroupComponent, TraceIdComponent],
 })
 export class DateRangeFilterComponent {
   private readonly presetService = inject(DatePresetService);
@@ -60,7 +62,7 @@ export class DateRangeFilterComponent {
   readonly range = model<DateRange | null>(null);
 
   protected readonly id: string = `date-range-filter-${nextId++}`;
-  protected readonly loadError: Signal<boolean> = this.presetService.loadError;
+  protected readonly loadError: Signal<RequestFailure | null> = this.presetService.loadError;
 
   protected readonly selectedPresetId = signal<string | null>(null);
   private readonly touched = signal<boolean>(false);

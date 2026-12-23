@@ -48,8 +48,10 @@ import {
   type CategoryEditDialogData,
   type CategoryEditSource,
   type CategorySave,
-  type CategorySaveError,
+  type CategorySaveFailure,
 } from './category-edit-dialog.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { traceIdOf } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const CATEGORY_EDIT_TITLE_ID = 'category-edit-title';
@@ -145,6 +147,7 @@ function descendantIds(categories: readonly CategoryRow[], rootId: number): Set<
     DataTableCellDirective,
     AmountCellComponent,
     TaxDescriptionComponent,
+    TraceIdComponent,
   ],
 })
 export class CategoryEditDialogComponent {
@@ -275,7 +278,7 @@ export class CategoryEditDialogComponent {
   });
 
   protected readonly saving = signal<boolean>(false);
-  protected readonly error = signal<CategorySaveError | null>(null);
+  protected readonly error = signal<CategorySaveFailure | null>(null);
 
   protected readonly accounts: Signal<readonly AccountRow[]> = this.source.accounts;
   protected readonly typeChoices: readonly TypeChoice[] = ['any', 'expense', 'income'];
@@ -330,7 +333,7 @@ export class CategoryEditDialogComponent {
       !this.patternInvalid() &&
       !this.saving() &&
       !this.taxLoading() &&
-      this.error() !== 'conflict',
+      this.error()?.kind !== 'conflict',
   );
 
   private readonly previewDraft: Signal<CategoryEditableFields> = toSignal(
@@ -548,7 +551,7 @@ export class CategoryEditDialogComponent {
         if (this.destroyed()) return;
         this.dialogRef.disableClose = false;
         this.saving.set(false);
-        this.error.set(toCategorySaveError(cause));
+        this.error.set({ kind: toCategorySaveError(cause), traceId: traceIdOf(cause) });
       },
     });
   }

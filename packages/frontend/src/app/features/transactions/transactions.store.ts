@@ -28,6 +28,7 @@ import {
 } from '../../shared/components/data-table/data-table.model';
 
 import { assignCategories, type CategoryAssignment } from '../../core/utils/category-matching';
+import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -45,7 +46,7 @@ export class TransactionsStore implements CategoryEditSource {
   readonly transactions = signal<readonly TransactionRow[]>([]);
   readonly categories = signal<readonly CategoryRow[]>([]);
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<RequestFailure | null>(null);
 
   /**
    * Bumped after every saved edit. The derived views read it so they recompute; `rowFilter` does
@@ -299,8 +300,8 @@ export class TransactionsStore implements CategoryEditSource {
           this.categories.set(categories);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set(true);
+        error: (failure: unknown) => {
+          this.error.set(requestFailureOf(failure));
           this.loading.set(false);
         },
       });

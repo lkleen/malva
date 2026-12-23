@@ -9,6 +9,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { account, transaction, transactionsResponse } from './testing/transaction-fixture';
 import { TRANSACTIONS_ROUTES } from './transactions.routes';
+import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -139,5 +140,19 @@ describe('TransactionsComponent (shell)', () => {
     );
     // Closed before the preview's debounce generates a file.
     TestBed.inject(Dialog).closeAll();
+  });
+
+  it('shows the trace id of a failed load under the error', async () => {
+    await harness.navigateByUrl('/en/transactions');
+    harness.detectChanges();
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
+    httpMock.expectOne('/api/settings/table-densities').flush({});
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/categories').flush([]);
+    httpMock.expectOne('/api/transactions').flush('boom', serverError(TRACE_ID_A));
+    await settle();
+
+    const root: HTMLElement = harness.routeNativeElement as HTMLElement;
+    expect(root.querySelector('.status-text--error')?.textContent).toContain(TRACE_ID_A);
   });
 });

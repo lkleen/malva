@@ -31,6 +31,11 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | User-facing error, warning and failure texts, error codes shown in the UI | `user-error-messages` skill                                            |
 | Unit tests (`*.spec.ts`), fake timers, stubs, test log output             | `vitest` skill (Angular rendering: `frontend-angular` skill)           |
 | Test runner setup, isolation, parallel or order-dependent tests           | `unit-testing` skill + `vitest` skill                                  |
+| Log statements, log levels, trace ids, request logging, redaction         | `logging` skill + `pino` skill + `logging-project` skill               |
+| Log storage, retention, `LOG_LEVEL`                                       | `logging-project` skill                                                |
+| Finding out why a request failed from its trace id                        | `log-trace-analysis` skill                                             |
+| Choosing or changing a log store, collector or log UI                     | `log-consumer` skill, then `fluent-bit`, `victorialogs`                |
+| Querying VictoriaLogs                                                     | `victorialogs-query` skill                                             |
 | CDK overlays, a11y, virtual scroll, drag-drop                             | `frontend-angular-cdk` skill                                           |
 | Tokens, theming, dark mode                                                | `frontend-theming` skill                                               |
 | Creating or modifying a theme file                                        | `frontend-theming` skill + `frontend-theming-custom` skill             |

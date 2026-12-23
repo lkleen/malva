@@ -9,6 +9,8 @@ vi.mock('./migrations/migration', async (importOriginal) => {
   return { ...actual, applyMigrations: vi.fn(), inspectSchema: vi.fn() };
 });
 
+import { captureLogs } from '../logging/testing/capture-logs.fixture';
+import type { LogCapture } from '../logging/testing/capture-logs.fixture';
 import type { AppUserDatabaseRecord } from '../repositories/app-user';
 import type { DatabaseConnectionTarget } from './connection';
 import { CredentialCrypto } from './credential-crypto';
@@ -34,7 +36,7 @@ interface FakeDb extends Db {
 const crypto: CredentialCrypto = new CredentialCrypto(randomBytes(32));
 let records: Map<string, AppUserDatabaseRecord>;
 let created: FakeDb[];
-let openDatabase: Mock<(target: DatabaseConnectionTarget, username: string) => Db>;
+let openDatabase: Mock<(target: DatabaseConnectionTarget) => Db>;
 let pools: UserPools;
 let appUsers: { getDatabase: Mock; listUsersWithDatabase: Mock };
 
@@ -86,7 +88,6 @@ beforeEach(() => {
     appUsers,
     openDatabase,
   });
-  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 afterEach(() => {
@@ -104,8 +105,8 @@ describe('UserPools.acquire', () => {
     expect(alice).not.toBe(bob);
     expect(await dbOf('alice')).toBe(alice);
     expect(openDatabase.mock.calls).toEqual([
-      [{ ...settingsOf('alice'), password: 'pw-alice-1' }, 'alice'],
-      [{ ...settingsOf('bob'), password: 'pw-bob-1' }, 'bob'],
+      [{ ...settingsOf('alice'), password: 'pw-alice-1' }],
+      [{ ...settingsOf('bob'), password: 'pw-bob-1' }],
     ]);
   });
 
@@ -232,13 +233,33 @@ describe('UserPools.acquire', () => {
   });
 });
 
+describe('UserPools log lines', () => {
+  it('report refused databases and a failed pool end without naming the user', async () => {
+    const capture: LogCapture = captureLogs();
+    store('canary-user', { version: 1 });
+    await dbOf('canary-user');
+    created[0]?.close.mockRejectedValue(new Error('end failed'));
+    store('canary-user', { version: 2, host: 'old-db' });
+    await pools.acquire('canary-user');
+    store('canary-user', { version: 3 });
+    vi.mocked(inspectSchema).mockResolvedValue({ state: 'malva', version: 999 });
+    await pools.acquire('canary-user');
+
+    expect(capture.lines()).toMatchObject([
+      { level: 'warn' },
+      { level: 'error', err: { message: 'end failed' } },
+      { level: 'warn', schemaVersion: 999 },
+    ]);
+    expect(capture.text()).not.toContain('canary-user');
+  });
+});
+
 describe('UserPools.acquire on a real database', () => {
   let pglite: PGlite;
 
   beforeEach(() => {
     vi.mocked(inspectSchema).mockImplementation(actualMigration.inspectSchema);
     vi.mocked(applyMigrations).mockImplementation(actualMigration.applyMigrations);
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     pglite = new PGlite();
     openDatabase.mockImplementation((): Db => new PgliteDb(pglite));
   });

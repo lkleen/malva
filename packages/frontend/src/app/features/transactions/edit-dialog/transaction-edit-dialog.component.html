@@ -57,8 +57,11 @@
   @if (error(); as failure) {
     <p class="app-dialog__error" role="alert">
       {{
-        i18n.t(failure === 'conflict' ? 'transactions.edit.conflict' : 'transactions.edit.error')
+        i18n.t(
+          failure.kind === 'conflict' ? 'transactions.edit.conflict' : 'transactions.edit.error'
+        )
       }}
+      <app-trace-id [traceId]="failure.traceId" />
     </p>
   }
   <button type="button" class="app-dialog__button" [disabled]="saving()" (click)="cancel()">

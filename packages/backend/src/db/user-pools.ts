@@ -2,6 +2,8 @@ import { Pool } from 'pg';
 import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
 import { isDbHostAllowed } from '../config/config';
 import type { AllowedDbHost } from '../config/config';
+import { getLogger } from '../logging/logger';
+import { runOutsideTrace } from '../logging/trace-context';
 import type { AppUserDatabaseRecord, AppUserRepository } from '../repositories/app-user';
 import type { DatabaseConnectionTarget } from './connection';
 import type { CredentialCrypto } from './credential-crypto';
@@ -24,11 +26,11 @@ export interface UserPoolsOptions {
   /** Where each user's database settings are stored. */
   readonly appUsers: Pick<AppUserRepository, 'getDatabase' | 'listUsersWithDatabase'>;
   /** Opens the user's database; `openUserDatabasePool` unless a spec injects a fake. */
-  readonly openDatabase?: (target: DatabaseConnectionTarget, username: string) => Db;
+  readonly openDatabase?: (target: DatabaseConnectionTarget) => Db;
 }
 
 /** A `pg` pool on the user's database, with the app's type parsers. */
-export function openUserDatabasePool(target: DatabaseConnectionTarget, username: string): Db {
+export function openUserDatabasePool(target: DatabaseConnectionTarget): Db {
   const pool: Pool = new Pool({
     host: target.host,
     port: target.port,
@@ -41,8 +43,8 @@ export function openUserDatabasePool(target: DatabaseConnectionTarget, username:
     types: PG_TYPES,
   });
   // An idle client's connection error is emitted on the pool; unhandled it would end the process.
-  pool.on('error', (error: Error): void => {
-    console.error(`[malva-backend] The database pool of ${username} reported:`, error.message);
+  pool.on('error', (err: Error): void => {
+    runOutsideTrace((): void => getLogger().error({ err }, 'User database pool error'));
   });
   return new PgDb(pool);
 }
@@ -88,9 +90,7 @@ export class UserPools implements UserDatabases {
     const record: AppUserDatabaseRecord | null = await this.options.appUsers.getDatabase(username);
     if (record === null) return { status: 'unconfigured' };
     if (!isDbHostAllowed(this.options.allowedHosts, record.settings)) {
-      console.warn(
-        `[malva-backend] The database host of ${username} is not on ALLOWED_DB_HOSTS any more`,
-      );
+      getLogger().warn('Refused a user database: its host is not on ALLOWED_DB_HOSTS any more');
       this.invalidate(username);
       return { status: 'host-not-allowed' };
     }
@@ -99,7 +99,10 @@ export class UserPools implements UserDatabases {
       await this.ensure(username, entry);
     } catch (error: unknown) {
       if (error instanceof SchemaTooNewError) {
-        console.warn(`[malva-backend] The database of ${username} is refused: ${error.message}`);
+        getLogger().warn(
+          { schemaVersion: error.version, latestKnown: error.latestKnown },
+          'Refused a user database: its schema is newer than this version of Malva',
+        );
         return { status: 'schema-too-new' };
       }
       throw error;
@@ -125,20 +128,20 @@ export class UserPools implements UserDatabases {
     const entry: PoolEntry | undefined = this.entries.get(username);
     if (entry === undefined) return;
     this.entries.delete(username);
-    this.end(username, entry);
+    this.end(entry);
   }
 
   private entryFor(username: string, record: AppUserDatabaseRecord): PoolEntry {
     const cached: PoolEntry | undefined = this.entries.get(username);
     if (cached !== undefined && cached.version >= record.version) return cached;
-    if (cached !== undefined) this.end(username, cached);
+    if (cached !== undefined) this.end(cached);
 
-    const open: (target: DatabaseConnectionTarget, username: string) => Db =
+    const open: (target: DatabaseConnectionTarget) => Db =
       this.options.openDatabase ?? openUserDatabasePool;
-    const db: Db = open(
-      { ...record.settings, password: this.options.crypto.decrypt(record.password) },
-      username,
-    );
+    const db: Db = open({
+      ...record.settings,
+      password: this.options.crypto.decrypt(record.password),
+    });
     const entry: PoolEntry = {
       db,
       settings: record.settings,
@@ -164,9 +167,9 @@ export class UserPools implements UserDatabases {
   }
 
   /** Ends a replaced pool in the background; this is the top level of that work, so it logs. */
-  private end(username: string, entry: PoolEntry): void {
-    entry.db.close().catch((error: unknown): void => {
-      console.error(`[malva-backend] Ending the old database pool of ${username} failed:`, error);
+  private end(entry: PoolEntry): void {
+    entry.db.close().catch((err: unknown): void => {
+      getLogger().error({ err }, 'Ending an old user database pool failed');
     });
   }
 }

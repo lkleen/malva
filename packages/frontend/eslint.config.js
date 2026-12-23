@@ -18,6 +18,10 @@ module.exports = tseslint.config(
     processor: angular.processInlineTemplates,
     rules: {
       '@typescript-eslint/max-params': ['error', { max: 3 }],
+      // Application code logs through `LoggerService`.
+      'no-console': 'error',
+      // Explicit annotations are required, also where the type could be inferred (core.md).
+      '@typescript-eslint/no-inferrable-types': 'off',
       '@angular-eslint/directive-selector': [
         'error',
         { type: 'attribute', prefix: 'app', style: 'camelCase' },

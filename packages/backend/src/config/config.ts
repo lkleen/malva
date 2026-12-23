@@ -1,3 +1,4 @@
+import type { LevelWithSilent } from 'pino';
 import { z } from 'zod';
 import { FINTS_PRODUCT_ID_PATTERN } from '../fints/product-id';
 
@@ -42,6 +43,16 @@ const CredentialsKeySchema = z
     'CREDENTIALS_KEY must decode to exactly 32 bytes',
   );
 
+const LOG_LEVELS = [
+  'fatal',
+  'error',
+  'warn',
+  'info',
+  'debug',
+  'trace',
+  'silent',
+] as const satisfies readonly LevelWithSilent[];
+
 /**
  * The values every data source needs.
  *
@@ -51,6 +62,14 @@ const CredentialsKeySchema = z
  * name (`AUTH_HEADER_USER`) is configurable, per docs/architecture.md#authentication.
  */
 const CommonConfigSchema = z.object({
+  /**
+   * The lowest level that is logged. Deployment-scoped: an operator raises it to `debug` on one
+   * deployment to look into a problem there.
+   */
+  LOG_LEVEL: z.enum(LOG_LEVELS, {
+    // The default message quotes the value.
+    errorMap: (): { message: string } => ({ message: `must be one of: ${LOG_LEVELS.join(', ')}` }),
+  }),
   PORT: z.coerce.number().int().positive(),
   AUTH_HEADER_USER: z.string().min(1, 'AUTH_HEADER_USER is required'),
   ALLOWED_USERS: z
@@ -189,7 +208,11 @@ export function formatAllowedDbHost(entry: AllowedDbHost): string {
 export function loadConfig(): Config {
   const result = ConfigSchema.safeParse(process.env);
   if (!result.success) {
-    throw new Error(`Invalid environment variables:\n${result.error.toString()}`);
+    // Names and reasons only: this is printed at startup, and the values include secrets.
+    const problems: string[] = result.error.issues.map(
+      (issue: z.ZodIssue): string => `${issue.path.join('.')}: ${issue.message}`,
+    );
+    throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
   const config = result.data;
 

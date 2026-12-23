@@ -2,6 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { PgliteDb } from '../db/database';
 import type { Db } from '../db/database';
 import { userMigrations } from '../db/migrations/user';
+import { getLogger } from '../logging/logger';
 import { loadDemoDataset } from './demo-dataset';
 import type { DemoDataset } from './demo-dataset';
 import { demoDatePresets } from './demo-date-presets';
@@ -59,10 +60,15 @@ export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
   });
 
   const elapsed: number = Date.now() - started;
-  console.log(
-    `[malva-backend] Demo database seeded: ${dataset.accounts.length} accounts, ` +
-      `${dataset.categories.length} categories, ${dataset.transactions.length} transactions, ` +
-      `${dataset.taxTags.length} tax tags in ${elapsed} ms`,
+  getLogger().info(
+    {
+      accounts: dataset.accounts.length,
+      categories: dataset.categories.length,
+      transactions: dataset.transactions.length,
+      taxTags: dataset.taxTags.length,
+      durationMs: elapsed,
+    },
+    'Demo database seeded',
   );
 
   return db;

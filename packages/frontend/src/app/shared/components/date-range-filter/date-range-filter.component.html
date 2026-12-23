@@ -109,8 +109,11 @@
     cdkMenu
     [attr.aria-label]="i18n.t('dateRangeFilter.period')"
   >
-    @if (loadError()) {
-      <span class="date-range-filter__error">{{ i18n.t('dateRangeFilter.loadError') }}</span>
+    @if (loadError(); as failure) {
+      <span class="date-range-filter__error">
+        {{ i18n.t('dateRangeFilter.loadError') }}
+        <app-trace-id [traceId]="failure.traceId" />
+      </span>
     }
     @for (item of items(); track item.preset.id) {
       <button

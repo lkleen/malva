@@ -2,13 +2,19 @@
 
 @if (loading()) {
   <p class="status-text">{{ i18n.t('accounts.loading') }}</p>
-} @else if (error()) {
-  <p class="status-text status-text--error">{{ i18n.t('accounts.error') }}</p>
+} @else if (error(); as failure) {
+  <p class="status-text status-text--error">
+    {{ i18n.t('accounts.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
 } @else if (accounts().length === 0) {
   <p class="status-text">{{ i18n.t('accounts.empty') }}</p>
 } @else {
   @if (typeMessage(); as message) {
-    <p class="status-text status-text--error" role="alert">{{ i18n.t(message) }}</p>
+    <p class="status-text status-text--error" role="alert">
+      {{ i18n.t(message.key) }}
+      <app-trace-id [traceId]="message.traceId" />
+    </p>
   }
   @for (group of groups(); track group.connection?.id ?? 'other'; let index = $index) {
     <section

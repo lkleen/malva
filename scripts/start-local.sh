@@ -107,6 +107,16 @@ migrate_env_file() {
   echo "Migration completed. Original backed up to $backup"
 }
 
+# LOG_LEVEL became required later: add it to an env file that lacks it (idempotent).
+ensure_log_level() {
+  local file="$1"
+  if grep -q '^LOG_LEVEL=' "$file"; then
+    return 0
+  fi
+  printf '\nLOG_LEVEL=debug\n' >> "$file"
+  echo "Added LOG_LEVEL=debug to $file (the backend requires it now)."
+}
+
 # First run: generate a local-only env file from the example, with real random secrets instead
 # of placeholders. This is dev convenience only — it does not weaken the auth contract, which
 # the backend enforces unconditionally regardless of where the values come from (see
@@ -122,6 +132,7 @@ if [ ! -f "$ENV_FILE" ]; then
   sed_inplace "s/^DB_PASSWORD=.*/DB_PASSWORD=$DB_PASSWORD/" "$ENV_FILE"
   sed_inplace "s/^INTERNAL_PROXY_SECRET=.*/INTERNAL_PROXY_SECRET=$INTERNAL_PROXY_SECRET/" "$ENV_FILE"
   sed_inplace "s/^CREDENTIALS_KEY=.*/CREDENTIALS_KEY=$CREDENTIALS_KEY/" "$ENV_FILE"
+  sed_inplace "s/^LOG_LEVEL=.*/LOG_LEVEL=debug/" "$ENV_FILE"
   # Match the fixed dev identity that packages/frontend/proxy.config.mjs injects.
   sed_inplace "s/^ALLOWED_USERS=.*/ALLOWED_USERS=local-dev@example.com/" "$ENV_FILE"
 
@@ -132,6 +143,7 @@ fi
 
 # Migrate existing MariaDB env files to Postgres (once, idempotently)
 migrate_env_file "$ENV_FILE"
+ensure_log_level "$ENV_FILE"
 
 export $(grep -v '^#' "$ENV_FILE" | xargs)
 

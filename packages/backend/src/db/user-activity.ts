@@ -13,7 +13,8 @@
 /** The user has a run in progress, or is reconfiguring their database or key. */
 export class UserBusyError extends Error {
   constructor(readonly user: string) {
-    super(`The user ${user} has a sync or a reconfiguration in progress`);
+    // Messages are logged, so none of them names the user.
+    super('The user has a sync or a reconfiguration in progress');
     this.name = 'UserBusyError';
   }
 }
@@ -30,7 +31,7 @@ export function markUserBusy(username: string): void {
 /** Throws when the user was not marked: an unbalanced unmark is a bug. */
 export function unmarkUserBusy(username: string): void {
   const runs: number | undefined = busyRuns.get(username);
-  if (runs === undefined) throw new Error(`The user ${username} is not marked busy`);
+  if (runs === undefined) throw new Error('The user is not marked busy');
   if (runs === 1) busyRuns.delete(username);
   else busyRuns.set(username, runs - 1);
 }
@@ -48,7 +49,7 @@ export function beginReconfiguring(username: string): void {
 /** Throws when the user was not reconfiguring: an unbalanced end is a bug. */
 export function endReconfiguring(username: string): void {
   if (!reconfiguring.delete(username)) {
-    throw new Error(`The user ${username} is not reconfiguring`);
+    throw new Error('The user is not reconfiguring');
   }
 }
 

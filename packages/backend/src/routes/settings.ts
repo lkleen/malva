@@ -32,7 +32,8 @@ export function createSettingsRouter(deps: SettingsRouterDeps): Router {
         // Re-validate the stored value. A corrupt row is a fatal error, not a fallback.
         const parseResult = DatePresetListSchema.safeParse(presets);
         if (!parseResult.success) {
-          next(new Error(`Stored date presets are invalid: ${parseResult.error.message}`));
+          // As the cause, not in the message: a ZodError can quote the stored values.
+          next(new Error('Stored date presets are invalid', { cause: parseResult.error }));
           return;
         }
         res.json(parseResult.data);
@@ -80,7 +81,8 @@ export function createSettingsRouter(deps: SettingsRouterDeps): Router {
         const densities: unknown = value === undefined ? DEFAULT_TABLE_DENSITIES : value;
         const parseResult = TableDensitiesSchema.safeParse(densities);
         if (!parseResult.success) {
-          next(new Error(`Stored table densities are invalid: ${parseResult.error.message}`));
+          // As the cause, not in the message: a ZodError can quote the stored values.
+          next(new Error('Stored table densities are invalid', { cause: parseResult.error }));
           return;
         }
         res.json(parseResult.data);

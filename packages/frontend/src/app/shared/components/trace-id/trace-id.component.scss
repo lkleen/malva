@@ -1,0 +1,22 @@
+:host {
+  display: contents;
+}
+
+.trace-id {
+  --trace-id-color: var(--text-muted);
+  --trace-id-font-size: var(--text-xs);
+  --trace-id-value-font-family: var(--font-mono);
+
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--trace-id-color);
+  font-size: var(--trace-id-font-size);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+// One click selects the whole id, ready to copy.
+.trace-id__value {
+  font-family: var(--trace-id-value-font-family);
+  user-select: all;
+}

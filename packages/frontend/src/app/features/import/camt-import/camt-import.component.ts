@@ -22,6 +22,7 @@ import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
 import { CAMT_MAX_FILES, camtFailureOf, type CamtFailure } from './camt-import.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 
 /**
  * Imports CAMT bank statements (camt.052/053 XML from online banking) into the existing database:
@@ -32,7 +33,7 @@ import { CAMT_MAX_FILES, camtFailureOf, type CamtFailure } from './camt-import.m
   templateUrl: './camt-import.component.html',
   styleUrl: './camt-import.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, TraceIdComponent],
 })
 export class CamtImportComponent {
   private readonly api = inject(ApiService);

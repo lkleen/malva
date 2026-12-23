@@ -1,15 +1,17 @@
 <p class="presets__hint">{{ i18n.t('settings.presets.hint') }}</p>
 
-@if (service.loadError()) {
+@if (service.loadError(); as failure) {
   <p class="presets__status presets__status--error" role="alert">
     {{ i18n.t('settings.presets.loadError') }}
+    <app-trace-id [traceId]="failure.traceId" />
   </p>
 } @else if (!service.loaded()) {
   <p class="presets__status">{{ i18n.t('settings.presets.loading') }}</p>
 } @else {
-  @if (service.saveError()) {
+  @if (service.saveError(); as failure) {
     <p class="presets__status presets__status--error" role="alert">
       {{ i18n.t('settings.presets.saveError') }}
+      <app-trace-id [traceId]="failure.traceId" />
     </p>
   }
 

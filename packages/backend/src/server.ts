@@ -1,9 +1,8 @@
-import compression from 'compression';
-import cors from 'cors';
-import express from 'express';
-import type { NextFunction, Request, Response } from 'express';
-import { existsSync } from 'node:fs';
+import type { Express } from 'express';
+import type { Server } from 'node:http';
 import { join } from 'node:path';
+import type { Logger } from 'pino';
+import { createApp } from './app';
 import { loadConfig } from './config/config';
 import type { Config } from './config/config';
 import { createDataSource } from './data-source';
@@ -11,142 +10,37 @@ import type { DataSourceParts } from './data-source';
 import { demoDataFilePath } from './demo/demo-dataset';
 import { resolveFintsProductId } from './fints/product-id';
 import type { FintsProductId } from './fints/product-id';
-import { createAuthMiddleware } from './middleware/auth';
-import { createUserDbMiddleware } from './middleware/user-db';
-import type { UserDatabases } from './db/user-databases';
-import { MysqlHibiscusReader } from './import/hibiscus-reader';
-import { ImportService } from './import/import-service';
-import type { AppUserRepository } from './repositories/app-user';
-import type { Repositories } from './repositories/repositories';
-import { createAccountsRouter } from './routes/accounts';
-import { createBankConnectionsRouter } from './routes/bank-connections';
-import { createCategoriesRouter } from './routes/categories';
-import { createImportRouter } from './routes/import';
-import { createMeRouter } from './routes/me';
-import { createSettingsRouter } from './routes/settings';
-import { createStatementRouter } from './routes/statements';
-import { parseCamt } from './statements/camt-parser';
-import { StatementService } from './statements/statement-service';
-import { createTaxSectionsRouter } from './routes/tax-sections';
-import { createTaxTagsRouter } from './routes/tax-tags';
-import { createTransactionsRouter } from './routes/transactions';
-import { createUserDatabaseRouter } from './routes/user-database';
+import { createLogger, installLogger } from './logging/logger';
 
-async function main(): Promise<void> {
-  const config: Config = loadConfig();
+async function start(config: Config, logger: Logger): Promise<void> {
   // Resolved at startup so a corrupt embedded ID fails here. Only its source is logged, never the
   // ID. The FinTS sync (plan Phase E) takes it from here; `null` means no FinTS sync.
   const fintsProductId: FintsProductId | null = resolveFintsProductId({
     fromEnvironment: config.FINTS_PRODUCT_ID,
     embeddedDir: join(__dirname, 'fints'),
   });
-  console.log(
-    `[malva-backend] FinTS product ID: ${fintsProductId === null ? 'none (FinTS sync unavailable)' : `from the ${fintsProductId.source}`}`,
+  logger.info(
+    { source: fintsProductId?.source ?? 'none', fintsSync: fintsProductId !== null },
+    'FinTS product ID resolved',
   );
   // The only place the data sources differ; everything below is the same for all three.
   const dataSource: DataSourceParts = await createDataSource({
     config,
     demoDataPath: demoDataFilePath(),
   });
-  const repositories: Repositories = dataSource.repositories;
-  const databases: UserDatabases = dataSource.databases;
-  const appUsers: AppUserRepository = repositories.appUsers;
-
-  const app = express();
-
-  // The proxy in front of this app is the real access control, not CORS — see
-  // docs/architecture.md#authentication. Allowing all origins here is fine.
-  // gzip every response the client accepts it for — mostly for `GET /api/transactions`, which
-  // is several MB of JSON uncompressed. Registered first so it wraps every route below.
-  app.use(compression());
-  app.use(cors());
-  // `limit`: the default 100kb would reject `POST /api/transactions/assign-category` well below
-  // its 10,000-row cap (each row carries its expected comment); 10mb covers that with ordinary
-  // comments.
-  app.use(express.json({ limit: '10mb' }));
-
-  const requireAuth = createAuthMiddleware(config);
-
-  // Every /api/* route — including /api/me — sits behind the forward-auth gate. There is no
-  // unauthenticated route in this app.
-  const api = express.Router();
-  api.use(requireAuth);
-  // Every route below runs in the user's context, on the user's own database.
-  api.use(createUserDbMiddleware(databases));
-  api.use('/me', createMeRouter({ databases, dataSource: config.DATA_SOURCE }));
-  api.use(
-    '/user/database',
-    createUserDatabaseRouter({
-      databases,
-      appUsers,
-      crypto: dataSource.crypto,
-      allowedHosts: dataSource.allowedDbHosts,
-      test: dataSource.testDatabase,
-      dataSource: config.DATA_SOURCE,
-    }),
-  );
-  api.use('/accounts', createAccountsRouter(repositories));
-  api.use('/bank-connections', createBankConnectionsRouter(repositories));
-  api.use('/transactions', createTransactionsRouter(repositories));
-  api.use('/categories', createCategoriesRouter(repositories));
-  api.use('/settings', createSettingsRouter(repositories));
-  api.use('/tax-sections', createTaxSectionsRouter(repositories));
-  api.use('/tax-tags', createTaxTagsRouter(repositories));
-  // Before `/import`, so `/import/camt` is not swallowed by it.
-  api.use(
-    '/import/camt',
-    createStatementRouter({
-      statements: new StatementService({ dataSource: config.DATA_SOURCE, parse: parseCamt }),
-    }),
-  );
-  api.use(
-    '/import',
-    createImportRouter({
-      imports: new ImportService({
-        dataSource: config.DATA_SOURCE,
-        allowedHosts: dataSource.allowedDbHosts,
-        reader: new MysqlHibiscusReader(),
-      }),
-    }),
-  );
-  app.use('/api', api);
-
-  // A path under /api that didn't match any route above is a real 404 — it must not fall
-  // through to the SPA catch-all below, which would wrongly return index.html for it.
-  app.use('/api', (_req: Request, res: Response) => {
-    res.status(404).json({ error: 'Not Found' });
+  const app: Express = createApp({
+    config,
+    dataSource,
+    publicDir: join(__dirname, '..', 'public'),
   });
 
-  // Serve the built frontend. Only present in the production Docker image (the Dockerfile
-  // copies packages/frontend's `dist/frontend/browser` to `./public` next to this compiled
-  // `dist/server.js`); absent in local dev, where the Angular dev server serves the frontend
-  // instead — this block is then simply a no-op.
-  const publicDir = join(__dirname, '..', 'public');
-  if (existsSync(publicDir)) {
-    app.use(express.static(publicDir));
-    app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(join(publicDir, 'index.html'));
-    });
-  }
-
-  // Single top-level error handler: every route hands unexpected errors to `next(err)` (via
-  // `.catch(next)` on its repository call) instead of handling them mid-stack, and they all
-  // land here. Express only recognizes an error-handling middleware by its arity — it must
-  // declare exactly 4 parameters, even though the last one is never called — so both rules
-  // below are disabled for this one declaration rather than worked around.
-  // eslint-disable-next-line @typescript-eslint/max-params, @typescript-eslint/no-unused-vars
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
-    console.error('[malva-backend] Unhandled error:', err);
-    res.status(500).json({ error: 'Internal Server Error' });
-  });
-
-  const server = app.listen(config.PORT, () => {
-    console.log(`[malva-backend] Listening on port ${config.PORT}`);
+  const server: Server = app.listen(config.PORT, (): void => {
+    logger.info({ port: config.PORT }, 'Server listening');
   });
 
   // Graceful stop: no new requests.
   const shutdown = (signal: NodeJS.Signals): void => {
-    console.log(`[malva-backend] ${signal} received, shutting down`);
+    logger.info({ signal }, 'Shutting down');
     server.close(() => process.exit(0));
     server.closeAllConnections();
   };
@@ -154,7 +48,29 @@ async function main(): Promise<void> {
   process.once('SIGINT', shutdown);
 }
 
-main().catch((err: unknown) => {
+async function main(): Promise<void> {
+  const config: Config = loadConfig();
+  const logger: Logger = createLogger(config.LOG_LEVEL);
+  installLogger(logger);
+
+  // Also a port in use and unhandled rejections. Without this, Node prints the whole error object
+  // to stderr, and a database error holds row values.
+  process.on('uncaughtException', (err: Error): void => {
+    logger.fatal({ err }, 'Uncaught exception');
+    process.exit(1);
+  });
+
+  try {
+    await start(config, logger);
+  } catch (err: unknown) {
+    logger.fatal({ err }, 'Startup failed');
+    process.exit(1);
+  }
+}
+
+main().catch((err: unknown): void => {
+  // Only reached when there is no logger yet: the configuration is invalid.
+  // eslint-disable-next-line no-console
   console.error('[malva-backend] Fatal startup error:', err);
   process.exit(1);
 });

@@ -62,7 +62,7 @@ async function createAccount(tx: Db, statement: ParsedStatement): Promise<number
     [holderName ?? '', iban, bic, currency],
   );
   const id: number | undefined = rows[0]?.id;
-  if (id === undefined) throw new Error(`Creating the account for ${iban} returned no id`);
+  if (id === undefined) throw new Error('Creating the account of a statement returned no id');
   return id;
 }
 

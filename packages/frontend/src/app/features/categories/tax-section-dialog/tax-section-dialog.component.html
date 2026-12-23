@@ -8,9 +8,12 @@
 </header>
 
 <div class="app-dialog__body tax-sections">
-  @if (loadError()) {
+  @if (loadError(); as failure) {
     <p class="app-dialog__error tax-sections__banner" role="alert">
-      {{ i18n.t('categories.taxSections.loadError') }}
+      <span class="tax-sections__grow">
+        {{ i18n.t('categories.taxSections.loadError') }}
+        <app-trace-id [traceId]="failure.traceId" />
+      </span>
     </p>
   } @else if (sections() === null) {
     <p class="app-dialog__hint">{{ i18n.t('categories.taxSections.loading') }}</p>
@@ -66,10 +69,11 @@
 
           @if (row.open) {
             <div class="tax-sections__editor" [id]="editorId">
-              @if (error() === 'conflict') {
+              @if (error()?.kind === 'conflict') {
                 <div class="app-dialog__error tax-sections__banner" role="alert">
                   <p class="tax-sections__grow">
                     {{ i18n.t('categories.taxSections.conflict') }}
+                    <app-trace-id [traceId]="error()?.traceId ?? null" />
                   </p>
                   <button
                     type="button"
@@ -81,7 +85,12 @@
                   </button>
                 </div>
               } @else if (errorText(); as message) {
-                <p class="app-dialog__error tax-sections__banner" role="alert">{{ message }}</p>
+                <p class="app-dialog__error tax-sections__banner" role="alert">
+                  <span class="tax-sections__grow">
+                    {{ message }}
+                    <app-trace-id [traceId]="error()?.traceId ?? null" />
+                  </span>
+                </p>
               }
 
               <form class="tax-sections__form" (submit)="$event.preventDefault()">
@@ -111,7 +120,10 @@
                         (blur)="onBlur('code')"
                       />
                       @if (codeErrorKey(); as key) {
-                        <p class="tax-sections__problem" [id]="codeErrorId">{{ i18n.t(key) }}</p>
+                        <p class="tax-sections__problem" [id]="codeErrorId">
+                          {{ i18n.t(key) }}
+                          <app-trace-id [traceId]="codeTraceId()" />
+                        </p>
                       }
                     </div>
                     <div class="tax-sections__field">

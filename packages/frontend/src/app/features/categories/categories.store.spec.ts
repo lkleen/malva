@@ -64,7 +64,7 @@ describe('CategoriesStore', () => {
     httpMock.expectOne('/api/transactions').flush(transactionsResponse([]));
     httpMock.expectOne('/api/categories').flush('x', { status: 500, statusText: 'err' });
 
-    expect(store.error()).toBe(true);
+    expect(store.error()).toEqual({ traceId: null });
     expect(store.loading()).toBe(false);
   });
 

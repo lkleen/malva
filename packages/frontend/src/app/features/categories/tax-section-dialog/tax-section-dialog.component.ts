@@ -36,7 +36,10 @@ import {
   type TaxSectionDraft,
   type TaxSectionDraftField,
   type TaxSectionRowError,
+  type TaxSectionRowFailure,
 } from './tax-section-dialog.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf, traceIdOf } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const TAX_SECTION_DIALOG_TITLE_ID = 'tax-section-dialog-title';
@@ -94,7 +97,7 @@ const CODE_PROBLEM_KEYS: Readonly<Record<TaxSectionCodeProblem, TranslationKey>>
   templateUrl: './tax-section-dialog.component.html',
   styleUrl: './tax-section-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TaxCodeComponent],
+  imports: [TaxCodeComponent, TraceIdComponent],
   host: { class: APP_DIALOG_CLASS },
 })
 export class TaxSectionDialogComponent {
@@ -116,7 +119,8 @@ export class TaxSectionDialogComponent {
   protected readonly guidanceFields: readonly TaxSectionDraftField[] = GUIDANCE_FIELDS;
 
   protected readonly sections: Signal<readonly TaxSection[] | null> = this.taxSections.sections;
-  protected readonly loadError: WritableSignal<boolean> = signal<boolean>(false);
+  protected readonly loadError: WritableSignal<RequestFailure | null> =
+    signal<RequestFailure | null>(null);
 
   protected readonly openRow: WritableSignal<OpenRow> = signal<OpenRow>(NONE);
   protected readonly draft: WritableSignal<TaxSectionDraft> = signal<TaxSectionDraft>(EMPTY_DRAFT);
@@ -126,8 +130,8 @@ export class TaxSectionDialogComponent {
   >(new Set<TaxSectionDraftField>());
   /** A request of the open row (save, delete, load latest) is in flight. */
   protected readonly busy: WritableSignal<boolean> = signal<boolean>(false);
-  protected readonly error: WritableSignal<TaxSectionRowError | null> =
-    signal<TaxSectionRowError | null>(null);
+  protected readonly error: WritableSignal<TaxSectionRowFailure | null> =
+    signal<TaxSectionRowFailure | null>(null);
   /** The open row was saved and not changed since. */
   protected readonly saved: WritableSignal<boolean> = signal<boolean>(false);
   protected readonly pending: WritableSignal<PendingAction | null> = signal<PendingAction | null>(
@@ -182,7 +186,7 @@ export class TaxSectionDialogComponent {
           .filter((code: TaxSectionCode): boolean => code !== ownCode),
       );
       const code: TaxSectionCode = this.next().code;
-      if (this.error() === 'duplicate' && code !== ownCode) return 'duplicate';
+      if (this.error()?.kind === 'duplicate' && code !== ownCode) return 'duplicate';
       return codeProblem(code, taken);
     },
   );
@@ -197,6 +201,17 @@ export class TaxSectionDialogComponent {
     },
   );
 
+  /**
+   * The id under the code field: only when the server refused the code as taken; the other code
+   * problems are found in the browser.
+   */
+  protected readonly codeTraceId: Signal<string | null> = computed((): string | null => {
+    const failure: TaxSectionRowFailure | null = this.error();
+    return failure?.kind === 'duplicate' && this.codeProblem() === 'duplicate'
+      ? failure.traceId
+      : null;
+  });
+
   protected readonly nameMissing: Signal<boolean> = computed(
     (): boolean => this.next().name === '' && this.touched().has('name'),
   );
@@ -207,7 +222,7 @@ export class TaxSectionDialogComponent {
       this.codeProblem() === null &&
       this.next().name !== '' &&
       !this.busy() &&
-      this.error() !== 'conflict',
+      this.error()?.kind !== 'conflict',
   );
 
   /** The usage line under the open row's form. */
@@ -224,7 +239,7 @@ export class TaxSectionDialogComponent {
 
   /** The message of a failed request of the open row; conflicts get their own banner. */
   protected readonly errorText: Signal<string | null> = computed((): string | null => {
-    const error: TaxSectionRowError | null = this.error();
+    const error: TaxSectionRowError | null = this.error()?.kind ?? null;
     if (error === null || error === 'conflict' || error === 'duplicate') return null;
     if (error === 'generic') return this.i18n.t('categories.taxSections.error');
     const open: OpenRow = this.openRow();
@@ -247,7 +262,7 @@ export class TaxSectionDialogComponent {
         .pipe(takeUntilDestroyed(destroyRef))
         .subscribe({
           error: (cause: unknown): void => {
-            this.loadError.set(true);
+            this.loadError.set(requestFailureOf(cause));
             throw cause;
           },
         });
@@ -342,7 +357,7 @@ export class TaxSectionDialogComponent {
     this.draft.update((d: TaxSectionDraft): TaxSectionDraft => ({ ...d, [field]: value }));
     this.saved.set(false);
     // A conflict stays until the latest version is loaded; everything else was about the old input.
-    if (this.error() !== 'conflict') this.error.set(null);
+    if (this.error()?.kind !== 'conflict') this.error.set(null);
   }
 
   protected onBlur(field: TaxSectionDraftField): void {
@@ -416,7 +431,7 @@ export class TaxSectionDialogComponent {
         if (this.destroyed) return;
         this.busy.set(false);
         const error: TaxSectionRowError = toTaxSectionRowError(cause);
-        this.error.set(error);
+        this.error.set({ kind: error, traceId: traceIdOf(cause) });
         // The server knows a tag the loaded tags do not: refresh the counts.
         if (error === 'in-use') this.loadTags();
       },

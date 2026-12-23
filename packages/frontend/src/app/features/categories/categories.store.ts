@@ -8,6 +8,7 @@ import { ApiService } from '../../core/services/api.service';
 import { categoryPaths } from '../../core/utils/category-path';
 import type { CategoryEditSource, CategorySave } from './edit-dialog/category-edit-dialog.model';
 import { saveCategoryInto } from './save-category';
+import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 
 /**
  * State of the categories page: the data, loaded once when the store is created. Implements
@@ -21,7 +22,7 @@ export class CategoriesStore implements CategoryEditSource {
   readonly categories = signal<readonly CategoryRow[]>([]);
   readonly transactions = signal<readonly TransactionRow[]>([]);
   readonly loading = signal(true);
-  readonly error = signal(false);
+  readonly error = signal<RequestFailure | null>(null);
 
   readonly accountsById = computed<ReadonlyMap<number, AccountRow>>(
     () => new Map(this.accounts().map((account: AccountRow) => [account.id, account])),
@@ -55,8 +56,8 @@ export class CategoriesStore implements CategoryEditSource {
           this.transactions.set(transactions);
           this.loading.set(false);
         },
-        error: () => {
-          this.error.set(true);
+        error: (failure: unknown) => {
+          this.error.set(requestFailureOf(failure));
           this.loading.set(false);
         },
       });

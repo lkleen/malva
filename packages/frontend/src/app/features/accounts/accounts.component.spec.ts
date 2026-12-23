@@ -7,6 +7,7 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
 import { account } from '../transactions/testing/transaction-fixture';
 import { AccountsComponent } from './accounts.component';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../core/utils/testing/traced-response';
 
 function connection(overrides: Partial<BankConnection> = {}): BankConnection {
   return {
@@ -185,5 +186,35 @@ describe('AccountsComponent', () => {
 
       expect(el.querySelector('.status-text--error')).not.toBeNull();
     });
+  });
+
+  function failSave(traceId?: string): string {
+    choose('loan');
+    httpMock.expectOne('/api/accounts/4/type').flush('boom', serverError(traceId));
+    fixture.detectChanges();
+    return el.querySelector('[role="alert"]')?.textContent ?? '';
+  }
+
+  it('replaces the trace id with the one of a second failure', () => {
+    expect(failSave(TRACE_ID_A)).toContain(TRACE_ID_A);
+    const second: string = failSave(TRACE_ID_B);
+    expect(second).toContain(TRACE_ID_B);
+    expect(second).not.toContain(TRACE_ID_A);
+  });
+
+  it('shows no trace id line without a response header', () => {
+    failSave();
+    expect(el.querySelector('.trace-id')).toBeNull();
+  });
+
+  it('shows the trace id of the failed load request', () => {
+    fixture.destroy();
+    fixture = TestBed.createComponent(AccountsComponent);
+    fixture.detectChanges();
+    el = fixture.nativeElement;
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/bank-connections').flush('boom', serverError(TRACE_ID_A));
+    fixture.detectChanges();
+    expect(el.querySelector('.status-text--error')?.textContent).toContain(TRACE_ID_A);
   });
 });

@@ -416,6 +416,8 @@ describe('settings router', () => {
       const response = await fetchSettings({ path: '/settings/table-densities', method: 'GET' });
 
       expect(response.status).toBe(500);
+      // The message is logged, so it must not quote the stored value.
+      expect(response.body).toEqual({ error: 'Stored table densities are invalid' });
     });
 
     it('returns 500 when the stored value has an unknown view key', async () => {

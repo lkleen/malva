@@ -36,6 +36,7 @@ export function buildBackendEnv(
     if (value !== undefined) env[name] = value;
   }
   env['DATA_SOURCE'] = params.mode;
+  env['LOG_LEVEL'] = 'info';
   env['PORT'] = String(params.backendPort);
   env['AUTH_HEADER_USER'] = USER_HEADER;
   env['ALLOWED_USERS'] = LOCAL_USER;

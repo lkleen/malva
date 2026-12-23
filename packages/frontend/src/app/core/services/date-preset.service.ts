@@ -6,7 +6,9 @@ import type {
 } from '@malva/shared/contracts/user-settings';
 import { of, switchMap } from 'rxjs';
 import { TranslationKey } from '../models/translation.model';
+import type { RequestFailure } from '../utils/trace-id';
 import { ApiService } from './api.service';
+import { LoggerService } from './logger.service';
 import { TranslationService } from './translation.service';
 import { UserSettingChannel } from './user-setting-channel';
 
@@ -27,13 +29,14 @@ export class DatePresetService {
     initial: [],
     label: 'date presets',
     destroyRef: inject(DestroyRef),
+    logger: inject(LoggerService),
   });
 
   readonly presets: Signal<DatePresetList> = this.channel.value;
   readonly loaded: Signal<boolean> = this.channel.loaded;
-  readonly loadError: Signal<boolean> = this.channel.loadError;
+  readonly loadError: Signal<RequestFailure | null> = this.channel.loadError;
   readonly saving: Signal<boolean> = this.channel.saving;
-  readonly saveError: Signal<boolean> = this.channel.saveError;
+  readonly saveError: Signal<RequestFailure | null> = this.channel.saveError;
 
   /** Replaces the whole list. `presets` shows it once the server has confirmed. */
   save(presets: DatePresetList): void {

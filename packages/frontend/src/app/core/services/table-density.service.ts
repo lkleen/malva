@@ -5,7 +5,9 @@ import type {
   TableViewId,
 } from '@malva/shared/contracts/user-settings';
 import { defer, map } from 'rxjs';
+import type { RequestFailure } from '../utils/trace-id';
 import { ApiService } from './api.service';
+import { LoggerService } from './logger.service';
 import { UserSettingChannel } from './user-setting-channel';
 
 /** Every density, least to most spacious. Typechecked against the shared union: none may be missing. */
@@ -35,13 +37,14 @@ export class TableDensityService {
     initial: {},
     label: 'table densities',
     destroyRef: inject(DestroyRef),
+    logger: inject(LoggerService),
   });
   private readonly densityByView = new Map<TableViewId, Signal<TableDensity>>();
 
   readonly loaded: Signal<boolean> = this.channel.loaded;
-  readonly loadError: Signal<boolean> = this.channel.loadError;
+  readonly loadError: Signal<RequestFailure | null> = this.channel.loadError;
   readonly saving: Signal<boolean> = this.channel.saving;
-  readonly saveError: Signal<boolean> = this.channel.saveError;
+  readonly saveError: Signal<RequestFailure | null> = this.channel.saveError;
 
   /** The density of one table view; `normal` while the view has no stored density. */
   densityFor(view: TableViewId): Signal<TableDensity> {

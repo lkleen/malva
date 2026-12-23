@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal, type Signal } from '@angular/core';
 import type { Me } from '@malva/shared/contracts/user';
 import { Observable, finalize, of, shareReplay, tap } from 'rxjs';
+import { requestFailureOf, type RequestFailure } from '../utils/trace-id';
 import { ApiService } from './api.service';
 
 /**
@@ -23,7 +24,7 @@ export class MeService {
   /** The app runs on a local database: the database cannot be changed. */
   readonly isLocal: Signal<boolean> = computed(() => this.state()?.dataSource === 'local');
   /** The last load failed; `user` stays `null`. */
-  readonly error = signal(false);
+  readonly error = signal<RequestFailure | null>(null);
 
   /** Emits the cached user, or loads it; concurrent callers share one request. */
   load(): Observable<Me> {
@@ -44,9 +45,9 @@ export class MeService {
       tap({
         next: (me: Me): void => {
           this.state.set(me);
-          this.error.set(false);
+          this.error.set(null);
         },
-        error: (): void => this.error.set(true),
+        error: (failure: unknown): void => this.error.set(requestFailureOf(failure)),
       }),
     );
   }

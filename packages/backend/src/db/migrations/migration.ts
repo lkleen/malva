@@ -1,3 +1,4 @@
+import { getLogger } from '../../logging/logger';
 import type { Db } from '../database';
 
 /** A database migration that creates or alters tables. */
@@ -128,7 +129,10 @@ export async function applyMigrations(
   for (const migration of sorted) {
     if (appliedVersions.has(migration.version)) continue;
 
-    console.log(`[malva-backend] Applying migration ${migration.version}: ${migration.name}`);
+    getLogger().info(
+      { version: migration.version, name: migration.name, table },
+      'Applying migration',
+    );
 
     await db.transaction(async (tx: Db): Promise<void> => {
       await migration.up(tx);

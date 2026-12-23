@@ -14,6 +14,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { formatRange, resolvePreset } from '../../../core/utils/date-range';
 import { DATE_PRESET_LIMITS } from './date-preset-limits';
 import { PresetEditorComponent } from './preset-editor/preset-editor.component';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 
 interface PresetRow {
   preset: DatePreset;
@@ -26,7 +27,7 @@ interface PresetRow {
   templateUrl: './date-presets.component.html',
   styleUrl: './date-presets.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PresetEditorComponent],
+  imports: [PresetEditorComponent, TraceIdComponent],
 })
 export class DatePresetsComponent {
   protected readonly i18n = inject(TranslationService);
@@ -61,7 +62,7 @@ export class DatePresetsComponent {
     // save leaves it open next to the error message.
     effect(() => {
       const saving: boolean = this.service.saving();
-      const failed: boolean = this.service.saveError();
+      const failed: boolean = this.service.saveError() !== null;
       untracked(() => {
         if (saving || !this.submitted()) return;
         this.submitted.set(false);

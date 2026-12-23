@@ -20,6 +20,8 @@ import type { UserDatabases } from './db/user-databases';
 import { UserPools } from './db/user-pools';
 import { createDemoDatabase } from './demo/demo-database';
 import { DemoUserDatabases } from './demo/demo-user-databases';
+import { getLogger } from './logging/logger';
+import { runOutsideTrace } from './logging/trace-context';
 import { PostgresAppUserRepository } from './repositories/app-user';
 import type { AppUserDatabaseRecord, AppUserRepository } from './repositories/app-user';
 import { createRepositories } from './repositories/create-repositories';
@@ -46,8 +48,6 @@ export interface DataSourceParams {
   /** The demo data file; read only with `DATA_SOURCE=demo` (`demoDataFilePath()` in the server). */
   readonly demoDataPath: string;
 }
-
-const LOG_PREFIX = '[malva-backend]';
 
 /**
  * The app users of local/demo mode: there is no app database, and no user can save settings
@@ -96,8 +96,8 @@ async function createPostgresParts(config: PostgresConfig): Promise<DataSourcePa
     types: PG_TYPES,
   });
   // An idle client's connection error is emitted on the pool; unhandled it would end the process.
-  appPool.on('error', (error: Error): void => {
-    console.error(`${LOG_PREFIX} The app database pool reported:`, error.message);
+  appPool.on('error', (err: Error): void => {
+    runOutsideTrace((): void => getLogger().error({ err }, 'App database pool error'));
   });
   const appDb: Db = new PgDb(appPool);
   // The app database holds only `app_users`; each user's tables are created on their own
@@ -124,7 +124,7 @@ async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
   if (allowedUser === undefined || config.ALLOWED_USERS.length !== 1) {
     throw new Error('DATA_SOURCE=local requires exactly one ALLOWED_USERS entry');
   }
-  console.log(`${LOG_PREFIX} Local database in ${config.LOCAL_DB_DIR}`);
+  getLogger().info('Opening the local database');
   return {
     repositories: createRepositories(new NoAppUserRepository('local')),
     databases: await LocalUserDatabases.open(config.LOCAL_DB_DIR, allowedUser),
@@ -140,7 +140,7 @@ async function createLocalParts(config: LocalConfig): Promise<DataSourceParts> {
  */
 async function createDemoParts(config: DemoConfig, demoDataPath: string): Promise<DataSourceParts> {
   const demoDb: Db = await createDemoDatabase(demoDataPath);
-  console.log(`${LOG_PREFIX} Demo data: changes stay in memory and are lost on restart`);
+  getLogger().info('Demo data: changes stay in memory and are lost on restart');
   return {
     repositories: createRepositories(new NoAppUserRepository('demo')),
     databases: new DemoUserDatabases(demoDb, config.ALLOWED_USERS),

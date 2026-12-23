@@ -18,6 +18,7 @@ describe('buildBackendEnv', () => {
       PATH: '/bin',
       HOME: '/h',
       DATA_SOURCE: 'demo',
+      LOG_LEVEL: 'info',
       PORT: '4000',
       AUTH_HEADER_USER: 'X-Forwarded-User',
       ALLOWED_USERS: 'local@localhost',
@@ -38,6 +39,7 @@ describe('buildBackendEnv', () => {
     );
     expect(env).toMatchObject({
       DATA_SOURCE: 'local',
+      LOG_LEVEL: 'info',
       LOCAL_DB_DIR: '/my/data',
       CREDENTIALS_KEY: 'k',
       PORT: '4000',

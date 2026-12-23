@@ -101,3 +101,8 @@
 :root.theme-private .shell__topbar {
   border-block-end-color: var(--color-rule);
 }
+
+// `--text-muted` misses 4.5:1 on this theme's light danger tint, where error boxes put the trace id.
+:root.theme-private:not(.dark-mode) :is(.app-dialog__error, .app-form__notice--danger) .trace-id {
+  --trace-id-color: var(--text-color);
+}

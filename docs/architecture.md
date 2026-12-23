@@ -6,6 +6,7 @@
   through `pg`, or an embedded PGlite; no ORM), the schema migrations and the forward-auth
   middleware. Serves the JSON API under `/api/*` and, in the
   production Docker image, the built frontend as static files.
+  `src/server.ts` starts the process, `src/app.ts` builds the Express app.
 - `packages/frontend` — Angular (CDK only, no Material) single-page app that consumes the API.
   All tables use the generic `<app-data-table>` component (`app/shared/components/data-table/`),
   which wraps PrimeNG's `p-table` with an ag-Grid-shaped API: raw rows, and column-owned lambdas
@@ -593,6 +594,28 @@ when the `Origin` is foreign, and strips `Access-Control-Allow-*` from responses
 unchanged and has no bypass.
 
 TLS termination is the proxy's responsibility; this app only ever speaks plain HTTP behind it.
+
+## Logging and trace ids
+
+Rules: the `logging`, `pino` and `logging-project` skills. The backend (`src/logging/`) writes one JSON
+object per line to stdout through one pino logger, created in `server.ts` from the required
+`LOG_LEVEL` and read with `getLogger()`. Modules never use `console`.
+
+- **Trace id.** The frontend's `traceInterceptor` sends a W3C `traceparent` header
+  (`00-<trace id>-<span id>-01`) with every API request. The first backend middleware takes its trace
+  id, or creates one when the header is missing or invalid, and returns it in the `traceparent`
+  response header, also for `401`, `404` and `500`. An `AsyncLocalStorage` carries the id, so every
+  log line of the request has it as `traceId`.
+- **One line per request.** An API request is logged when it ends: method, path without the query
+  string, status and duration; `5xx` as `error` with the exception, everything else as `info`.
+  Static files are logged only when they fail. The top-level error handler hands the exception to
+  this line instead of logging it a second time.
+- **No banking data.** Bodies, headers, query strings and user names are never logged. Exceptions go
+  through an allowlist (`error-serializer.ts`): database errors lose `detail`, parameters and SQL,
+  and messages that can quote data are replaced by a fixed text.
+- **In the UI.** `<app-trace-id>` shows the id of the failed response under the error text
+  (`RequestFailure` keeps it together with the error). The frontend's `LoggerService` logs each failed
+  request once to the browser console, without its body or query.
 
 ## App shell and overview
 

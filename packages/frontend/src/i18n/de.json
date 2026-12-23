@@ -540,5 +540,6 @@
   "accounts.connections.paused.pin": "Die Bank hat die PIN abgelehnt",
   "accounts.connections.paused.explanation": "Der automatische Abruf ist pausiert, bis das behoben ist.",
   "accounts.connections.other.title": "Weitere Konten",
-  "accounts.connections.other.subtitle": "Nicht mit einer Bankverbindung verknüpft. Wird per CAMT-Upload oder Hibiscus-Import aktualisiert."
+  "accounts.connections.other.subtitle": "Nicht mit einer Bankverbindung verknüpft. Wird per CAMT-Upload oder Hibiscus-Import aktualisiert.",
+  "traceId.label": "Trace-ID"
 }

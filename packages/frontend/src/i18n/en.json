@@ -540,5 +540,6 @@
   "accounts.connections.paused.pin": "The bank rejected the PIN",
   "accounts.connections.paused.explanation": "Automatic sync is paused until this is resolved.",
   "accounts.connections.other.title": "Other accounts",
-  "accounts.connections.other.subtitle": "Not linked to a bank connection. Updated by CAMT upload or Hibiscus import."
+  "accounts.connections.other.subtitle": "Not linked to a bank connection. Updated by CAMT upload or Hibiscus import.",
+  "traceId.label": "Trace ID"
 }

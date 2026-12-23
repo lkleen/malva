@@ -14,6 +14,7 @@ import { account, transaction, transactionsResponse } from '../testing/transacti
 import { TransactionsStore } from '../transactions.store';
 import { TransactionDialogs } from '../transaction-dialogs';
 import { CategoryDialogs } from '../../categories/category-dialogs';
+import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -230,5 +231,24 @@ describe('TransactionEditDialogComponent', () => {
     button('Cancel').click();
     await settle();
     expect(document.querySelector('app-transaction-edit-dialog')).toBeNull();
+  });
+
+  it('shows the trace id of the latest failed save only', async () => {
+    await open();
+    await typeComment('New note');
+    const alert = (): string => dialog().querySelector('[role="alert"]')?.textContent ?? '';
+    const fail = async (traceId?: string): Promise<void> => {
+      button('Save').click();
+      patch().flush(null, serverError(traceId));
+      await settle();
+    };
+
+    await fail(TRACE_ID_A);
+    expect(alert()).toContain(TRACE_ID_A);
+    await fail(TRACE_ID_B);
+    expect(alert()).toContain(TRACE_ID_B);
+    expect(alert()).not.toContain(TRACE_ID_A);
+    await fail();
+    expect(dialog().querySelector('.trace-id')).toBeNull();
   });
 });

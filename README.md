@@ -83,6 +83,7 @@ startup):
 | `CREDENTIALS_KEY`                                         | The **server key**: base64 of exactly 32 bytes, generate it with `openssl rand -base64 32`. Required with `postgres` and `local`. It encrypts the users' database passwords (`postgres`) and the bank PINs (both). The launcher creates it itself in its data folder (`credentials.key`). Keep a copy somewhere safe: losing it means re-entering every stored password and PIN. |
 | `LOCAL_DB_DIR`                                            | Only with `DATA_SOURCE=local`: the folder of the embedded database (created if missing).                                                                                                                                                                                                                                                                                         |
 | `PORT`                                                    | Port the app listens on inside its container, e.g. `3000`.                                                                                                                                                                                                                                                                                                                       |
+| `LOG_LEVEL`                                               | Lowest level that is logged: `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. Use `info` in production, `debug` while looking into a problem. See [Logs](#logs).                                                                                                                                                                                                  |
 | `FINTS_PRODUCT_ID`                                        | Optional, and only for builds you make yourself: the product registration number of **your own** FinTS registration. Official images and archives already carry Malva's. See [FinTS product ID](#fints-product-id).                                                                                                                                                              |
 
 `DB_*` and `ALLOWED_DB_HOSTS` are only used with `DATA_SOURCE=postgres`; `CREDENTIALS_KEY` with `postgres` and `local`.
@@ -106,12 +107,18 @@ services:
       DB_USER: malva_app
       DB_PASSWORD: ${MALVA_DB_PASSWORD}
       PORT: 3000
+      LOG_LEVEL: info
       AUTH_HEADER_USER: X-Forwarded-User
       ALLOWED_USERS: anna@example.com,ben@example.com
       INTERNAL_PROXY_SECRET: ${MALVA_PROXY_SECRET}
       ALLOWED_DB_HOSTS: db
       CREDENTIALS_KEY: ${MALVA_SERVER_KEY}
     networks: [internal]
+    logging: # at most 5 files of 10 MB; without it Docker keeps the logs without a limit
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
     # No `ports:` - only the proxy is reachable from outside.
 
   proxy: # your forward-auth proxy, e.g. Caddy + Authentik outpost
@@ -126,6 +133,23 @@ networks:
 
 `docker-compose.auth-demo.yml` is a complete runnable proxy setup (Keycloak + `oauth2-proxy` +
 Caddy), see [below](#trying-the-auth-contract-with-a-real-idp).
+
+**Upgrading an older deployment?** `LOG_LEVEL` is required now. Set it (`LOG_LEVEL=info`) before you
+start the new version, or the app stops at startup.
+
+#### Logs
+
+The app logs one JSON object per line to its standard output. It never logs passwords, PINs, request
+bodies, query strings, usernames or the contents of your database.
+
+Every request has a trace id. All log lines of the request carry it as `traceId`, and the response
+returns it in the `traceparent` header (`00-<trace id>-<span id>-01`). To find a request:
+
+```bash
+docker compose logs app | grep <trace id>
+```
+
+`app` is the service name in `docker-compose.auth-demo.yml`; in the example above it is `malva`.
 
 ### 2. A database per user
 

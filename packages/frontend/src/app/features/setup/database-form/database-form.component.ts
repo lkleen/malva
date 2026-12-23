@@ -26,6 +26,18 @@ import {
   type DatabaseField,
   type DatabaseProblem,
 } from './database-form.model';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
+import { type RequestFailure, requestFailureOf, traceIdOf } from '../../../core/utils/trace-id';
+
+/** What the connection test answered; `traceId` is set when the request itself failed. */
+interface TestOutcome extends RequestFailure {
+  readonly response: UserDatabaseTestResponse;
+}
+
+/** Why the last test or save was refused. */
+interface SaveFailure extends RequestFailure {
+  readonly key: TranslationKey;
+}
 
 /**
  * The user's PostgreSQL database connection: host (from the operator's allowlist), port, name, user
@@ -37,6 +49,7 @@ import {
   templateUrl: './database-form.component.html',
   styleUrl: './database-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TraceIdComponent],
 })
 export class DatabaseFormComponent {
   private readonly api = inject(ApiService);
@@ -48,14 +61,14 @@ export class DatabaseFormComponent {
   readonly saved = output<void>();
 
   protected readonly loaded = signal<UserDatabaseResponse | null>(null);
-  protected readonly loadError = signal(false);
+  protected readonly loadError = signal<RequestFailure | null>(null);
   protected readonly draft = signal<DatabaseDraft>(draftOfDatabase(null));
   protected readonly showProblems = signal(false);
   protected readonly testing = signal(false);
-  protected readonly testResult = signal<UserDatabaseTestResponse | null>(null);
+  protected readonly testResult = signal<TestOutcome | null>(null);
   protected readonly saving = signal(false);
   protected readonly savedNotice = signal(false);
-  protected readonly saveError = signal<TranslationKey | null>(null);
+  protected readonly saveError = signal<SaveFailure | null>(null);
 
   protected readonly passwordSet: Signal<boolean> = computed(
     () => this.loaded()?.database?.passwordSet ?? false,
@@ -76,7 +89,7 @@ export class DatabaseFormComponent {
           this.loaded.set(response);
           this.draft.set(draftOfDatabase(response.database));
         },
-        error: (): void => this.loadError.set(true),
+        error: (failure: unknown): void => this.loadError.set(requestFailureOf(failure)),
       });
   }
 
@@ -108,7 +121,7 @@ export class DatabaseFormComponent {
     this.api.testUserDatabase(databaseRequestOf(this.draft())).subscribe({
       next: (result: UserDatabaseTestResponse): void => {
         this.testing.set(false);
-        this.testResult.set(result);
+        this.testResult.set({ response: result, traceId: null });
       },
       error: (failure: unknown): void => {
         this.testing.set(false);
@@ -118,22 +131,25 @@ export class DatabaseFormComponent {
           testCode === 'demo-mode' ||
           testCode === 'local-mode'
         ) {
-          this.saveError.set(
-            testCode === 'demo-mode'
-              ? 'database.error.demo'
-              : testCode === 'local-mode'
-                ? 'database.error.local'
-                : 'database.error.host',
-          );
+          this.saveError.set({
+            key:
+              testCode === 'demo-mode'
+                ? 'database.error.demo'
+                : testCode === 'local-mode'
+                  ? 'database.error.local'
+                  : 'database.error.host',
+            traceId: traceIdOf(failure),
+          });
           return;
         }
-        this.testResult.set(
-          testResultOf(failure) ?? {
+        this.testResult.set({
+          response: testResultOf(failure) ?? {
             ok: false,
             schema: null,
             error: this.describe(failure),
           },
-        );
+          traceId: traceIdOf(failure),
+        });
       },
     });
   }
@@ -157,9 +173,9 @@ export class DatabaseFormComponent {
             this.savedNotice.set(true);
             this.saved.emit();
           },
-          error: (): void => {
+          error: (failure: unknown): void => {
             this.saving.set(false);
-            this.saveError.set('database.error.failed');
+            this.saveError.set({ key: 'database.error.failed', traceId: traceIdOf(failure) });
           },
         });
       },
@@ -167,26 +183,29 @@ export class DatabaseFormComponent {
         this.saving.set(false);
         const result: UserDatabaseTestResponse | null = testResultOf(failure);
         if (result !== null) {
-          this.testResult.set(result);
-          this.saveError.set('database.error.connection');
+          // The id is shown once, under the save error below the result.
+          this.testResult.set({ response: result, traceId: null });
+          this.saveError.set({ key: 'database.error.connection', traceId: traceIdOf(failure) });
           return;
         }
         const code = userErrorOf(failure);
-        this.saveError.set(
-          code === 'demo-mode'
-            ? 'database.error.demo'
-            : code === 'local-mode'
-              ? 'database.error.local'
-              : code === 'host-not-allowed'
-                ? 'database.error.host'
-                : code === 'busy'
-                  ? 'database.error.busy'
-                  : code === 'database-in-use'
-                    ? 'database.error.inUse'
-                    : code === 'schema-too-new'
-                      ? 'database.error.schemaTooNew'
-                      : 'database.error.failed',
-        );
+        this.saveError.set({
+          traceId: traceIdOf(failure),
+          key:
+            code === 'demo-mode'
+              ? 'database.error.demo'
+              : code === 'local-mode'
+                ? 'database.error.local'
+                : code === 'host-not-allowed'
+                  ? 'database.error.host'
+                  : code === 'busy'
+                    ? 'database.error.busy'
+                    : code === 'database-in-use'
+                      ? 'database.error.inUse'
+                      : code === 'schema-too-new'
+                        ? 'database.error.schemaTooNew'
+                        : 'database.error.failed',
+        });
       },
     });
   }

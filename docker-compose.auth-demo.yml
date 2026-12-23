@@ -27,6 +27,7 @@ services:
       - DB_PASSWORD=demo
       - ALLOWED_DB_HOSTS=demo-db
       - PORT=3000
+      - LOG_LEVEL=info
       - AUTH_HEADER_USER=X-Forwarded-User
       - ALLOWED_USERS=demo@example.com
       - INTERNAL_PROXY_SECRET=${INTERNAL_PROXY_SECRET}
@@ -36,6 +37,12 @@ services:
         condition: service_healthy
     networks:
       - internal
+    # Bounds the stored logs; without it Docker keeps them until the container is removed.
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
     # No `ports:` — intentional, see the header comment above.
 
   # Demo-only PostgreSQL, never published. The init script creates two databases: `demo` (the

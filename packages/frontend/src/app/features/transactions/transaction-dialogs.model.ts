@@ -5,6 +5,7 @@ import type {
 } from '@malva/shared/contracts/transactions';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
 import type { TransactionsStore } from './transactions.store';
+import { type RequestFailure } from '../../core/utils/trace-id';
 
 /**
  * What `TransactionDialogs` hands to a dialog. The store goes through `DIALOG_DATA`, not the
@@ -39,6 +40,11 @@ export interface TransactionMenuParams {
 
 /** Why a save failed: the row changed elsewhere (409), or anything else. */
 export type SaveError = 'conflict' | 'generic';
+
+/** The last failed save of a dialog. */
+export interface SaveFailure extends RequestFailure {
+  readonly kind: SaveError;
+}
 
 export function toSaveError(cause: unknown): SaveError {
   return cause instanceof HttpErrorResponse && cause.status === 409 ? 'conflict' : 'generic';
