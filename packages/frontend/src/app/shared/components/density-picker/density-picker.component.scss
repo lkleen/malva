@@ -49,3 +49,9 @@
   opacity: 0;
   pointer-events: none;
 }
+
+.density-picker__error {
+  margin: 0.35rem 0 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+}

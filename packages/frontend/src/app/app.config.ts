@@ -7,14 +7,21 @@ import {
   effect,
   inject,
   provideAppInitializer,
+  provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import {
+  provideRouter,
+  withNavigationErrorHandler,
+  withRouterConfig,
+  type NavigationError,
+} from '@angular/router';
 import Aura from '@primeuix/themes/aura';
 import { PrimeNG, providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { LoggingErrorHandler } from './core/errors/logging-error-handler';
 import { databaseNotConfiguredInterceptor } from './core/interceptors/database-not-configured.interceptor';
 import { traceInterceptor } from './core/interceptors/trace.interceptor';
+import { FailureNoticeService } from './core/services/failure-notice.service';
 import { TableDensityService } from './core/services/table-density.service';
 import { TranslationService } from './core/services/translation.service';
 import { primengTranslation } from './core/utils/primeng-translation';
@@ -24,12 +31,22 @@ registerLocaleData(localeDe);
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideRouter(routes),
+    provideRouter(
+      routes,
+      // A failed guard or code download leaves the page empty, so it must be said. The handler is
+      // the one place for it: the navigation promise resolves instead of rejecting a second time.
+      withNavigationErrorHandler((failed: NavigationError): void =>
+        inject(FailureNoticeService).navigationFailed(failed.error),
+      ),
+      withRouterConfig({ resolveNavigationPromiseOnError: true }),
+    ),
     // The trace interceptor comes last on purpose (closest to the backend, see there).
     provideHttpClient(
       withFetch(),
       withInterceptors([databaseNotConfiguredInterceptor, traceInterceptor]),
     ),
+    // Errors outside Angular's own calls (RxJS subscribers, promises) reach the handler only this way.
+    provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useClass: LoggingErrorHandler },
     providePrimeNG({
       // `.dark-mode` (not the default `'system'`, which reads prefers-color-scheme) keeps the

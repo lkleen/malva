@@ -94,7 +94,12 @@
           />
           <span>{{ i18n.t('transactions.export.taxOnly') }}</span>
         </label>
-        @if (taxSectionChoices() === null) {
+        @if (taxSectionsError(); as failure) {
+          <p class="app-dialog__error" role="alert">
+            {{ i18n.t('transactions.export.taxSectionsError') }}
+            <app-trace-id [traceId]="failure.traceId" />
+          </p>
+        } @else if (taxSectionChoices() === null) {
           <p class="app-dialog__hint" role="status">
             {{ i18n.t('transactions.export.taxSectionsLoading') }}
           </p>
@@ -217,6 +222,10 @@
       } @else {
         <pre class="export-dialog__code" tabindex="0">{{ shown.text }}</pre>
       }
+    } @else if (previewFailed()) {
+      <p class="app-dialog__error" role="alert">
+        {{ i18n.t('transactions.export.previewError') }}
+      </p>
     } @else {
       <p class="app-dialog__hint">{{ i18n.t('transactions.export.previewLoading') }}</p>
     }
@@ -224,7 +233,13 @@
 </div>
 
 <footer class="app-dialog__footer">
-  <span class="export-dialog__file">{{ fileName() }}</span>
+  @if (exportFailed()) {
+    <p class="app-dialog__error" role="alert">
+      {{ i18n.t('transactions.export.error', { file: fileName() }) }}
+    </p>
+  } @else {
+    <span class="export-dialog__file">{{ fileName() }}</span>
+  }
   <button type="button" class="app-dialog__button" [disabled]="busy()" (click)="cancel()">
     {{ i18n.t('transactions.export.cancel') }}
   </button>

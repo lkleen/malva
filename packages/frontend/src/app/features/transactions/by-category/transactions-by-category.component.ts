@@ -6,16 +6,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { effectiveTaxSection } from '../../../core/tax/tax-sections';
-import type { Observable } from 'rxjs';
 import { TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { RibbonBandDirective } from '../../../shared/components/ribbon/ribbon-band.directive';
@@ -76,6 +75,7 @@ export class TransactionsByCategoryComponent {
   private readonly exporter = inject(TransactionsExport);
   private readonly taxTags = inject(TaxTagsService);
   private readonly taxSections = inject(TaxSectionsService);
+  private readonly taxData: TaxDataService = inject(TaxDataService);
 
   /** What the export can be limited to; `null` until the tags and the sections are loaded. */
   private readonly exportTaxSections = computed<readonly TaxSection[] | null>(() =>
@@ -195,6 +195,7 @@ export class TransactionsByCategoryComponent {
       view: this.densityView,
       maxDepth: computed<number>((): number => maxCategoryDepth(this.rows())),
       taxSections: this.exportTaxSections,
+      taxSectionsError: this.taxData.error,
       build: (options: ExportOptions): ExportDocument =>
         buildCategoryExport({
           rows: this.exportRows(options.taxSections),
@@ -211,17 +212,8 @@ export class TransactionsByCategoryComponent {
     });
     inject(DestroyRef).onDestroy(unregister);
 
-    // The export dialog offers the sections once both are in; a failed load is not swallowed.
-    if (this.taxTags.tags() === null) this.loadTaxData(this.taxTags.load());
-    if (this.taxSections.sections() === null) this.loadTaxData(this.taxSections.load());
-  }
-
-  private loadTaxData(load: Observable<void>): void {
-    load.pipe(takeUntilDestroyed()).subscribe({
-      error: (error: unknown): never => {
-        throw error;
-      },
-    });
+    // The export dialog offers the sections once both are in, or says that loading them failed.
+    this.taxData.ensureLoaded();
   }
 
   /** The report limited to the categories of the chosen sections; all rows without a filter. */

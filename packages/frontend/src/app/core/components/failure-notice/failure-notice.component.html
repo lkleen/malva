@@ -1,0 +1,13 @@
+<ng-template #notice>
+  @if (failures.notice(); as failure) {
+    <div class="failure-notice">
+      <p class="failure-notice__text" role="alert">
+        {{ i18n.t(failure.key) }}
+        <app-trace-id [traceId]="failure.traceId" />
+      </p>
+      <button type="button" class="failure-notice__dismiss" (click)="failures.dismiss()">
+        {{ i18n.t('failure.dismiss') }}
+      </button>
+    </div>
+  }
+</ng-template>

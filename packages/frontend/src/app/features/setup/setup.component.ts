@@ -6,6 +6,8 @@ import { LocaleService } from '../../core/services/locale.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { FullPageLoadService } from '../import/full-page-load.service';
 import { HibiscusImportComponent } from '../import/hibiscus-import/hibiscus-import.component';
+import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
+import { requestFailureOf, type RequestFailure } from '../../core/utils/trace-id';
 import { DatabaseFormComponent } from './database-form/database-form.component';
 
 /**
@@ -19,7 +21,7 @@ import { DatabaseFormComponent } from './database-form/database-form.component';
   templateUrl: './setup.component.html',
   styleUrl: './setup.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatabaseFormComponent, HibiscusImportComponent],
+  imports: [DatabaseFormComponent, HibiscusImportComponent, TraceIdComponent],
 })
 export class SetupComponent {
   private readonly pageLoad = inject(FullPageLoadService);
@@ -29,6 +31,8 @@ export class SetupComponent {
   private readonly api = inject(ApiService);
 
   protected readonly step = signal<'database' | 'import'>('database');
+  /** The setup is stored, but the app could not be opened. */
+  protected readonly finishError = signal<RequestFailure | null>(null);
 
   /** The database is saved: offer the import when it is available, otherwise finish. */
   protected onDatabaseSaved(): void {
@@ -37,16 +41,20 @@ export class SetupComponent {
         if (status.available) this.step.set('import');
         else this.finish();
       },
-      // The import is optional; a failing status check must not block the setup.
-      error: (): void => this.finish(),
+      // The import step asks again, and says so when that fails too; it can be skipped.
+      error: (): void => this.step.set('import'),
     });
   }
 
   /** Refreshes the user first: the app pages are guarded by it. */
   protected finish(): void {
-    this.me.refresh().subscribe((): void => {
-      // A full load: services created at startup (table densities) ran before the database existed.
-      this.pageLoad.load(`/${this.locale()}/overview`);
+    this.finishError.set(null);
+    this.me.refresh().subscribe({
+      next: (): void => {
+        // A full load: services created at startup (table densities) ran before the database existed.
+        this.pageLoad.load(`/${this.locale()}/overview`);
+      },
+      error: (failure: unknown): void => this.finishError.set(requestFailureOf(failure)),
     });
   }
 }

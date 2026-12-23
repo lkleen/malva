@@ -81,6 +81,7 @@ export class TransactionsListComponent {
       view: this.densityView,
       maxDepth: null,
       taxSections: null,
+      taxSectionsError: null,
       build: (): ExportDocument =>
         buildListExport({
           snapshot: this.table().exportSnapshot(),

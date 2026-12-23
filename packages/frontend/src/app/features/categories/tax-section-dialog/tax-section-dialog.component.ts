@@ -17,6 +17,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { TaxSection, TaxSectionCode, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { filter, map, type Observable } from 'rxjs';
+import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import type { TranslationKey } from '../../../core/models/translation.model';
@@ -39,7 +40,7 @@ import {
   type TaxSectionRowFailure,
 } from './tax-section-dialog.model';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
-import { type RequestFailure, requestFailureOf, traceIdOf } from '../../../core/utils/trace-id';
+import { type RequestFailure, traceIdOf } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const TAX_SECTION_DIALOG_TITLE_ID = 'tax-section-dialog-title';
@@ -105,6 +106,7 @@ export class TaxSectionDialogComponent {
   private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
   private readonly taxSections = inject(TaxSectionsService);
   private readonly taxTags = inject(TaxTagsService);
+  private readonly taxData: TaxDataService = inject(TaxDataService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -119,8 +121,8 @@ export class TaxSectionDialogComponent {
   protected readonly guidanceFields: readonly TaxSectionDraftField[] = GUIDANCE_FIELDS;
 
   protected readonly sections: Signal<readonly TaxSection[] | null> = this.taxSections.sections;
-  protected readonly loadError: WritableSignal<RequestFailure | null> =
-    signal<RequestFailure | null>(null);
+  protected readonly loadError: Signal<RequestFailure | null> = this.taxData.sectionsError;
+  protected readonly usageError: Signal<RequestFailure | null> = this.taxData.tagsError;
 
   protected readonly openRow: WritableSignal<OpenRow> = signal<OpenRow>(NONE);
   protected readonly draft: WritableSignal<TaxSectionDraft> = signal<TaxSectionDraft>(EMPTY_DRAFT);
@@ -256,18 +258,7 @@ export class TaxSectionDialogComponent {
     destroyRef.onDestroy((): void => {
       this.destroyed = true;
     });
-    if (this.taxSections.sections() === null) {
-      this.taxSections
-        .load()
-        .pipe(takeUntilDestroyed(destroyRef))
-        .subscribe({
-          error: (cause: unknown): void => {
-            this.loadError.set(requestFailureOf(cause));
-            throw cause;
-          },
-        });
-    }
-    if (this.taxTags.tags() === null) this.loadTags();
+    this.taxData.ensureLoaded();
 
     // Escape and the backdrop close through `requestClose`, which asks first on unsaved changes
     // and waits for a request in flight.
@@ -433,7 +424,7 @@ export class TaxSectionDialogComponent {
         const error: TaxSectionRowError = toTaxSectionRowError(cause);
         this.error.set({ kind: error, traceId: traceIdOf(cause) });
         // The server knows a tag the loaded tags do not: refresh the counts.
-        if (error === 'in-use') this.loadTags();
+        if (error === 'in-use') this.taxData.reloadTags();
       },
     });
   }
@@ -500,10 +491,6 @@ export class TaxSectionDialogComponent {
     this.error.set(null);
     this.saved.set(false);
     this.pending.set(null);
-  }
-
-  private loadTags(): void {
-    this.taxTags.load().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   private noOpenRow(): never {

@@ -4,20 +4,19 @@ import {
   Component,
   Signal,
   WritableSignal,
-  DestroyRef,
   computed,
   effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { accountLabel } from '../../core/utils/account-label';
 import { TaxCodeComponent } from '../../core/tax/tax-code/tax-code.component';
 import { effectiveTaxSection, type EffectiveTaxSection } from '../../core/tax/tax-sections';
+import { TaxDataService } from '../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../core/services/tax-tags.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -42,7 +41,7 @@ import { CategoryDialogs } from './category-dialogs';
 import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
 import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
-import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
+import type { RequestFailure } from '../../core/utils/trace-id';
 
 /**
  * The category tree (`categories`), shown with `<app-data-table>` in tree mode. Every column is
@@ -107,8 +106,7 @@ export class CategoriesComponent {
     });
 
   /** The tax tags or sections could not be loaded; the "Tax section" column stays empty. */
-  protected readonly taxError: WritableSignal<RequestFailure | null> =
-    signal<RequestFailure | null>(null);
+  protected readonly taxError: Signal<RequestFailure | null> = inject(TaxDataService).error;
 
   /** The table shows its loading state until the tax tags and sections are loaded too. */
   protected readonly taxPending: Signal<boolean> = computed(
@@ -127,17 +125,7 @@ export class CategoriesComponent {
   constructor() {
     const tableToolbar: DataTableToolbarOutlet = inject(DataTableToolbarOutlet);
     effect((): void => tableToolbar.outlet.set(this.toolbarOutlet()));
-    const destroyRef: DestroyRef = inject(DestroyRef);
-    const onError = (cause: unknown): void => {
-      this.taxError.set(requestFailureOf(cause));
-      throw cause;
-    };
-    if (this.taxTags.tags() === null) {
-      this.taxTags.load().pipe(takeUntilDestroyed(destroyRef)).subscribe({ error: onError });
-    }
-    if (this.taxSections.sections() === null) {
-      this.taxSections.load().pipe(takeUntilDestroyed(destroyRef)).subscribe({ error: onError });
-    }
+    inject(TaxDataService).ensureLoaded();
   }
 
   protected onSearchInput(event: Event): void {

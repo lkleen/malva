@@ -9,12 +9,13 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { TaxSection, TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import { debounceTime } from 'rxjs';
+import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -51,7 +52,7 @@ import {
   type CategorySaveFailure,
 } from './category-edit-dialog.model';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
-import { traceIdOf } from '../../../core/utils/trace-id';
+import { traceIdOf, type RequestFailure } from '../../../core/utils/trace-id';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const CATEGORY_EDIT_TITLE_ID = 'category-edit-title';
@@ -159,6 +160,7 @@ export class CategoryEditDialogComponent {
   private readonly destroyed = signal<boolean>(false);
   private readonly taxTags = inject(TaxTagsService);
   private readonly taxSections = inject(TaxSectionsService);
+  private readonly taxData: TaxDataService = inject(TaxDataService);
   private readonly source: CategoryEditSource = this.data.source;
 
   protected readonly isEdit: boolean = this.data.mode === 'edit';
@@ -206,6 +208,10 @@ export class CategoryEditDialogComponent {
   );
   protected readonly taxLoading = computed<boolean>(
     () => this.openedTag() === undefined || this.taxSections.sections() === null,
+  );
+  /** The tags or sections are missing for good; the form cannot be saved without them. */
+  protected readonly taxError = computed<RequestFailure | null>(() =>
+    this.taxLoading() ? this.taxData.error() : null,
   );
   protected readonly taxSectionList = computed<readonly TaxSection[]>(
     () => this.taxSections.sections() ?? [],
@@ -423,12 +429,7 @@ export class CategoryEditDialogComponent {
     const destroyRef: DestroyRef = inject(DestroyRef);
     destroyRef.onDestroy((): void => this.destroyed.set(true));
     // The tag is saved with the category; the form needs the tags and the sections first.
-    if (this.taxTags.tags() === null) {
-      this.taxTags.load().pipe(takeUntilDestroyed(destroyRef)).subscribe();
-    }
-    if (this.taxSections.sections() === null) {
-      this.taxSections.load().pipe(takeUntilDestroyed(destroyRef)).subscribe();
-    }
+    this.taxData.ensureLoaded();
     effect((): void => {
       const tags: ReadonlyMap<number, TaxTagCode> | null = this.taxTags.tags();
       if (tags === null || this.openedTag() !== undefined) return;

@@ -2,7 +2,6 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { config } from 'rxjs';
 import type { MockInstance } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
@@ -266,24 +265,15 @@ describe('CategoriesComponent', () => {
   });
 
   it('shows an error and leaves the tax column empty when the tax tags cannot be loaded', async () => {
-    const unhandled: unknown[] = [];
-    config.onUnhandledError = (cause: unknown): void => {
-      unhandled.push(cause);
-    };
-    try {
-      fixture.detectChanges();
-      httpMock.expectOne('/api/tax-tags').flush('boom', { status: 500, statusText: 'err' });
-      httpMock.expectOne('/api/tax-sections').flush([]);
-      httpMock.expectOne('/api/accounts').flush([]);
-      httpMock.expectOne('/api/categories').flush([categoryRow({ id: 1, name: 'Food' })]);
-      httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
-      httpMock.expectOne('/api/settings/table-densities').flush({});
-      await settle();
-    } finally {
-      config.onUnhandledError = null;
-    }
+    fixture.detectChanges();
+    httpMock.expectOne('/api/tax-tags').flush('boom', { status: 500, statusText: 'err' });
+    httpMock.expectOne('/api/tax-sections').flush([]);
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/categories').flush([categoryRow({ id: 1, name: 'Food' })]);
+    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/table-densities').flush({});
+    await settle();
 
-    expect(unhandled).toHaveLength(1);
     expect(root.querySelector('.status-text--error')?.textContent).toContain(
       'Could not load the tax sections.',
     );
@@ -363,26 +353,17 @@ describe('CategoriesComponent', () => {
     expect(openEdit).toHaveBeenCalledWith(store, row);
   });
 
-  it('shows the trace id of the latest failed tax request', async () => {
-    const unhandled: unknown[] = [];
-    config.onUnhandledError = (cause: unknown): void => {
-      unhandled.push(cause);
-    };
-    try {
-      fixture.detectChanges();
-      httpMock.expectOne('/api/tax-tags').flush('boom', serverError(TRACE_ID_A));
-      httpMock.expectOne('/api/tax-sections').flush('boom', serverError(TRACE_ID_B));
-      httpMock.expectOne('/api/accounts').flush([]);
-      httpMock.expectOne('/api/categories').flush([]);
-      httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
-      httpMock.expectOne('/api/settings/table-densities').flush({});
-      await settle();
-    } finally {
-      config.onUnhandledError = null;
-    }
+  it('shows one trace id when both tax requests fail', async () => {
+    fixture.detectChanges();
+    httpMock.expectOne('/api/tax-tags').flush('boom', serverError(TRACE_ID_A));
+    httpMock.expectOne('/api/tax-sections').flush('boom', serverError(TRACE_ID_B));
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/categories').flush([]);
+    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/table-densities').flush({});
+    await settle();
 
     const text: string = root.querySelector('.status-text--error')?.textContent ?? '';
-    expect(unhandled).toHaveLength(2);
     expect(text).toContain(TRACE_ID_B);
     expect(text).not.toContain(TRACE_ID_A);
   });

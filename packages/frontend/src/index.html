@@ -53,5 +53,23 @@
   </head>
   <body>
     <app-root></app-root>
+    <!-- Shown when Malva cannot start: its files do not load (below) or the bootstrap fails
+         (main.ts). There is no app and no translation then, hence both languages. -->
+    <div id="start-failed" role="alert" hidden style="padding: 2rem; font-family: sans-serif">
+      <p lang="en">Malva could not start. Reload the page.</p>
+      <p lang="de">Malva konnte nicht gestartet werden. Laden Sie die Seite neu.</p>
+    </div>
+    <script>
+      // `error` events of elements do not bubble, so this listens in the capture phase.
+      window.addEventListener(
+        'error',
+        function (event) {
+          if (event.target instanceof HTMLScriptElement) {
+            document.getElementById('start-failed').hidden = false;
+          }
+        },
+        true,
+      );
+    </script>
   </body>
 </html>

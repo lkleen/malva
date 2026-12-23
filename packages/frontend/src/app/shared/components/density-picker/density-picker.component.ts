@@ -3,6 +3,7 @@ import type { TableDensity, TableViewId } from '@malva/shared/contracts/user-set
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { TABLE_DENSITIES, TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
+import { TraceIdComponent } from '../trace-id/trace-id.component';
 
 /** A segmented control choosing the density of one table view; saved per user. */
 @Component({
@@ -10,6 +11,7 @@ import { TranslationService } from '../../../core/services/translation.service';
   templateUrl: './density-picker.component.html',
   styleUrl: './density-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [TraceIdComponent],
 })
 export class DensityPickerComponent {
   protected readonly i18n = inject(TranslationService);

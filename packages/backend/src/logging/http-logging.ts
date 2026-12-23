@@ -56,6 +56,30 @@ function isClientAbort(error: Error): boolean {
   return 'type' in error && error.type === 'request.aborted';
 }
 
+/**
+ * The 4xx status of a request Express itself could not read, or `null` for any other error: the body
+ * is not valid JSON, too large or in an unknown encoding (body-parser), or the path holds a broken
+ * `%` escape. Only these: a status on another library's error says nothing about our client.
+ */
+function unreadableRequestStatus(error: Error): number | null {
+  const fromBodyParser: boolean =
+    'type' in error && typeof error.type === 'string' && 'expose' in error && error.expose === true;
+  if (!fromBodyParser && !(error instanceof URIError)) return null;
+  const status: unknown = 'status' in error ? error.status : undefined;
+  return typeof status === 'number' && status >= 400 && status < 500 ? status : null;
+}
+
+function unreadableRequestMessage(status: number): string {
+  if (status === 413) return 'Request too large';
+  return status === 415 ? 'Unsupported content type' : 'Invalid request';
+}
+
+/** The request failed on our side, as opposed to one that was refused. */
+function hasFailed(res: Response): boolean {
+  if (res.statusCode >= 500) return true;
+  return res.err !== undefined && unreadableRequestStatus(res.err) === null;
+}
+
 /** The client left before it had the whole response, and nothing failed on our side. */
 function isAborted(res: Response): boolean {
   if (res.err !== undefined) return isClientAbort(res.err);
@@ -64,14 +88,14 @@ function isAborted(res: Response): boolean {
 
 function completionLevel(req: Request, res: Response): LevelWithSilent {
   if (isAborted(res)) return isApiRequest(req) ? 'info' : 'silent';
-  if (res.err !== undefined || res.statusCode >= 500) return 'error';
+  if (hasFailed(res)) return 'error';
   // Successful static files and the app shell are not logged.
   return res.statusCode < 400 && !isApiRequest(req) ? 'silent' : 'info';
 }
 
 function completionMessage(res: Response): string {
   if (isAborted(res)) return 'request aborted';
-  return res.err !== undefined || res.statusCode >= 500 ? 'request failed' : 'request completed';
+  return hasFailed(res) ? 'request failed' : 'request completed';
 }
 
 /** The completion line's fields: never the body, headers or query string. */
@@ -132,7 +156,8 @@ export function createRequestLogger(logger: Logger): RequestHandler {
 
 /**
  * The top-level error handler: every route hands unexpected errors to `next(err)`, and they all
- * land here. The error goes into `res.err`, so the request's completion line carries it.
+ * land here. The error goes into `res.err`, so the request's completion line carries it. A request
+ * that could not be read gets its 4xx, everything else a 500.
  */
 export function createErrorHandler(): ErrorRequestHandler {
   // Express recognises an error handler by its four parameters.
@@ -148,6 +173,11 @@ export function createErrorHandler(): ErrorRequestHandler {
     }
     if (res.headersSent) {
       next(error);
+      return;
+    }
+    const unreadable: number | null = unreadableRequestStatus(error);
+    if (unreadable !== null) {
+      res.status(unreadable).json({ error: unreadableRequestMessage(unreadable) });
       return;
     }
     res.status(500).json({ error: 'Internal Server Error' });

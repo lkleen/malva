@@ -18,6 +18,14 @@
   } @else if (sections() === null) {
     <p class="app-dialog__hint">{{ i18n.t('categories.taxSections.loading') }}</p>
   } @else {
+    @if (usageError(); as failure) {
+      <p class="app-dialog__error tax-sections__banner" role="alert">
+        <span class="tax-sections__grow">
+          {{ i18n.t('categories.taxSections.usageError') }}
+          <app-trace-id [traceId]="failure.traceId" />
+        </span>
+      </p>
+    }
     <ul class="tax-sections__list">
       @for (row of rows(); track row.key) {
         <li class="tax-sections__row" [class.tax-sections__row--open]="row.open">

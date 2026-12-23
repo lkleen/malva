@@ -14,3 +14,9 @@
     <app-hibiscus-import [skippable]="true" (done)="finish()" (skipped)="finish()" />
   </section>
 }
+@if (finishError(); as failure) {
+  <p class="app-form__notice app-form__notice--danger" role="alert">
+    {{ i18n.t('setup.finishError') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}

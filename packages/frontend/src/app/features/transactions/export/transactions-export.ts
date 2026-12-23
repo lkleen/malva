@@ -2,6 +2,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { DestroyRef, Injectable, Signal, computed, inject } from '@angular/core';
 import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
+import type { RequestFailure } from '../../../core/utils/trace-id';
 import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,
@@ -25,6 +26,8 @@ export interface ExportSource {
    * a view that cannot be limited.
    */
   readonly taxSections: Signal<readonly TaxSection[] | null> | null;
+  /** Why the tax sections are missing, when loading them failed; `null` like `taxSections`. */
+  readonly taxSectionsError: Signal<RequestFailure | null> | null;
   /** Builds the document from the view's current state; called at preview and at export time. */
   build(options: ExportOptions): ExportDocument;
 }

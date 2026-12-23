@@ -22,3 +22,14 @@
     </label>
   }
 </div>
+@if (densities.loadError(); as failure) {
+  <p class="density-picker__error" role="alert">
+    {{ i18n.t('density.loadError') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+} @else if (densities.saveError(); as failure) {
+  <p class="density-picker__error" role="alert">
+    {{ i18n.t('density.saveError') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}

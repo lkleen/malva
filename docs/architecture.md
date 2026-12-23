@@ -612,6 +612,11 @@ object per line to stdout through one pino logger, created in `server.ts` from t
 - **In the UI.** `<app-trace-id>` shows the id of the failed response under the error text
   (`RequestFailure` keeps it together with the error). The frontend's `LoggerService` logs each failed
   request once to the browser console, without its body or query.
+- **Every failure has a message.** A view shows its own. What no view handles (a page that cannot be
+  opened, an uncaught error) goes through `FailureNoticeService` to a notice above everything, also
+  above open dialogs. `index.html` holds a static text for the case that the app cannot start at all.
+- **Unreadable requests.** A body or path Express cannot read is answered with its 4xx (`400`, `413`,
+  `415`) and logged at `info`. Bodies are read only after the authentication check.
 - **Collector (optional).** `docker-compose.example.yml` holds Fluent Bit and VictoriaLogs under
   the Compose profile `logs`. Fluent Bit tails Docker's log files (read-only, no Docker socket) and keeps
   only containers whose log tag starts with the Compose project name. Only the app has that tag:

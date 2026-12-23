@@ -74,13 +74,13 @@
 </app-data-table>
 
 @if (store.error(); as failure) {
-  <p class="status-text status-text--error">
+  <p class="status-text status-text--error" role="alert">
     {{ i18n.t('categories.error') }}
     <app-trace-id [traceId]="failure.traceId" />
   </p>
 }
 @if (taxError(); as failure) {
-  <p class="status-text status-text--error">
+  <p class="status-text status-text--error" role="alert">
     {{ i18n.t('categories.taxTagsError') }}
     <app-trace-id [traceId]="failure.traceId" />
   </p>

@@ -65,10 +65,6 @@ export function createApp(params: AppParams): Express {
   // is several MB of JSON uncompressed. Registered before the routes so it wraps all of them.
   app.use(compression());
   app.use(cors({ exposedHeaders: [TRACEPARENT_HEADER] }));
-  // `limit`: the default 100kb would reject `POST /api/transactions/assign-category` well below
-  // its 10,000-row cap (each row carries its expected comment); 10mb covers that with ordinary
-  // comments.
-  app.use(express.json({ limit: '10mb' }));
 
   const requireAuth: RequestHandler = createAuthMiddleware(config);
 
@@ -76,6 +72,11 @@ export function createApp(params: AppParams): Express {
   // unauthenticated route in this app.
   const api: Router = express.Router();
   api.use(requireAuth);
+  // After the gate, so nobody else's body is read.
+  // `limit`: the default 100kb would reject `POST /api/transactions/assign-category` well below
+  // its 10,000-row cap (each row carries its expected comment); 10mb covers that with ordinary
+  // comments.
+  api.use(express.json({ limit: '10mb' }));
   // Every route below runs in the user's context, on the user's own database.
   api.use(createUserDbMiddleware(databases));
   api.use('/me', createMeRouter({ databases, dataSource: config.DATA_SOURCE }));

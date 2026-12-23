@@ -220,3 +220,8 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+
+// The shared error box grows sideways in a dialog's footer; in these columns it would grow in height.
+.export-dialog .app-dialog__error {
+  flex: none;
+}

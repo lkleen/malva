@@ -8,7 +8,7 @@ import type {
   TaxSectionUpdateRequest,
   TaxTagCode,
 } from '@malva/shared/contracts/tax-tags';
-import { EMPTY, Subject, config, of, throwError, type Observable } from 'rxjs';
+import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
@@ -48,6 +48,7 @@ describe('TaxSectionDialogComponent', () => {
   >;
   let remove: ReturnType<typeof vi.fn<(code: TaxSectionCode) => Observable<void>>>;
   let load: ReturnType<typeof vi.fn<() => Observable<void>>>;
+  let loadTags: ReturnType<typeof vi.fn<() => Observable<void>>>;
   let appRef: ApplicationRef;
 
   beforeEach(() => {
@@ -67,10 +68,11 @@ describe('TaxSectionDialogComponent', () => {
     update = vi.fn<(code: TaxSectionCode, request: TaxSectionUpdateRequest) => Observable<void>>();
     remove = vi.fn<(code: TaxSectionCode) => Observable<void>>();
     load = vi.fn<() => Observable<void>>(() => EMPTY);
+    loadTags = vi.fn<() => Observable<void>>(() => EMPTY);
     TestBed.configureTestingModule({
       providers: [
         TaxSectionDialogs,
-        { provide: TaxTagsService, useValue: { tags, load: () => EMPTY } },
+        { provide: TaxTagsService, useValue: { tags, load: loadTags } },
         { provide: TaxSectionsService, useValue: { sections, load, create, update, remove } },
       ],
     });
@@ -331,17 +333,19 @@ describe('TaxSectionDialogComponent', () => {
   it('shows the trace id under the load error', async () => {
     sections.set(null);
     load.mockReturnValue(throwError(() => conflict('unknown', TRACE_ID_A)));
-    const unhandled: unknown[] = [];
-    config.onUnhandledError = (cause: unknown): void => {
-      unhandled.push(cause);
-    };
-    try {
-      await open();
-    } finally {
-      config.onUnhandledError = null;
-    }
+    await open();
 
-    expect(unhandled).toHaveLength(1);
     expect(dialog().querySelector('[role="alert"]')?.textContent).toContain(TRACE_ID_A);
+  });
+
+  it('says that the usage numbers are missing and still lists the sections', async () => {
+    tags.set(null);
+    loadTags.mockReturnValue(throwError(() => conflict('unknown', TRACE_ID_B)));
+    await open();
+
+    const alert: string = dialog().querySelector('[role="alert"]')?.textContent ?? '';
+    expect(alert).toContain('Could not load how many categories use each section.');
+    expect(alert).toContain(TRACE_ID_B);
+    expect(dialog().querySelectorAll('.tax-sections__head')).toHaveLength(2);
   });
 });

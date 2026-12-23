@@ -4,6 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import type { Mock } from 'vitest';
 import { installMutationObserverMock } from '../../../../core/utils/testing/mutation-observer-mock';
+import type { RequestFailure } from '../../../../core/utils/trace-id';
+import { TRACE_ID_A } from '../../../../core/utils/testing/traced-response';
 import type { ExportDepth, ExportDocument, ExportOptions } from '../export.model';
 import type { PdfResult } from '../export-writers';
 import type { PdfLayout } from '../pdf-layout';
@@ -80,6 +82,7 @@ describe('ExportDialogComponent', () => {
   let downloadBlob: FakeWriters['download'];
   let build: Mock<(options: ExportOptions) => ExportDocument>;
   let taxSections: WritableSignal<readonly TaxSection[] | null>;
+  let taxSectionsError: WritableSignal<RequestFailure | null>;
   let remember: Mock<(options: ExportOptions) => void>;
   let createObjectURL: Mock<(blob: Blob) => string>;
   let revokeObjectURL: Mock<(url: string) => void>;
@@ -99,6 +102,7 @@ describe('ExportDialogComponent', () => {
     appRef = TestBed.inject(ApplicationRef);
     build = vi.fn(doc);
     taxSections = signal<readonly TaxSection[] | null>(SECTIONS);
+    taxSectionsError = signal<RequestFailure | null>(null);
     remember = vi.fn();
     let urls = 0;
     createObjectURL = vi.fn((): string => `blob:preview-${++urls}`);
@@ -126,6 +130,7 @@ describe('ExportDialogComponent', () => {
         view,
         maxDepth: view === 'transactions-list' ? null : signal<number>(2),
         taxSections: view === 'transactions-list' ? null : taxSections,
+        taxSectionsError: view === 'transactions-list' ? null : taxSectionsError,
         build,
       },
       scope: signal({
@@ -350,5 +355,53 @@ describe('ExportDialogComponent', () => {
     TestBed.inject(Dialog).closeAll();
     await settle();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:preview-1');
+  });
+
+  describe('failures', () => {
+    beforeEach(() => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    function alerts(el: HTMLElement): string {
+      return Array.from(el.querySelectorAll('[role="alert"]'))
+        .map((alert: Element): string => alert.textContent ?? '')
+        .join('\n');
+    }
+
+    it('says that the tax sections could not be loaded instead of waiting for them', async () => {
+      taxSections.set(null);
+      taxSectionsError.set({ traceId: TRACE_ID_A });
+      const el: HTMLElement = await open(PDF_OPTIONS_CSV);
+
+      expect(alerts(el)).toContain('The export needs the tax sections');
+      expect(alerts(el)).toContain(TRACE_ID_A);
+      expect(el.textContent).not.toContain('Loading tax sections');
+    });
+
+    it('says that the preview failed, and previews the next choice', async () => {
+      writers.toPdf.mockRejectedValue(new Error('no memory'));
+      const el: HTMLElement = await open(PDF_OPTIONS);
+      await settle(EXPORT_PREVIEW_DEBOUNCE_MS + 50);
+      expect(alerts(el)).toContain('The preview could not be created.');
+
+      Array.from(el.querySelectorAll<HTMLButtonElement>('.app-dialog__segment'))
+        .find((button: HTMLButtonElement) => button.textContent?.trim() === 'CSV')
+        ?.click();
+      await settle(EXPORT_PREVIEW_DEBOUNCE_MS + 50);
+      expect(alerts(el)).toBe('');
+      expect(el.querySelector('.export-dialog__code')?.textContent).toContain('Food');
+    });
+
+    it('stays open and says so when the file cannot be created', async () => {
+      const el: HTMLElement = await open(PDF_OPTIONS_CSV);
+      downloadBlob.mockImplementation((): void => {
+        throw new Error('blocked');
+      });
+      el.querySelector<HTMLButtonElement>('.export-dialog__submit')?.click();
+      await settle();
+
+      expect(alerts(el)).toMatch(/\.csv could not be created\./);
+      expect(el.querySelector<HTMLButtonElement>('.export-dialog__submit')?.disabled).toBe(false);
+    });
   });
 });

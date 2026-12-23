@@ -258,23 +258,70 @@ describe('failed requests', () => {
     expect(capture.text()).not.toContain('canary');
   });
 
-  it('logs malformed JSON holding a PIN once, without any of it', async () => {
+  it('answers malformed JSON with 400 and logs it as refused, without any of the PIN in it', async () => {
     const response: Response = await fetch(`${baseUrl}/api/bank-connections`, {
       method: 'POST',
       headers: { ...signedIn(), 'content-type': 'application/json' },
       body: '{"pin": canary-pin-98765}',
     });
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'Invalid request' });
     expect(traceIdOf(response)).toBe(TRACE_ID);
     expect(await linesOnceLogged(1)).toMatchObject([
       {
-        level: 'error',
+        level: 'info',
         traceId: TRACE_ID,
+        res: { statusCode: 400 },
         err: { type: 'SyntaxError', message: WITHHELD_MESSAGE },
+        msg: 'request completed',
       },
     ]);
     expect(capture.text()).not.toMatch(/canary|98765|"pin/);
+  });
+
+  it('answers a body over the limit with 413', async () => {
+    const response: Response = await fetch(`${baseUrl}/api/bank-connections`, {
+      method: 'POST',
+      headers: { ...signedIn(), 'content-type': 'application/json' },
+      body: JSON.stringify({ filler: 'x'.repeat(10 * 1024 * 1024) }),
+    });
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({ error: 'Request too large' });
+    expect(await linesOnceLogged(1)).toMatchObject([{ level: 'info', res: { statusCode: 413 } }]);
+  });
+
+  it('answers a broken escape in the path with 400', async () => {
+    const response: Response = await fetch(`${baseUrl}/api/tax-sections/%zz`, {
+      method: 'DELETE',
+      headers: signedIn(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: 'Invalid request' });
+    expect(await linesOnceLogged(1)).toMatchObject([{ level: 'info', res: { statusCode: 400 } }]);
+  });
+
+  it('refuses a malformed body without a login as 401, unread', async () => {
+    const response: Response = await fetch(`${baseUrl}/api/bank-connections`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"pin": ',
+    });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('keeps 500 for an error of ours that happens to carry a 4xx status', async () => {
+    duringRequest.mockImplementation(async (): Promise<void> => {
+      throw Object.assign(new Error('from a library'), { status: 404 });
+    });
+
+    const response: Response = await fetch(`${baseUrl}/api/accounts`, { headers: signedIn() });
+
+    expect(response.status).toBe(500);
+    expect(await linesOnceLogged(1)).toMatchObject([{ level: 'error', msg: 'request failed' }]);
   });
 
   it('logs an error after the headers were sent once, and closes the connection', async () => {
@@ -362,12 +409,12 @@ describe('static files and the app shell', () => {
     await linesOnceLogged(0);
   });
 
-  it('are logged when they fail', async () => {
+  it('are logged when the path cannot be read', async () => {
     const response: Response = await fetch(`${baseUrl}/%E0`);
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(400);
     expect(await linesOnceLogged(1)).toMatchObject([
-      { level: 'error', traceId: traceIdOf(response), req: { method: 'GET', url: '/%E0' } },
+      { level: 'info', traceId: traceIdOf(response), req: { method: 'GET', url: '/%E0' } },
     ]);
   });
 });

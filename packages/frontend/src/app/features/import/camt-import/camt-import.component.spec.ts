@@ -123,6 +123,17 @@ describe('CamtImportComponent', () => {
     );
   });
 
+  it('says that the files are too large to send together', async () => {
+    await drop(['a.xml']);
+    httpMock
+      .expectOne('/api/import/camt/preview')
+      .flush('boom', { status: 413, statusText: 'Too Large' });
+    fixture.detectChanges();
+    expect(el.querySelector('.app-form__notice--danger')?.textContent).toContain(
+      'too large to send together',
+    );
+  });
+
   it('refuses more than 20 files', async () => {
     await drop(Array.from({ length: 21 }, (_: unknown, i: number) => `${i}.xml`));
     expect(el.querySelector('.app-form__notice--danger')?.textContent).toContain('at most 20');

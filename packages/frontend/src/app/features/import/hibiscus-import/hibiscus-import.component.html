@@ -6,6 +6,17 @@
       {{ i18n.t('import.loadError') }}
       <app-trace-id [traceId]="failed.traceId" />
     </p>
+    @if (skippable()) {
+      <div class="app-form__actions">
+        <button
+          type="button"
+          class="app-form__button hibiscus-import__skip"
+          (click)="skipped.emit()"
+        >
+          {{ i18n.t('import.skip') }}
+        </button>
+      </div>
+    }
   } @else if (status() === null || !hostsLoaded()) {
     <p class="app-form__hint">{{ i18n.t('import.loading') }}</p>
   } @else if (result(); as summary) {

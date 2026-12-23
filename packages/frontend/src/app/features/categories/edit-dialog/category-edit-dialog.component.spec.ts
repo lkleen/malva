@@ -6,7 +6,7 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
-import { EMPTY, Subject } from 'rxjs';
+import { EMPTY, Subject, throwError, type Observable } from 'rxjs';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
@@ -18,7 +18,11 @@ import {
   type CategoryEditSource,
   type CategorySave,
 } from './category-edit-dialog.model';
-import { TRACE_ID_A, traceparentOf } from '../../../core/utils/testing/traced-response';
+import {
+  TRACE_ID_A,
+  failedRequest,
+  traceparentOf,
+} from '../../../core/utils/testing/traced-response';
 
 function section(code: string, name: string): TaxSection {
   return {
@@ -41,23 +45,26 @@ describe('CategoryEditDialogComponent', () => {
   let saves: Subject<CategoryRow>;
   let saveCalls: CategorySave[];
   let categories: WritableSignal<readonly CategoryRow[]>;
-  let tags: WritableSignal<ReadonlyMap<number, TaxTagCode>>;
+  let tags: WritableSignal<ReadonlyMap<number, TaxTagCode> | null>;
   let applySaved: ReturnType<typeof vi.fn>;
+
+  let loadTags: () => Observable<void>;
 
   beforeEach(() => {
     // Fake from the start: the debounce reuses the timer of its first emission.
     vi.useFakeTimers();
     installMutationObserverMock();
-    tags = signal<ReadonlyMap<number, TaxTagCode>>(new Map<number, TaxTagCode>());
+    tags = signal<ReadonlyMap<number, TaxTagCode> | null>(new Map<number, TaxTagCode>());
     applySaved = vi.fn();
     const sections: readonly TaxSection[] = [
       section('St-VA', 'Insurance'),
       section('St-WK', 'Work costs'),
     ];
+    loadTags = (): Observable<void> => EMPTY;
     TestBed.configureTestingModule({
       providers: [
         CategoryDialogs,
-        { provide: TaxTagsService, useValue: { tags, load: () => EMPTY, applySaved } },
+        { provide: TaxTagsService, useValue: { tags, load: () => loadTags(), applySaved } },
         {
           provide: TaxSectionsService,
           useValue: { sections: signal(sections), load: () => EMPTY },
@@ -386,4 +393,17 @@ describe('CategoryEditDialogComponent', () => {
       expect(dialog().querySelector('.trace-id__value')?.textContent ?? undefined).toBe(traceId);
     },
   );
+
+  it('says why the category cannot be saved when the tax tags cannot be loaded', async () => {
+    tags.set(null);
+    loadTags = (): Observable<void> => throwError(() => failedRequest(TRACE_ID_A));
+    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
+
+    const error: string = dialog().querySelector('.app-dialog__error')?.textContent ?? '';
+    expect(error).toContain(
+      'The tax sections could not be loaded, so the category cannot be saved.',
+    );
+    expect(error).toContain(TRACE_ID_A);
+    expect(button('Apply').disabled).toBe(true);
+  });
 });

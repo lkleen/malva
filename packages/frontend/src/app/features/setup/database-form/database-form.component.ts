@@ -165,6 +165,8 @@ export class DatabaseFormComponent {
         this.draft.update((draft: DatabaseDraft) => ({ ...draft, password: '' }));
         this.api.getUserDatabase().subscribe({
           next: (response: UserDatabaseResponse): void => this.loaded.set(response),
+          error: (failure: unknown): void =>
+            this.saveError.set({ key: 'database.error.refresh', traceId: traceIdOf(failure) }),
         });
         // The route guards and the banner read the user's state from here.
         this.me.refresh().subscribe({
@@ -175,7 +177,7 @@ export class DatabaseFormComponent {
           },
           error: (failure: unknown): void => {
             this.saving.set(false);
-            this.saveError.set({ key: 'database.error.failed', traceId: traceIdOf(failure) });
+            this.saveError.set({ key: 'database.error.refresh', traceId: traceIdOf(failure) });
           },
         });
       },

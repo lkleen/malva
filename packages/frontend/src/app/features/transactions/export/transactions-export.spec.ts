@@ -24,6 +24,7 @@ function source(view: ExportSource['view'] = 'transactions-by-category'): Export
     view,
     maxDepth: view === 'transactions-list' ? null : signal<number>(2),
     taxSections: view === 'transactions-list' ? null : signal([]),
+    taxSectionsError: null,
     build: (): ExportDocument => DOC,
   };
 }

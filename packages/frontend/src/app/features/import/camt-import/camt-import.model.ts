@@ -42,6 +42,9 @@ export function camtFailureOf(failure: unknown): CamtFailure {
   const error: StatementImportError | null = camtErrorOf(failure);
   const file: string | null = error?.file ?? null;
   const traceId: string | null = traceIdOf(failure);
+  if (failure instanceof HttpErrorResponse && failure.status === 413) {
+    return { key: 'import.camt.error.tooLarge', file, traceId };
+  }
   switch (error?.error) {
     case 'invalid-xml':
       return { key: 'import.camt.error.invalidXml', file, traceId };

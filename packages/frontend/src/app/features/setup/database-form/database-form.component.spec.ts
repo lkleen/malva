@@ -90,4 +90,21 @@ describe('DatabaseFormComponent failures', () => {
     expect(el.querySelectorAll('.trace-id')).toHaveLength(1);
     expect(dangerTexts()[1]).toContain(TRACE_ID_A);
   });
+
+  it('says that the settings were saved when only the page could not be updated', () => {
+    load();
+    click('Save');
+    httpMock.expectOne({ method: 'PUT', url: '/api/user/database' }).flush(null);
+    httpMock
+      .expectOne({ method: 'GET', url: '/api/user/database' })
+      .flush('boom', serverError(TRACE_ID_A));
+    fixture.detectChanges();
+
+    expect(dangerTexts()).toEqual([
+      expect.stringContaining(
+        'The database settings were saved, but this page could not be updated.',
+      ),
+    ]);
+    expect(dangerTexts()[0]).toContain(TRACE_ID_A);
+  });
 });

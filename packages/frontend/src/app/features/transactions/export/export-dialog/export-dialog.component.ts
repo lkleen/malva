@@ -14,12 +14,15 @@ import {
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import type { TaxSection } from '@malva/shared/contracts/tax-tags';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
-import { from, switchMap, tap, timer } from 'rxjs';
+import { catchError, from, of, switchMap, tap, timer } from 'rxjs';
 import type { Locale } from '../../../../core/models/locale.model';
 import type { TranslationKey } from '../../../../core/models/translation.model';
 import { LocaleService } from '../../../../core/services/locale.service';
+import { LoggerService } from '../../../../core/services/logger.service';
 import { TranslationService } from '../../../../core/services/translation.service';
+import type { RequestFailure } from '../../../../core/utils/trace-id';
 import type { DateRange } from '../../../../core/utils/date-range';
+import { TraceIdComponent } from '../../../../shared/components/trace-id/trace-id.component';
 import { APP_DIALOG_CLASS } from '../../../../shared/dialog/dialog-classes';
 import { downloadBlob, exportFileName } from '../export-file';
 import { toCsv, toJson, toPdf, type PdfResult } from '../export-writers';
@@ -127,6 +130,7 @@ const PAPER_KEYS: Readonly<Record<PdfPaperFormat, TranslationKey>> = {
   styleUrl: './export-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
+  imports: [TraceIdComponent],
 })
 export class ExportDialogComponent {
   protected readonly i18n = inject(TranslationService);
@@ -136,6 +140,7 @@ export class ExportDialogComponent {
   private readonly data: ExportDialogData = inject<ExportDialogData>(DIALOG_DATA);
   private readonly dialogRef: DialogRef<void, ExportDialogComponent> =
     inject<DialogRef<void, ExportDialogComponent>>(DialogRef);
+  private readonly logger: LoggerService = inject(LoggerService);
   private destroyed = false;
 
   protected readonly titleId: string = EXPORT_DIALOG_TITLE_ID;
@@ -175,6 +180,10 @@ export class ExportDialogComponent {
   protected readonly preview = signal<Preview | null>(null);
   /** True from an option change until its preview is shown. */
   protected readonly previewPending = signal<boolean>(true);
+  /** The preview for the current options could not be created. */
+  protected readonly previewFailed = signal<boolean>(false);
+  /** The export itself failed; cleared by the next attempt and by any changed option. */
+  protected readonly exportFailed = signal<boolean>(false);
 
   /** The slider's steps: every category level, then "every transaction"; empty for the list. */
   protected readonly depthSteps: Signal<readonly ExportDepth[]> = computed(
@@ -197,6 +206,11 @@ export class ExportDialogComponent {
   /** The sections on offer; `null` while they load (and for the list, which has none). */
   protected readonly taxSectionChoices: Signal<readonly TaxSection[] | null> = computed(
     (): readonly TaxSection[] | null => this.data.source.taxSections?.() ?? null,
+  );
+
+  /** The sections could not be loaded, so the export stays blocked. */
+  protected readonly taxSectionsError: Signal<RequestFailure | null> = computed(
+    (): RequestFailure | null => this.data.source.taxSectionsError?.() ?? null,
   );
 
   /** The chosen codes without those that no longer exist once the sections are loaded. */
@@ -285,14 +299,25 @@ export class ExportDialogComponent {
     // unrevoked URL behind.
     toObservable(this.previewInput)
       .pipe(
-        tap((): void => this.previewPending.set(true)),
+        tap((): void => {
+          this.previewPending.set(true);
+          this.exportFailed.set(false);
+        }),
         switchMap((input: PreviewInput) =>
-          timer(EXPORT_PREVIEW_DEBOUNCE_MS).pipe(switchMap(() => from(this.renderPreview(input)))),
+          timer(EXPORT_PREVIEW_DEBOUNCE_MS).pipe(
+            switchMap(() => from(this.renderPreview(input))),
+            // In here, so the next change of an option gets its preview.
+            catchError((error: unknown) => {
+              this.logger.unexpected('Could not create the export preview', error);
+              return of(null);
+            }),
+          ),
         ),
         takeUntilDestroyed(),
       )
-      .subscribe((rendered: RenderedPreview): void => {
-        this.showPreview(this.toPreview(rendered));
+      .subscribe((rendered: RenderedPreview | null): void => {
+        this.showPreview(rendered === null ? null : this.toPreview(rendered));
+        this.previewFailed.set(rendered === null);
         this.previewPending.set(false);
       });
 
@@ -369,7 +394,7 @@ export class ExportDialogComponent {
     this.dialogRef.close();
   }
 
-  /** Builds the document now, writes it, starts the download and closes. Errors propagate. */
+  /** Builds the document now, writes it, starts the download and closes; on a failure says so and stays open. */
   protected async download(): Promise<void> {
     // A second click before the disabled button repaints.
     if (this.busy()) return;
@@ -377,15 +402,19 @@ export class ExportDialogComponent {
       throw new Error('the export is blocked: sections missing or none chosen');
     const options: ExportOptions = this.options();
     const fileName: string = this.fileName();
-    const doc: ExportDocument = untracked((): ExportDocument => this.data.source.build(options));
     this.busy.set(true);
+    this.exportFailed.set(false);
     this.dialogRef.disableClose = true;
     try {
+      const doc: ExportDocument = untracked((): ExportDocument => this.data.source.build(options));
       const file: WrittenFile = await this.write({ doc, options, locale: this.locale() });
       // Closed from outside (tab switch) while the PDF was generated: the export was abandoned.
       if (this.destroyed) return;
       this.writers.download(file.blob, fileName);
       this.dialogRef.close();
+    } catch (error: unknown) {
+      this.logger.unexpected('Could not create the export file', error);
+      this.exportFailed.set(true);
     } finally {
       this.busy.set(false);
       this.dialogRef.disableClose = false;
