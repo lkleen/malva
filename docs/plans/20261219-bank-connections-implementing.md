@@ -193,7 +193,7 @@ Route specs in the style of `routes/statements.spec.ts` with the fake bank.
 
 ### Phase G — Docs, live tests, release
 
-- **Status:** in progress (docs done; live tests with comdirect and the second bank open)
+- **Status:** in progress (docs done; comdirect tested live on 2026-12-23; the second bank is open)
 - **Started:** 2026-12-21 13:20
 - **Ended:**
 
@@ -202,6 +202,10 @@ Route specs in the style of `routes/statements.spec.ts` with the fake bank.
   storage, `local` key); README status line and `CREDENTIALS_KEY` row.
 - Live: comdirect (photoTAN) and the user's second bank, run by the user with their own login;
   first sync against data already imported from Hibiscus → only the missing days are new.
+- comdirect result: the first sync continued the Hibiscus data without duplicates or gaps (checked
+  against the bank's running balances), and a second one right after it added nothing and needed no
+  TAN. It had failed before because comdirect lists a credit card twice. Card entries have
+  no bank reference and no balance, so they are matched by date and amount only.
 
 ## Pull requests
 
