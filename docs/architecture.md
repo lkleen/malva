@@ -494,6 +494,9 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   `runLibraryCall`, which prints nothing and turns such a complaint into `unreadable-answer`. The
   log line's `complaint` names the error class and stack frames, never the message, which can quote
   the answer.
+- `network/ipv4-fallback.ts` — when a host's lookup fails temporarily (`EAI_AGAIN`), it is looked up
+  again over IPv4 only; otherwise the Alpine image cannot reach Consorsbank behind a validating
+  resolver.
 - `fints/pending-tan-registry.ts` — open TAN challenges, keyed per setup or run. TANs and photoTAN
   images live in memory only. A challenge times out after 15 minutes; a decoupled one is polled
   by the session after the bank's delay, and an answer makes it ask at once.

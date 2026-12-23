@@ -17,6 +17,7 @@ import { createLibFintsSessionFactory, fintsProductVersion } from './fints/lib-f
 import { resolveFintsProductId } from './fints/product-id';
 import type { FintsProductId } from './fints/product-id';
 import { createLogger, installLogger } from './logging/logger';
+import { installIpv4Fallback } from './network/ipv4-fallback';
 
 /**
  * How long an idle connection stays open. Longer than the proxy in front keeps it (Caddy: 2 minutes,
@@ -36,6 +37,7 @@ function readProductVersion(): string {
 }
 
 async function start(config: Config, logger: Logger): Promise<void> {
+  installIpv4Fallback();
   // Resolved at startup so a corrupt embedded ID fails here. Only its source is logged, never the
   // ID. The FinTS sessions take it from here; `null` means no FinTS sync.
   const fintsProductId: FintsProductId | null = resolveFintsProductId({
