@@ -9,5 +9,9 @@ export default defineConfig({
     unstubGlobals: true,
     unstubEnvs: true,
     restoreMocks: true,
+    // Isolation makes every file load Angular afresh. On a 2-core CI runner the first test of a file
+    // can take longer than Vitest's 5 s default, although it needs under a second locally.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

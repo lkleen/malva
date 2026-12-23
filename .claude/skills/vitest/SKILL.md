@@ -66,7 +66,12 @@ ignores the config file unless `angular.json` names it. Both options are mandato
 ```
 
 The builder manages `include`, `watch` and `projects` itself; leave them out of the config file.
-In an Angular app with 72 spec files, isolation raised the run from 17 s to 18 s.
+
+Isolation costs little on a fast machine and more on a small CI runner, because every file loads the
+framework afresh: an Angular app with 72 spec files went from 17 s to 18 s locally, but from 56 s to
+122 s on GitHub Actions. The first test of a file bears that cost and can exceed Vitest's 5 s
+default there, so set `testTimeout` and `hookTimeout` to `30_000` in such projects. Never answer such
+a timeout by turning isolation off.
 
 ## 2. A green run is not a clean run
 
