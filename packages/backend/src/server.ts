@@ -12,6 +12,13 @@ import { resolveFintsProductId } from './fints/product-id';
 import type { FintsProductId } from './fints/product-id';
 import { createLogger, installLogger } from './logging/logger';
 
+/**
+ * How long an idle connection stays open. Longer than the proxy in front keeps it (Caddy: 2 minutes,
+ * the longest of the common ones), so that the proxy closes it first. With Node's default of 5
+ * seconds, a request could reach a connection that was just being closed and fail.
+ */
+const KEEP_ALIVE_TIMEOUT_MS: number = 130_000;
+
 async function start(config: Config, logger: Logger): Promise<void> {
   // Resolved at startup so a corrupt embedded ID fails here. Only its source is logged, never the
   // ID. The FinTS sync (plan Phase E) takes it from here; `null` means no FinTS sync.
@@ -37,6 +44,7 @@ async function start(config: Config, logger: Logger): Promise<void> {
   const server: Server = app.listen(config.PORT, (): void => {
     logger.info({ port: config.PORT }, 'Server listening');
   });
+  server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
 
   // Graceful stop: no new requests.
   const shutdown = (signal: NodeJS.Signals): void => {
