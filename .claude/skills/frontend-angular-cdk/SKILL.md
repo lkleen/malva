@@ -201,4 +201,5 @@ onDrop(event: CdkDragDrop<Item[]>) {
 | Routing                   | `@angular/router`            |
 | State management          | NgRx, signals, or services   |
 | Animation                 | `@angular/animations` or CSS |
+| Dockable, user-arrangeable panels | `angular-docking-layout` skill |
 | Page-level SEO / SSR      | `@angular/ssr`               |

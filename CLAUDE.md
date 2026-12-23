@@ -37,6 +37,7 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Choosing or changing a log store, collector or log UI                     | `log-consumer` skill, then `fluent-bit`, `victorialogs`                |
 | Querying VictoriaLogs                                                     | `victorialogs-query` skill                                             |
 | CDK overlays, a11y, virtual scroll, drag-drop                             | `frontend-angular-cdk` skill                                           |
+| Dockable panels, splitters, popout windows, saved panel layouts           | `angular-docking-layout` skill                                         |
 | Tokens, theming, dark mode                                                | `frontend-theming` skill                                               |
 | Creating or modifying a theme file                                        | `frontend-theming` skill + `frontend-theming-custom` skill             |
 | Transactions table — columns, `/api/transactions`, grid sort/filter/group | `transactions-table` skill (`.claude/skills/transactions-table`)       |
