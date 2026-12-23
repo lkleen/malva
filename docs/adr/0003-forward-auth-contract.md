@@ -55,12 +55,12 @@ secret and a fixed identity. TLS termination is the proxy's job.
   fits; a single misconfiguration does not open the app.
 - **Negative:** Malva cannot run without a proxy in front; operators must set up the proxy and the
   shared secret, and a proxy bug (e.g. leaking the secret in a response header) is a real risk,
-  as the auth demo showed.
+  as the first Compose demo showed.
 - **Neutral:** the only identity is the username the proxy asserts; nothing from the identity
   provider is stored.
 
 ## Related
 
 - `docs/architecture.md#authentication`, `docs/architecture.md#multi-user`
-- `docker-compose.auth-demo.yml`, `auth-demo/Caddyfile`
+- `docker-compose.example.yml`, `docker/auth/Caddyfile`
 - `docs/plans/20261030-multi-user-done.md`

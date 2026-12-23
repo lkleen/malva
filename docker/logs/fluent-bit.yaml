@@ -1,0 +1,50 @@
+# Collects Malva's container logs and sends them to VictoriaLogs (see docker-compose.example.yml).
+service:
+  flush: 1
+  log_level: warn
+parsers:
+  - name: app_json
+    format: json
+  - name: plain_text # a line that is not JSON, without its trailing newline
+    format: regex
+    regex: '^(?<msg>.*?)\s*$'
+pipeline:
+  inputs:
+    - name: tail
+      path: /var/lib/docker/containers/*/*-json.log
+      multiline.parser: docker # joins lines Docker split at 16 KiB
+      db: /fluent-bit/state/tail.db # where to continue after a restart
+      read_from_head: true
+      refresh_interval: 10
+      mem_buf_limit: 10MB # stops reading, instead of growing, while the store is down
+      tag: docker
+  filters:
+    - name: grep # drops every other container on the host
+      match: docker
+      regex: $attrs['tag'] ^${LOG_TAG_PREFIX}/
+    - name: nest
+      match: docker
+      operation: lift
+      nested_under: attrs
+    - name: modify
+      match: docker
+      rename: tag container
+    - name: parser
+      match: docker
+      key_name: log
+      parser: app_json
+      reserve_data: on
+    - name: parser
+      match: docker
+      key_name: log
+      parser: plain_text
+      reserve_data: on
+  outputs:
+    - name: http
+      match: docker
+      host: victorialogs
+      port: 9428
+      uri: /insert/jsonline?_stream_fields=container&_msg_field=msg&_time_field=time
+      format: json_lines
+      json_date_key: false # Docker's own `time` is the timestamp
+      retry_limit: no_limits # deliver once the store is back

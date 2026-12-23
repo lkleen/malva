@@ -91,48 +91,35 @@ startup):
 
 `.env.example` lists all of them with local-development values.
 
-**Run it.** Use the official image `ghcr.io/lkleen/malva:<version>` (or build your own, see
-[Docker](#docker)) and put it on an internal network that only your proxy shares. A trimmed Compose example, with the secrets in an env file:
+**Run it.** [`docker-compose.example.yml`](docker-compose.example.yml) is a complete example: Caddy as
+the proxy, `oauth2-proxy` for the login, the official image `ghcr.io/lkleen/malva`, a PostgreSQL server
+and an optional log collector. Copy it to your server together with the folders `docker/auth/` and
+`docker/logs/` (keep the paths), and create an `.env` file next to it with the values its header lists.
 
-```yaml
-services:
-  malva:
-    image: ghcr.io/lkleen/malva:<version>
-    restart: unless-stopped
-    environment:
-      DATA_SOURCE: postgres
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: malva_app
-      DB_USER: malva_app
-      DB_PASSWORD: ${MALVA_DB_PASSWORD}
-      PORT: 3000
-      LOG_LEVEL: info
-      AUTH_HEADER_USER: X-Forwarded-User
-      ALLOWED_USERS: anna@example.com,ben@example.com
-      INTERNAL_PROXY_SECRET: ${MALVA_PROXY_SECRET}
-      ALLOWED_DB_HOSTS: db
-      CREDENTIALS_KEY: ${MALVA_SERVER_KEY}
-    networks: [internal]
-    logging: # at most 5 files of 10 MB; without it Docker keeps the logs without a limit
-      driver: json-file
-      options:
-        max-size: '10m'
-        max-file: '5'
-    # No `ports:` - only the proxy is reachable from outside.
+_Try it first_ with the built-in demo login. It uses [Dex](https://dexidp.io), a small identity
+provider, with a public password, so never use it for real data:
 
-  proxy: # your forward-auth proxy, e.g. Caddy + Authentik outpost
-    # authenticates, sets X-Forwarded-User and X-Internal-Auth-Secret, forwards to
-    # http://malva:3000 and is the only service that publishes a port
-    networks: [internal, edge]
-
-networks:
-  internal:
-  edge:
+```bash
+docker compose -f docker-compose.example.yml --profile demo-idp up -d
 ```
 
-`docker-compose.auth-demo.yml` is a complete runnable proxy setup (Keycloak + `oauth2-proxy` +
-Caddy), see [below](#trying-the-auth-contract-with-a-real-idp).
+Open <http://malva.localhost:8080> and sign in as `demo@example.com` with the password `password`. If
+your browser does not find the address, add `127.0.0.1 malva.localhost auth.localhost` to your hosts
+file.
+
+_Connect your own identity provider_ (anything that speaks OpenID Connect, e.g. Authentik, Keycloak or
+Entra ID):
+
+1. Register Malva there as a confidential client with the redirect URL `<MALVA_URL>/oauth2/callback`.
+2. Put its issuer URL, client ID and client secret into `.env` (`MALVA_OIDC_*`), set `MALVA_URL` to
+   your public address, `MALVA_COOKIE_SECURE=true`, and `MALVA_ALLOWED_USERS` to the emails of the
+   people who may use Malva. The provider must confirm those emails as verified.
+3. Change the ports of `caddy` to `80:80` and `443:443`; it gets the certificate for an `https` address
+   itself.
+4. Start it without the demo login: `docker compose -f docker-compose.example.yml up -d`
+
+Already running a forward-auth proxy? Leave out `caddy` and `oauth2-proxy`, attach your proxy to the
+network `proxy` and let it forward to `http://malva:3000` with the two headers.
 
 **Upgrading an older deployment?** `LOG_LEVEL` is required now. Set it (`LOG_LEVEL=info`) before you
 start the new version, or the app stops at startup.
@@ -142,14 +129,38 @@ start the new version, or the app stops at startup.
 The app logs one JSON object per line to its standard output. It never logs passwords, PINs, request
 bodies, query strings, usernames or the contents of your database.
 
-Every request has a trace id. All log lines of the request carry it as `traceId`, and the response
-returns it in the `traceparent` header (`00-<trace id>-<span id>-01`). To find a request:
+Every request has a trace id. When a request fails, the UI shows it under the error text. All log lines
+of the request carry it as `traceId`, and the response returns it in the `traceparent` header
+(`00-<trace id>-<span id>-01`). To find a request:
 
 ```bash
-docker compose logs app | grep <trace id>
+docker compose -f docker-compose.example.yml logs malva | grep <trace id>
 ```
 
-`app` is the service name in `docker-compose.auth-demo.yml`; in the example above it is `malva`.
+Docker keeps only the last 10 MB of these logs. To keep them longer, start the optional **log
+collector** as well. Fluent Bit reads Docker's log files and sends Malva's lines to VictoriaLogs:
+
+```bash
+docker compose -f docker-compose.example.yml --profile logs up -d
+```
+
+| Variable in `.env`    | Default | What it is                                                                         |
+| --------------------- | ------- | ---------------------------------------------------------------------------------- |
+| `MALVA_LOG_RETENTION` | `30d`   | Logs older than this are deleted, e.g. `14d`.                                      |
+| `MALVA_LOG_MAX_DISK`  | `100MB` | Disk space for the stored logs, e.g. `1GB`. Above it, the oldest days are deleted. |
+
+Copy `scripts/find-trace.sh` to your server too. In the folder of the Compose file, this prints every
+stored line of a request:
+
+```bash
+COMPOSE_FILE=docker-compose.example.yml scripts/find-trace.sh <trace id>
+```
+
+- The log store has no web page, no login and no published port. Keep it that way.
+- Fluent Bit gets Docker's folder `/var/lib/docker/containers` read-only, not the Docker socket. The
+  folder holds the files of every container on the server; only Malva's lines are collected.
+- The collector needs Docker's `json-file` log driver, which the example sets for Malva.
+- Malva runs the same without the collector, and keeps running when it is down.
 
 ### 2. A database per user
 
@@ -162,6 +173,10 @@ the first save. Each database belongs to one user of the app.
    psql -h <host> -U postgres -c "CREATE ROLE anna LOGIN PASSWORD 'a-strong-password'" \
      -c "CREATE DATABASE malva_anna OWNER anna"
    ```
+
+   With the `db` service of `docker-compose.example.yml`, start the command with
+   `docker compose -f docker-compose.example.yml exec db psql -U malva_app` instead of
+   `psql -h <host> -U postgres`, and skip steps 2 and 3.
 
 2. **Make the database reachable from the app's container** (`listen_addresses` and
    `pg_hba.conf` on the PostgreSQL server, and the firewall on its port, default `5432`).
@@ -337,43 +352,6 @@ as `FINTS_PRODUCT_ID` when you run the app, or embed it as the `fints_product_id
 (`docker build --secret id=fints_product_id,src=<file> …`). Never use Malva's number, nor
 another product's, in your build. Without a number Malva runs as usual, but without a FinTS sync:
 statements are then uploaded as CAMT files exported from online banking.
-
-## Trying the auth contract with a real IdP
-
-`docker-compose.auth-demo.yml` stands up Keycloak + `oauth2-proxy` + Caddy in front of this app
-and proves the forward-auth contract end to end with a real login — a fully open-source
-combination you can run without any account or external service. **Demo credentials and
-secrets only** — regenerate everything before using any of this for real.
-
-```bash
-export INTERNAL_PROXY_SECRET=$(openssl rand -hex 32)
-export CREDENTIALS_KEY=$(openssl rand -base64 32)
-docker compose -f docker-compose.auth-demo.yml up -d --build
-```
-
-Give Keycloak ~15–20s to finish importing the demo realm, then open
-<http://localhost:8080/> — you'll be redirected to Keycloak's login page
-(`http://localhost:8090`). Sign in with the demo account: **username `demo`, password `demo`**.
-You'll land back on the app, authenticated, with `GET /api/me` reporting `demo@example.com`, on
-the setup page: the demo user has no database yet. The compose file brings a demo PostgreSQL
-(`demo-db`, user and password `demo`): its database `demo` is the app database, and an empty
-database `malva` is there for the setup (host `demo-db`, database `malva`, user and password
-`demo`).
-
-Two things worth checking directly, since they're the actual point of this demo:
-
-- `docker port malva-app-1` prints nothing — the app has no published port; only
-  `caddy` does.
-- `curl http://localhost:8080/` with no cookies returns a redirect to Keycloak, never the app,
-  and forging headers directly against the app's own container (e.g. via `docker exec` into
-  another container on `malva_auth_demo_internal`) still gets rejected without the exact
-  `INTERNAL_PROXY_SECRET` value.
-
-Authentik's own forward-auth outpost satisfies the identical contract
-(`AUTH_HEADER_USER`/`ALLOWED_USERS`/`INTERNAL_PROXY_SECRET`) — this demo just needed one
-concrete, easy-to-run IdP to be a working example rather than a description.
-
-Tear down with `docker compose -f docker-compose.auth-demo.yml down -v`.
 
 ## License
 

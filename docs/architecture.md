@@ -560,17 +560,15 @@ Local, non-Docker development (`pnpm start:local`) gets its convenience from _ou
 secret plus a fixed identity header on every proxied request — exactly mimicking what a real
 proxy sends. The backend cannot tell dev and production apart.
 
-`docker-compose.auth-demo.yml` demonstrates the full contract end-to-end: Caddy is the one
-published-port edge, using its `forward_auth` directive against `oauth2-proxy` (which handles
-the actual Keycloak OIDC login) and copying the authenticated identity into the app's identity
-header, then adding the shared secret itself via `header_up` before proxying to the
-unpublished `app` service. This has been run and verified end-to-end, including a real Keycloak
-login (see README.md) — not just written and assumed to work. Authentik's own forward-auth
-outpost satisfies the identical `AUTH_HEADER_USER`/`ALLOWED_USERS`/`INTERNAL_PROXY_SECRET`
-contract; the demo just needed one concrete, easy-to-run IdP to be a working example.
+`docker-compose.example.yml` is the deployment example: Caddy asks `oauth2-proxy` whether the browser is
+signed in, passes the email on as `X-Forwarded-User` and adds the secret (`docker/auth/Caddyfile`). The
+identity provider is any OpenID Connect issuer; the profile `demo-idp` adds Dex as a stand-in. The
+network `proxy` holds Caddy, `oauth2-proxy`, Dex and the app; the database and the logs are only on
+`internal`, where the proxy cannot reach them.
 
-Three real bugs were caught by actually running this demo rather than trusting the design on
-paper, all fixed in `auth-demo/Caddyfile` / `docker-compose.auth-demo.yml`:
+This has been run end to end with a real login: Malva answers `401` to a request without the secret, and
+a user name sent by the browser is ignored. Lessons from building such a setup (first with Keycloak,
+which an earlier demo in this repo used):
 
 - A bare top-level `header` directive sets _response_ headers, not the upstream request header —
   it was leaking the shared secret back to the client. Fixed with `header_up` inside
@@ -579,12 +577,10 @@ paper, all fixed in `auth-demo/Caddyfile` / `docker-compose.auth-demo.yml`:
   `forward_auth` ran before the path-matched `reverse_proxy /oauth2/*`, gating oauth2-proxy's
   own sign-in page behind itself in an infinite redirect loop. Fixed by wrapping the three
   directives in an explicit `route { }` block, which runs them in the order written.
-- Keycloak's discovery document by default advertises whatever address it was reached on, which
-  is `keycloak:8080` (internal-only) for oauth2-proxy's own backend calls — unreachable by a
-  browser. Fixed with `KC_HOSTNAME` (browser-facing endpoints) plus
-  `KC_HOSTNAME_BACKCHANNEL_DYNAMIC` (keeps backend-to-backend endpoints on the internal
-  address) and oauth2-proxy's `--insecure-oidc-skip-issuer-verification` (the strict issuer
-  match otherwise rejects the resulting mismatch between the two).
+- The browser and `oauth2-proxy` must reach the identity provider under the same address, because
+  `oauth2-proxy` checks the issuer. A container-only name such as `keycloak:8080` is unreachable by a
+  browser. The example gives Dex the network alias `auth.localhost`, which browsers resolve to this
+  machine. For Keycloak in the same Compose network, set `KC_HOSTNAME` to its public address.
 
 The local launcher (`packages/launcher`) is such a proxy on one machine. It starts the backend on
 a random free port and listens on 127.0.0.1 only. It sets the identity header to `local@localhost`
@@ -616,6 +612,11 @@ object per line to stdout through one pino logger, created in `server.ts` from t
 - **In the UI.** `<app-trace-id>` shows the id of the failed response under the error text
   (`RequestFailure` keeps it together with the error). The frontend's `LoggerService` logs each failed
   request once to the browser console, without its body or query.
+- **Collector (optional).** `docker-compose.example.yml` holds Fluent Bit and VictoriaLogs under
+  the Compose profile `logs`. Fluent Bit tails Docker's log files (read-only, no Docker socket) and keeps
+  only containers whose log tag starts with the Compose project name. Only the app has that tag:
+  PostgreSQL quotes row values in its messages. VictoriaLogs publishes no port;
+  `scripts/find-trace.sh` queries it from inside its network. The app never depends on either.
 
 ## App shell and overview
 

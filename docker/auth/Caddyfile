@@ -1,0 +1,29 @@
+# The proxy in front of Malva (docker-compose.example.yml). With an https address, Caddy gets and
+# renews the certificate itself.
+{$MALVA_URL} {
+	# `route` keeps the order below. Without it Caddy would put `forward_auth` first, also in front
+	# of the sign-in page, which would then redirect to itself forever.
+	route {
+		# Never trust an identity the browser sent.
+		request_header -X-Forwarded-User
+
+		# Sign-in, callback and sign-out.
+		reverse_proxy /oauth2/* oauth2-proxy:4180
+
+		# Is this browser signed in? If so, its email becomes the Malva username.
+		forward_auth oauth2-proxy:4180 {
+			uri /oauth2/auth
+			copy_headers X-Auth-Request-Email>X-Forwarded-User
+
+			@unauthenticated status 401
+			handle_response @unauthenticated {
+				redir * /oauth2/sign_in?rd={http.request.orig_uri} 302
+			}
+		}
+
+		# The secret goes to Malva only. (A plain `header` would send it to the browser.)
+		reverse_proxy malva:3000 {
+			header_up X-Internal-Auth-Secret {$MALVA_PROXY_SECRET}
+		}
+	}
+}

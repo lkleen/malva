@@ -1,6 +1,6 @@
 ---
 name: logging-project
-description: Malva logging configuration — storage location, retention and size cap per run mode (server container, auth demo, launcher, dev server), LOG_LEVEL, the redact list for banking data, and the log consumer (none yet). Use when changing log storage, retention, levels, redaction or the log consumer of Malva.
+description: Malva logging configuration — storage location, retention and size cap per run mode (server container, launcher, dev server), LOG_LEVEL, the redact list for banking data, and the optional log collector (Fluent Bit and VictoriaLogs). Use when changing log storage, retention, levels, redaction or the log consumer of Malva.
 ---
 
 # Logging — Malva
@@ -10,18 +10,20 @@ configuration.
 
 ## Run modes
 
-| Run mode                                   | Storage location                            | Retention                       | Size cap    | Configured in                                      | Who may change       |
-| ------------------------------------------ | ------------------------------------------- | ------------------------------- | ----------- | -------------------------------------------------- | -------------------- |
-| Server container                           | Docker `json-file` logs on the host         | until rotated out, no day limit | 5 × 10 MB   | `logging:` of the app service (README.md, Compose) | operator of the host |
-| Auth demo (`docker-compose.auth-demo.yml`) | Docker `json-file` logs                     | until rotated out, no day limit | 5 × 10 MB   | `logging:` of the `app` service                    | maintainer, by PR    |
-| Launcher (release archive)                 | none: terminal output only, nothing on disk | while the terminal is open      | none stored | —                                                  | maintainer, by PR    |
-| Dev server (`pnpm start:local`)            | none: terminal output through `pino-pretty` | while the terminal is open      | none stored | `packages/backend/package.json`                    | maintainer, by PR    |
+| Run mode                        | Storage location                            | Retention                                                      | Size cap                                                      | Configured in                              | Who may change       |
+| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------ | -------------------- |
+| Server container                | Docker `json-file` logs on the host         | until rotated out, no day limit                                | 2 × 5 MB                                                      | `logging:` in `docker-compose.example.yml` | operator of the host |
+| Server with the log collector   | additionally VictoriaLogs, volume `logs`    | `MALVA_LOG_RETENTION`, default in `docker-compose.example.yml` | `MALVA_LOG_MAX_DISK`, default in `docker-compose.example.yml` | `.env` next to the Compose file            | operator of the host |
+| Launcher (release archive)      | none: terminal output only, nothing on disk | while the terminal is open                                     | none stored                                                   | —                                          | maintainer, by PR    |
+| Dev server (`pnpm start:local`) | none: terminal output through `pino-pretty` | while the terminal is open                                     | none stored                                                   | `packages/backend/package.json`            | maintainer, by PR    |
 
 ## Retention reasoning
 
-Docker's rotation limits size, not age. That is accepted for now because the logs hold no user names,
-no request bodies and no transaction data (see below). A limit in days needs a log store or a cleanup
-on the host; decide it together with the log consumer.
+30 days are long enough to look into a problem that is reported weeks later. The logs hold no user
+names, no request bodies and no transaction data (see below). The store deletes by age and by size,
+whichever comes first, in whole days; a single very busy day can exceed the cap. Docker's own files
+are limited by size only, so with little traffic they can hold lines older than the retention. They
+are kept small for that reason.
 
 ## Level and redaction
 
@@ -36,4 +38,14 @@ on the host; decide it together with the log consumer.
 
 ## Log consumer
 
-None. Logs only go to stdout plus the size cap. Choosing one starts with the `log-consumer` skill.
+Optional, off by default (Compose profile `logs`). Decided with the user on 2026-12-23: Fluent Bit
+(`fluent-bit` skill) and VictoriaLogs (`victorialogs`, `victorialogs-query` skills), defined in
+`docker-compose.example.yml` and `docker/logs/fluent-bit.yaml`.
+
+- No UI and no published port. The store has no login: only the internal network may reach it, never
+  the network shared with the proxy.
+- Host access: `/var/lib/docker/containers` read-only, agreed with the user. No Docker socket.
+- Only containers tagged `<compose project>/...` are collected, and only the app has the tag. Never tag
+  the database: PostgreSQL quotes row values in its messages.
+- Find a request: `scripts/find-trace.sh <trace id> [period]`. For other queries, run `curl` in the
+  store's network the way that script does.

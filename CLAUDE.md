@@ -23,7 +23,7 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Project structure, data model, package boundaries                         | `docs/architecture.md`                                                 |
 | Data sources, demo data, launcher, release packaging                      | `docs/architecture.md`                                                 |
 | Backend routes, repositories, the DB client                               | `docs/architecture.md`                                                 |
-| Forward-auth contract, `ALLOWED_USERS`, the demo compose                  | `docs/architecture.md#authentication`                                  |
+| Forward-auth contract, `ALLOWED_USERS`, `docker-compose.example.yml`      | `docs/architecture.md#authentication`                                  |
 | Build commands, local dev, environment setup                              | `web-toolchain` skill                                                  |
 | Dependencies, `pnpm-workspace.yaml`, lockfile, pnpm version               | `pnpm` skill                                                           |
 | Layout, flexbox, responsive design, CSS conventions                       | `frontend` skill                                                       |

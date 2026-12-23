@@ -1,0 +1,194 @@
+# Example deployment of Malva for a server: login, app, database and an optional log collector.
+#
+#   browser -> caddy -> malva            caddy is the only way in; malva publishes no port
+#                 \-> oauth2-proxy -> your identity provider (OpenID Connect)
+#
+# Copy this file and the folders docker/auth/ and docker/logs/ (keep the paths), and put these values
+# in an `.env` file next to it (never commit it):
+#
+#   MALVA_VERSION=<version>              release of ghcr.io/lkleen/malva
+#   MALVA_DB_PASSWORD=...                openssl rand -hex 24
+#   MALVA_PROXY_SECRET=...               openssl rand -hex 32
+#   MALVA_COOKIE_SECRET=...              openssl rand -hex 16
+#   MALVA_SERVER_KEY=...                 openssl rand -base64 32; keep a copy, see README.md
+#
+#                                        Demo login                      Your identity provider
+#   MALVA_URL=                           http://malva.localhost:8080     https://malva.example.com
+#   MALVA_COOKIE_SECURE=                 false                           true
+#   MALVA_ALLOWED_USERS=                 demo@example.com                emails, comma-separated
+#   MALVA_OIDC_ISSUER_URL=               http://auth.localhost:5556/dex  its issuer URL
+#   MALVA_OIDC_CLIENT_ID=                malva                           from your registration
+#   MALVA_OIDC_CLIENT_SECRET=            openssl rand -hex 32            from your registration
+#
+# Try it with the demo login:            docker compose -f docker-compose.example.yml --profile demo-idp up -d
+#   Open http://malva.localhost:8080 and sign in as demo@example.com, password "password".
+#
+# With your identity provider (Authentik, Keycloak, Entra ID, ...): register Malva there as a
+# confidential OpenID Connect client with the redirect URL <MALVA_URL>/oauth2/callback, use the right
+# column, change the ports of `caddy`, and leave the profile out:
+#                                        docker compose -f docker-compose.example.yml up -d
+#
+# With the log collector: add `--profile logs`. Optional values: MALVA_LOG_RETENTION (30d) and
+# MALVA_LOG_MAX_DISK (100MB).
+name: malva-server
+
+services:
+  # Ends TLS, lets only signed-in users through and tells Malva who they are.
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    environment:
+      MALVA_URL: ${MALVA_URL:?set MALVA_URL}
+      MALVA_PROXY_SECRET: ${MALVA_PROXY_SECRET:?set MALVA_PROXY_SECRET}
+    volumes:
+      - ./docker/auth/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data # certificates
+    ports:
+      - '127.0.0.1:8080:8080' # with an https address instead: '80:80' and '443:443'
+    depends_on: [malva, oauth2-proxy]
+    networks: [proxy]
+    logging: &limited-logs
+      driver: json-file
+      options:
+        max-size: '5m'
+        max-file: '2'
+
+  # Signs users in at the identity provider and keeps their session in a cookie. Everyone who can
+  # sign in there passes; MALVA_ALLOWED_USERS decides who may use Malva.
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+    restart: unless-stopped # also until the identity provider answers
+    environment:
+      OAUTH2_PROXY_PROVIDER: oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: ${MALVA_OIDC_ISSUER_URL:?set MALVA_OIDC_ISSUER_URL}
+      OAUTH2_PROXY_CLIENT_ID: ${MALVA_OIDC_CLIENT_ID:?set MALVA_OIDC_CLIENT_ID}
+      OAUTH2_PROXY_CLIENT_SECRET: ${MALVA_OIDC_CLIENT_SECRET:?set MALVA_OIDC_CLIENT_SECRET}
+      OAUTH2_PROXY_REDIRECT_URL: ${MALVA_URL:?set MALVA_URL}/oauth2/callback
+      OAUTH2_PROXY_COOKIE_SECRET: ${MALVA_COOKIE_SECRET:?set MALVA_COOKIE_SECRET}
+      OAUTH2_PROXY_COOKIE_SECURE: ${MALVA_COOKIE_SECURE:?set MALVA_COOKIE_SECURE}
+      OAUTH2_PROXY_EMAIL_DOMAINS: '*'
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: 'true'
+      OAUTH2_PROXY_SET_XAUTHREQUEST: 'true'
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_APPROVAL_PROMPT: auto # no consent page at every sign-in
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+    networks: [proxy]
+    logging: *limited-logs
+
+  # DEMO identity provider with a public password (profile `demo-idp`). Leave it out for real use.
+  dex:
+    image: ghcr.io/dexidp/dex:v2.46.1
+    profiles: [demo-idp]
+    restart: unless-stopped
+    command: ['dex', 'serve', '/etc/dex/malva.yaml']
+    environment:
+      MALVA_URL: ${MALVA_URL:?set MALVA_URL}
+      MALVA_OIDC_ISSUER_URL: ${MALVA_OIDC_ISSUER_URL:?set MALVA_OIDC_ISSUER_URL}
+      MALVA_OIDC_CLIENT_ID: ${MALVA_OIDC_CLIENT_ID:?set MALVA_OIDC_CLIENT_ID}
+      MALVA_OIDC_CLIENT_SECRET: ${MALVA_OIDC_CLIENT_SECRET:?set MALVA_OIDC_CLIENT_SECRET}
+    volumes:
+      - ./docker/auth/dex.yaml:/etc/dex/malva.yaml:ro
+    ports:
+      # The browser needs the sign-in page. This machine only.
+      - '127.0.0.1:5556:5556'
+    networks:
+      proxy:
+        # Browser and oauth2-proxy must reach the identity provider under the same address.
+        aliases: [auth.localhost]
+    logging: *limited-logs
+
+  malva:
+    image: ghcr.io/lkleen/malva:${MALVA_VERSION:?set MALVA_VERSION}
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE: postgres
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: malva_app
+      DB_USER: malva_app
+      DB_PASSWORD: ${MALVA_DB_PASSWORD:?set MALVA_DB_PASSWORD}
+      ALLOWED_DB_HOSTS: db
+      CREDENTIALS_KEY: ${MALVA_SERVER_KEY:?set MALVA_SERVER_KEY}
+      PORT: 3000
+      LOG_LEVEL: info
+      AUTH_HEADER_USER: X-Forwarded-User
+      ALLOWED_USERS: ${MALVA_ALLOWED_USERS:?set MALVA_ALLOWED_USERS}
+      INTERNAL_PROXY_SECRET: ${MALVA_PROXY_SECRET:?set MALVA_PROXY_SECRET}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [proxy, internal]
+    # No `ports:`, on purpose: only `caddy` may be reachable from outside.
+    logging:
+      driver: json-file # the log collector reads these files
+      options:
+        max-size: '5m'
+        max-file: '2'
+        # Only containers with this tag are collected.
+        tag: '${COMPOSE_PROJECT_NAME}/{{.Name}}'
+
+  # Holds the app database; the users' own databases can live here too (README.md, "A database per
+  # user"). Not tagged for the log collector: PostgreSQL quotes row values in its messages.
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: malva_app
+      POSTGRES_USER: malva_app
+      POSTGRES_PASSWORD: ${MALVA_DB_PASSWORD:?set MALVA_DB_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U malva_app']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+    logging: *limited-logs
+
+  # Optional log collector (profile `logs`): the two services below.
+  #
+  # Stores the logs. It has no login, so it publishes no port and stays on the internal network;
+  # search it with scripts/find-trace.sh.
+  victorialogs:
+    image: victoriametrics/victoria-logs:v1.56.0
+    profiles: [logs]
+    restart: unless-stopped
+    command:
+      - -storageDataPath=/vlogs
+      # Whatever is reached first deletes the oldest days.
+      - -retentionPeriod=${MALVA_LOG_RETENTION:-30d}
+      - -retention.maxDiskSpaceUsageBytes=${MALVA_LOG_MAX_DISK:-100MB}
+    volumes:
+      - logs:/vlogs
+    networks: [internal]
+    logging: *limited-logs
+
+  # Reads Docker's log files, without access to the Docker socket. The mounted folder holds the
+  # files of every container on the host; the config keeps only those with this project's tag.
+  fluent-bit:
+    image: cr.fluentbit.io/fluent/fluent-bit:5.2.2
+    profiles: [logs]
+    restart: unless-stopped
+    command: ['-c', '/fluent-bit/etc/fluent-bit.yaml']
+    environment:
+      LOG_TAG_PREFIX: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./docker/logs/fluent-bit.yaml:/fluent-bit/etc/fluent-bit.yaml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - fluent-bit-state:/fluent-bit/state
+    networks: [internal]
+    # No tag: collecting its own messages would feed them back to it.
+    logging: *limited-logs
+
+networks:
+  # The way in. The database and the logs are not on it.
+  proxy:
+  internal:
+
+volumes:
+  caddy:
+  db:
+  logs:
+  fluent-bit-state:
