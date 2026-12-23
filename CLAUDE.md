@@ -68,6 +68,15 @@ version bump. Raise it, never do it silently.
 
 In addition to `@../claude-config/checklist.md`:
 
+- **Work directly on `main`, no pull requests.** Don't create feature branches or PRs in this project.
+- **Finish and push before starting something new.** When a task is done and all checks pass, commit
+  it and push it to `main` without asking (this overrides the "never automatically commit or push"
+  rule in `checklist.md`, for this repository only). Then watch CI.
+- **A new task while another is unfinished is probably a mistake.** The user works in several
+  sessions on different projects and sometimes writes in the wrong one. When a request would start
+  something new while work here is unfinished or not pushed, don't start it: say what is still in
+  progress and ask whether the request was meant for this session. Questions about the current task
+  and corrections to it are not new tasks.
 - **GitHub account.** Several GitHub accounts are signed in on this machine and the active one
   changes regularly. This project belongs to the account `lkleen`: when a push or `gh` call fails
   with a 403 (or runs as another account), run `gh auth switch --user lkleen` and retry.
