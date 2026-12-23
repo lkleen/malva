@@ -77,6 +77,9 @@ In addition to `@../claude-config/checklist.md`:
   something new while work here is unfinished or not pushed, don't start it: say what is still in
   progress and ask whether the request was meant for this session. Questions about the current task
   and corrections to it are not new tasks.
+- **Test with `pnpm start:local` by default** (frontend on http://localhost:4200), including tests by the
+  user such as a bank sync. The home server and the launcher come later, only when the test is about
+  them.
 - **GitHub account.** Several GitHub accounts are signed in on this machine and the active one
   changes regularly. This project belongs to the account `lkleen`: when a push or `gh` call fails
   with a 403 (or runs as another account), run `gh auth switch --user lkleen` and retry.
