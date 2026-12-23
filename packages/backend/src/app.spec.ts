@@ -9,6 +9,7 @@ import type { Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { createApp } from './app';
+import type { BankServices } from './bank-connections/create-bank-services';
 import type { DemoConfig } from './config/config';
 import { CredentialCrypto } from './db/credential-crypto';
 import type { Db } from './db/database';
@@ -93,6 +94,8 @@ beforeEach(async () => {
   const app: Express = createApp({
     config,
     publicDir,
+    // Demo data: these requests end before a bank service is used.
+    bankServices: {} as BankServices,
     dataSource: {
       repositories: createRepositories({} as AppUserRepository),
       databases: {

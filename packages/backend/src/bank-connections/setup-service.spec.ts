@@ -244,6 +244,7 @@ describe('SetupService', () => {
     expect(await waitForStep(harness, 'failed')).toEqual({
       step: 'failed',
       error: 'pin-rejected',
+      trace_id: null,
     });
     // A new start replaces the failed setup.
     expect(await harness.run(() => harness.setup.start(USER, START))).toEqual({

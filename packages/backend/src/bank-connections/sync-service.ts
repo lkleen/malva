@@ -481,19 +481,25 @@ export class SyncService {
     let status: SyncRunStatus = 'failed';
     let errorCode = 'internal';
     let pause: BankConnectionPauseReason | null = null;
+    let bankCodes: readonly number[] = [];
     if (error instanceof TanRequiredError) {
       status = 'tan-required';
       errorCode = 'tan-required';
       pause = 'tan-required';
     } else if (error instanceof FintsError) {
       errorCode = error.code;
-      if (error.code === 'pin-rejected') pause = 'pin-rejected';
+      bankCodes = error.bankCodes;
+      // Repeating a rejected login could make the bank lock it.
+      if (error.code === 'pin-rejected' || error.code === 'login-rejected') pause = 'pin-rejected';
     }
     if (errorCode === 'internal') {
-      getLogger().error({ runId: context.runId, err: error }, 'A sync run failed');
+      getLogger().error({ runId: context.runId, connectionId, err: error }, 'A sync run failed');
     } else {
       // Only the code: a bank's message may quote personal data.
-      getLogger().warn({ runId: context.runId, code: errorCode }, 'A sync run did not succeed');
+      getLogger().warn(
+        { runId: context.runId, connectionId, code: errorCode, bankCodes },
+        'A sync run did not succeed',
+      );
     }
     if (pause !== null) await this.deps.bankConnections.setPaused(connectionId, pause);
     await this.deps.syncRuns.finish(context.runId, { status, newCount: 0, errorCode });

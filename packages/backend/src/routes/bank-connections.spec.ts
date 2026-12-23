@@ -242,6 +242,7 @@ describe('setup', () => {
     expect(await until(setupState, stepOf('failed'))).toEqual({
       step: 'failed',
       error: 'bank-unreachable',
+      trace_id: null,
     });
   });
 

@@ -131,6 +131,7 @@ export type FintsErrorCode = Extract<
   | 'login-rejected'
   | 'bank-refused'
   | 'bank-unreachable'
+  | 'unreadable-answer'
   | 'unsupported-tan-method'
   | 'tan-expired'
   | 'fints-unavailable'
@@ -141,6 +142,8 @@ export class FintsError extends Error {
   constructor(
     readonly code: FintsErrorCode,
     message: string,
+    /** The bank's numeric return codes; safe to log, unlike their texts. */
+    readonly bankCodes: readonly number[] = [],
   ) {
     super(message);
     this.name = 'FintsError';

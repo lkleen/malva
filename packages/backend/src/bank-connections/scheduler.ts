@@ -101,9 +101,11 @@ export class SyncScheduler {
   tick(): Promise<void> {
     if (this.inFlight !== null) return this.inFlight;
     // Not a request, so a tick gets a trace id of its own.
-    const tick: Promise<void> = runWithTrace(newTraceId(), () => this.runDue()).finally((): void => {
-      this.inFlight = null;
-    });
+    const tick: Promise<void> = runWithTrace(newTraceId(), () => this.runDue()).finally(
+      (): void => {
+        this.inFlight = null;
+      },
+    );
     this.inFlight = tick;
     return tick;
   }
@@ -145,10 +147,7 @@ export class SyncScheduler {
             'Scheduled sync skipped',
           );
         } else {
-          getLogger().error(
-            { connectionId: connection.id, err: error },
-            'A scheduled sync failed',
-          );
+          getLogger().error({ connectionId: connection.id, err: error }, 'A scheduled sync failed');
         }
       }
     }

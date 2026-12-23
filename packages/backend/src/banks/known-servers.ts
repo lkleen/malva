@@ -13,5 +13,12 @@ export interface KnownBankServer {
  * office and the address from the bank's FinTS documentation (it must be `https://`).
  */
 export const KNOWN_BANK_SERVERS: readonly KnownBankServer[] = [
+  { bank_code: '20041111', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041133', server_url: 'https://fints.comdirect.de/fints' },
   { bank_code: '20041144', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041155', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041166', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041177', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041188', server_url: 'https://fints.comdirect.de/fints' },
+  { bank_code: '20041199', server_url: 'https://fints.comdirect.de/fints' },
 ];

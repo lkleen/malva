@@ -171,7 +171,7 @@ describe('AccountsComponent', () => {
       );
 
       expect(el.querySelector('.account-group__notice')?.textContent).toContain(
-        'The bank rejected the PIN',
+        'The bank rejected the login',
       );
       expect(el.querySelector('.account-group__chip--paused')).not.toBeNull();
     });

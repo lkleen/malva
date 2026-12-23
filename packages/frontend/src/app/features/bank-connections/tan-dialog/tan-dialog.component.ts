@@ -17,6 +17,7 @@ import type {
   TanChallenge,
 } from '@malva/shared/contracts/bank-connections';
 import { TranslationService } from '../../../core/services/translation.service';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import { bankConnectionFailureOf, type BankConnectionFailure } from '../bank-connection-errors';
 import { BankConnectionsService } from '../bank-connections.service';
@@ -47,7 +48,7 @@ type TanDialogPhase = 'pin' | 'starting' | 'challenge' | 'waiting' | 'ended';
   styleUrl: './tan-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
-  imports: [TanChallengeComponent],
+  imports: [TanChallengeComponent, TraceIdComponent],
 })
 export class TanDialogComponent {
   protected readonly i18n = inject(TranslationService);

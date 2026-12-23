@@ -206,6 +206,19 @@ describe('SyncService', () => {
     ).toBeNull();
   });
 
+  it('pauses when the bank rejects the login, so it is not repeated until it is locked', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ failures: { getStatements: 'login-rejected' } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+
+    expect(
+      (await harness.run(() => harness.bankConnections.get(connectionId)))?.paused_reason,
+    ).toBe('pin-rejected');
+  });
+
   it('needs a PIN when none is stored, refuses unknown connections and demo mode', async () => {
     const harness: Harness = await createHarness(bankScript());
     const { connectionId } = await seedConnection(harness, { pin: false });

@@ -98,7 +98,7 @@
     }
     @if (pinFailure(); as problem) {
       <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}
+        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
       </p>
     } @else if (pinMessage(); as message) {
       <p class="app-form__notice app-form__notice--ok" role="status">{{ i18n.t(message) }}</p>
@@ -171,7 +171,7 @@
     </fieldset>
     @if (settingsFailure(); as problem) {
       <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}
+        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
       </p>
     } @else if (saved()) {
       <p class="app-form__notice app-form__notice--ok" role="status">
@@ -241,7 +241,7 @@
     }
     @if (linksFailure(); as problem) {
       <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}
+        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
       </p>
     }
   </section>
@@ -298,7 +298,7 @@
     <p class="app-dialog__hint">{{ i18n.t('bankConnections.remove.explanation') }}</p>
     @if (removeFailure(); as problem) {
       <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}
+        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
       </p>
     }
     <div class="connection-settings__actions">

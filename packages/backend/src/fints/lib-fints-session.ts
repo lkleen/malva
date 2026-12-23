@@ -19,6 +19,8 @@ import type { BankAccountKind, TanMethodOption } from '@malva/shared/contracts/b
 import { roundToCents } from '../import/hibiscus-mapping';
 import type { StatementBalance, StatementEntry } from '../statements/statement';
 import { FintsError } from './fints-session';
+import { runLibraryCall } from './library-console';
+import type { LibraryOutcome } from './library-console';
 import type {
   ChallengeImage,
   FintsAccountRef,
@@ -58,8 +60,12 @@ const TAN_MEDIA_REQUIRED = 2;
 /** The business transaction whose BPD parameters (HITANS) describe the TAN methods. */
 const TAN_TRANSACTION = 'HKTAN';
 
-/** Bank return codes for a wrong PIN ("PIN falsch", "Anmeldename oder PIN falsch"). */
-const PIN_REJECTED_CODES: ReadonlySet<number> = new Set([9931, 9942]);
+/**
+ * Bank return codes for a wrong PIN ("PIN falsch", "Signatur falsch"). Together with the next list
+ * they cover the codes hbci4java reads as a failed login (9340, 9930, 9931, 9942). An unknown one
+ * would let scheduled syncs repeat a wrong PIN until the bank locks the login.
+ */
+const PIN_REJECTED_CODES: ReadonlySet<number> = new Set([9340, 9931, 9942]);
 /** Bank return codes for an unknown or locked login ("Zugang gesperrt", "Kunde unbekannt"). */
 const LOGIN_REJECTED_CODES: ReadonlySet<number> = new Set([3938, 9930, 9938]);
 
@@ -208,7 +214,8 @@ function findBankAccount(info: BankingInformation, ref: FintsAccountRef): BankAc
     throw new FintsError('bank-refused', `The bank no longer lists account ${accountKey(ref)}`);
   }
   if (matches.length > 1) {
-    throw new Error(`The bank lists account ${accountKey(ref)} ${matches.length} times`);
+    // No account number in here: this error reaches the log with its message.
+    throw new Error(`The bank lists an account ${matches.length} times`);
   }
   return matches[0];
 }
@@ -492,7 +499,7 @@ class LibFintsSession implements FintsSession {
     const account: BankAccount = findBankAccount(client.config.bankingInformation, request.account);
     const source: StatementSource | null = statementSource(client, account);
     if (source === null) {
-      throw new Error(`The bank offers no statements for account ${accountKey(request.account)}`);
+      throw new Error('The bank offers no statements for a linked account');
     }
     const from: Date | undefined = request.from === null ? undefined : toFintsDate(request.from);
     const to: Date = toFintsDate(request.to);
@@ -675,20 +682,28 @@ class LibFintsSession implements FintsSession {
     this.params.prompt.settled();
     if (!response.success) {
       const message = `The bank refused ${calls.subject}: ${describeAnswers(response.bankAnswers)}`;
-      throw new FintsError(refusalCode(response.bankAnswers), this.redact(message, tans));
+      throw new FintsError(
+        refusalCode(response.bankAnswers),
+        this.redact(message, tans),
+        response.bankAnswers.map((answer: BankAnswer): number => answer.code),
+      );
     }
     return response;
   }
 
-  /** One bank call; a network failure becomes `bank-unreachable`, anything else propagates. */
+  /**
+   * One bank call; a network failure becomes `bank-unreachable`, an answer the library could not
+   * read `unreadable-answer`, anything else propagates.
+   */
   private async call<T>(request: () => Promise<T>, tans: readonly string[]): Promise<T> {
-    try {
-      return await request();
-    } catch (error: unknown) {
-      const unreachable: string | null = unreachableMessage(error);
-      if (unreachable === null) throw error;
-      throw new FintsError('bank-unreachable', this.redact(unreachable, tans));
+    const outcome: LibraryOutcome<T> = await runLibraryCall(request);
+    if (outcome.complained) {
+      throw new FintsError('unreadable-answer', "The bank's answer could not be read");
     }
+    if (outcome.status === 'returned') return outcome.value;
+    const unreachable: string | null = unreachableMessage(outcome.error);
+    if (unreachable === null) throw outcome.error;
+    throw new FintsError('bank-unreachable', this.redact(unreachable, tans));
   }
 
   private redact(message: string, tans: readonly string[]): string {

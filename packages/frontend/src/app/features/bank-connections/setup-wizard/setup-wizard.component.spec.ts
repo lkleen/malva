@@ -235,16 +235,17 @@ describe('SetupWizardComponent', () => {
     await settle(SETUP_POLL_MS);
     httpMock
       .expectOne('/api/bank-connections/setup')
-      .flush({ step: 'failed', error: 'pin-rejected' });
+      .flush({ step: 'failed', error: 'pin-rejected', trace_id: 'a'.repeat(32) });
     await settle();
 
     expect(currentStep()).toContain('Login');
     expect(query('[role="alert"]').textContent).toContain('The bank rejected the PIN');
+    expect(query('[role="alert"]').textContent).toContain('a'.repeat(32));
     expect(query<HTMLInputElement>('#setup-wizard-login-name').value).toBe('jane');
   });
 
   it('explains an unsupported TAN method', async () => {
-    await reach({ step: 'failed', error: 'unsupported-tan-method' });
+    await reach({ step: 'failed', error: 'unsupported-tan-method', trace_id: null });
 
     expect(currentStep()).toContain('Login');
     expect(query('[role="alert"]').textContent).toContain('Malva cannot use this TAN method');

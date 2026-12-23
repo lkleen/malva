@@ -29,6 +29,7 @@ import { ApiService } from '../../../core/services/api.service';
 import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import {
   AccountLinksComponent,
@@ -84,7 +85,7 @@ function settingsOf(connection: BankConnection): BankConnectionSettings {
   styleUrl: './connection-settings.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
-  imports: [AccountLinksComponent, DatePipe],
+  imports: [AccountLinksComponent, DatePipe, TraceIdComponent],
 })
 export class ConnectionSettingsComponent {
   protected readonly i18n = inject(TranslationService);
@@ -444,6 +445,7 @@ export class ConnectionSettingsComponent {
           this.settingsFailure.set({
             code: null,
             key: 'bankConnections.settings.conflictReloaded',
+            traceId: null,
           });
         },
         error: (cause: unknown): void => this.settingsFailure.set(bankConnectionFailureOf(cause)),

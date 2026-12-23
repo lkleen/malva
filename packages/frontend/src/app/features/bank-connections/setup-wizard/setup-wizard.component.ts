@@ -43,6 +43,7 @@ import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
+import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import {
   AccountLinksComponent,
@@ -122,7 +123,7 @@ export function needsPolling(state: BankConnectionSetupState): boolean {
   styleUrl: './setup-wizard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: APP_DIALOG_CLASS },
-  imports: [AccountLinksComponent, TanChallengeComponent],
+  imports: [AccountLinksComponent, TanChallengeComponent, TraceIdComponent],
 })
 export class SetupWizardComponent {
   protected readonly i18n = inject(TranslationService);
@@ -457,7 +458,7 @@ export class SetupWizardComponent {
   private apply(state: BankConnectionSetupState): void {
     this.state.set(state);
     if (state.step === 'failed') {
-      this.fail(bankConnectionFailureOfCode(state.error));
+      this.fail(bankConnectionFailureOfCode(state.error, state.trace_id));
       return;
     }
     if (state.step === 'tan-method' && this.tanMethodId() === null) {

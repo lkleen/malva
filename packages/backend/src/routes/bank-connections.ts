@@ -66,6 +66,8 @@ const STATUS_OF: Readonly<Record<BankConnectionErrorCode, number>> = {
   'unsupported-tan-method': 422,
   'tan-expired': 422,
   'bank-unreachable': 502,
+  'unreadable-answer': 502,
+  internal: 500,
   'fints-unavailable': 503,
 };
 

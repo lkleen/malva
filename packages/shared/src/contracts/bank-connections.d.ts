@@ -183,7 +183,8 @@ export type BankConnectionSetupState =
   | { step: 'tan-method'; tan_methods: readonly TanMethodOption[] }
   | { step: 'tan'; challenge: TanChallenge }
   | { step: 'accounts'; accounts: readonly BankAccountProposal[] }
-  | { step: 'failed'; error: BankConnectionErrorCode };
+  /** `trace_id`: of the request whose dialog failed, not of the poll that reports it. */
+  | { step: 'failed'; error: BankConnectionErrorCode; trace_id: string | null };
 
 /** How far back the first sync goes. */
 export type FirstSyncDepth = 'all' | 'since-last-transaction';
@@ -243,7 +244,9 @@ export interface ConnectionSyncState {
  * `pin-required`: "Sync now" without a stored PIN; `pin-rejected` / `login-rejected`: the bank
  * refused the PIN or user ID; `bank-refused`: any other bank refusal; `bank-unreachable`: no
  * answer from the server URL; `unsupported-tan-method`: e.g. chipTAN flicker; `tan-expired`: a TAN
- * was not answered in time; `fints-unavailable`: this build has no FinTS product ID; `invalid`: the request body or a link list is not valid.
+ * was not answered in time; `fints-unavailable`: this build has no
+ * FinTS product ID; `invalid`: the request body or a link list is not valid; `unreadable-answer`:
+ * Malva could not read what the bank sent; `internal`: an unexpected error in Malva.
  */
 export type BankConnectionErrorCode =
   | 'demo-mode'
@@ -258,10 +261,12 @@ export type BankConnectionErrorCode =
   | 'login-rejected'
   | 'bank-refused'
   | 'bank-unreachable'
+  | 'unreadable-answer'
   | 'unsupported-tan-method'
   | 'tan-expired'
   | 'fints-unavailable'
-  | 'invalid';
+  | 'invalid'
+  | 'internal';
 
 export interface BankConnectionError {
   error: BankConnectionErrorCode;

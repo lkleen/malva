@@ -96,7 +96,9 @@
               }
             </p>
             @if (syncFailures().get(connection.id); as failure) {
-              <p class="status-text status-text--error" role="alert">{{ i18n.t(failure.key) }}</p>
+              <p class="status-text status-text--error" role="alert">
+                {{ i18n.t(failure.key) }}<app-trace-id [traceId]="failure.traceId" />
+              </p>
             }
             @if (connection.paused_reason; as reason) {
               <div class="account-group__notice">

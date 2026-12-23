@@ -17,7 +17,9 @@
 
 <div class="app-dialog__body app-form">
   @if (failure(); as problem) {
-    <p class="app-form__notice app-form__notice--danger" role="alert">{{ i18n.t(problem.key) }}</p>
+    <p class="app-form__notice app-form__notice--danger" role="alert">
+      {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+    </p>
   }
   @switch (phase()) {
     @case ('pin') {

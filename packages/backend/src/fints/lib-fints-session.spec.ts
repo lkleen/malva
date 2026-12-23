@@ -503,6 +503,35 @@ describe('bank refusals', () => {
     expect(error.message).not.toContain(PIN);
   });
 
+  it('reads code 9340 as a wrong PIN and keeps the codes for the log', async () => {
+    const error: FintsError = await refusal(
+      Promise.resolve(
+        refused([
+          { code: 9050, text: 'Teilweise fehlerhaft' },
+          { code: 9340, text: 'Signatur falsch' },
+        ]),
+      ),
+    );
+
+    expect(error.code).toBe('pin-rejected');
+    expect(error.bankCodes).toEqual([9050, 9340]);
+  });
+
+  it('fails when the library complained about an answer it returned as empty', async () => {
+    fake.state.setup = (client: FakeClient): void => {
+      client.synchronize.mockImplementation(async (): Promise<ClientResponse> => {
+        // eslint-disable-next-line no-console -- what lib-fints does with an unreadable statement
+        console.warn('CAMT parsing failed:', 'canary');
+        return ok({});
+      });
+    };
+    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const error: FintsError = await rejection(session.synchronize());
+
+    expect(error.code).toBe('unreadable-answer');
+    expect(error.message).not.toContain('canary');
+  });
+
   it('maps a locked login', async () => {
     const error: FintsError = await refusal(
       Promise.resolve(refused([{ code: 9938, text: 'Zugang gesperrt' }])),

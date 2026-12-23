@@ -489,6 +489,9 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   HKSAL. It calls only the synchronize, TAN, balance and statement methods of the client;
   `lib-fints-session.spec.ts` fails the build when the file names any other client method.
   `fints/fake-bank.ts` is the spec double, never behind a runtime flag.
+- `fints/library-console.ts` — `lib-fints` reports an answer it cannot read only on the console and
+  then returns an empty list, or prints the bank's whole answer. Every library call runs through
+  `runLibraryCall`, which prints nothing and turns such a complaint into `unreadable-answer`.
 - `fints/pending-tan-registry.ts` — open TAN challenges, keyed per setup or run. TANs and photoTAN
   images live in memory only. A challenge times out after 15 minutes; a decoupled one is polled
   by the session after the bank's delay, and an answer makes it ask at once.
@@ -500,12 +503,15 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   booked transaction: all the bank has) and stored through `statement-merge.ts` in one
   transaction under the same table lock as the CAMT upload, so the two cannot interleave. A run
   is a `sync_runs` row; the last 50 per connection are kept. A TAN request in a scheduled run
-  pauses the connection (`paused_reason` `tan-required`); a rejected PIN pauses it with
-  `pin-rejected`. A manual run lifts a pause.
+  pauses the connection (`paused_reason` `tan-required`); a rejected PIN or login pauses it
+  with `pin-rejected`, so a scheduled run never repeats it until the bank locks the login. A manual run lifts a pause.
 - `bank-connections/scheduler.ts` — a 1-minute tick. A connection is due when its interval has
   passed since the last successful sync (any trigger). It skips connections with the interval
   `off`, paused ones and ones without a stored PIN, runs at most 4 scheduled runs per rolling 24
   hours and does not retry within an hour. It does not start in demo mode or without a product ID.
+  Each tick has its own trace id.
+- **Failures** — logged with the code and the bank's numeric return codes, never its texts. A failed
+  setup carries the `trace_id` of the request whose dialog failed.
 - **PIN** — stored AES-256-GCM encrypted with `CREDENTIALS_KEY` (`db/credential-crypto.ts`), never
   returned by the API, never logged; a request body that is not valid JSON is rejected without
   logging it (`server.ts`), since it can carry a PIN. `local` mode uses a key the launcher keeps

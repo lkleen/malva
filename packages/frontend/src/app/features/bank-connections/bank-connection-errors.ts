@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import type { BankConnectionErrorCode } from '@malva/shared/contracts/bank-connections';
 import type { TranslationKey } from '../../core/models/translation.model';
+import { type RequestFailure, traceIdOf } from '../../core/utils/trace-id';
 
 /** The message of each error code; a `Record` so a new code cannot be forgotten here. */
 export const BANK_CONNECTION_ERROR_KEYS: Record<BankConnectionErrorCode, TranslationKey> = {
@@ -20,6 +21,8 @@ export const BANK_CONNECTION_ERROR_KEYS: Record<BankConnectionErrorCode, Transla
   'tan-expired': 'bankConnections.error.tanExpired',
   'fints-unavailable': 'bankConnections.error.fintsUnavailable',
   invalid: 'bankConnections.error.invalid',
+  'unreadable-answer': 'bankConnections.error.unreadableAnswer',
+  internal: 'bankConnections.error.failed',
 };
 
 /** Shown for a failure without a known code (network error, 500). */
@@ -42,7 +45,7 @@ export function bankConnectionErrorOf(failure: unknown): BankConnectionErrorCode
 }
 
 /** A failure the dialogs show: its code (`null` = unknown) and the message to show. */
-export interface BankConnectionFailure {
+export interface BankConnectionFailure extends RequestFailure {
   readonly code: BankConnectionErrorCode | null;
   readonly key: TranslationKey;
 }
@@ -52,10 +55,14 @@ export function bankConnectionFailureOf(failure: unknown): BankConnectionFailure
   return {
     code,
     key: code === null ? BANK_CONNECTION_FAILED_KEY : BANK_CONNECTION_ERROR_KEYS[code],
+    traceId: traceIdOf(failure),
   };
 }
 
-/** The failure for a code the server answered inside a state (e.g. a failed setup). */
-export function bankConnectionFailureOfCode(code: BankConnectionErrorCode): BankConnectionFailure {
-  return { code, key: BANK_CONNECTION_ERROR_KEYS[code] };
+/** The failure for a code the server answered inside a state (a failed setup). */
+export function bankConnectionFailureOfCode(
+  code: BankConnectionErrorCode,
+  traceId: string | null,
+): BankConnectionFailure {
+  return { code, key: BANK_CONNECTION_ERROR_KEYS[code], traceId };
 }

@@ -21,6 +21,7 @@ import type {
 } from '../fints/fints-session';
 import type { PendingTanRegistry, TanAnswerResult } from '../fints/pending-tan-registry';
 import { getLogger } from '../logging/logger';
+import { currentTraceId } from '../logging/trace-context';
 import type { AccountRepository } from '../repositories/account';
 import type { BankConnectionRepository } from '../repositories/bank-connection';
 import { applyLinks } from './account-links';
@@ -63,7 +64,11 @@ type SetupPhase =
       /** Matched against Malva's accounts when the dialog ended. */
       readonly proposals: readonly BankAccountProposal[];
     }
-  | { readonly step: 'failed'; readonly error: BankConnectionErrorCode };
+  | {
+      readonly step: 'failed';
+      readonly error: BankConnectionErrorCode;
+      readonly traceId: string | null;
+    };
 
 /** One user's setup, in memory only. */
 interface Setup {
@@ -85,7 +90,7 @@ function setupKey(user: string): string {
 function errorCodeOf(error: unknown): BankConnectionErrorCode {
   if (error instanceof FintsError) return error.code;
   if (error instanceof BankConnectionServiceError) return error.code;
-  return 'bank-refused';
+  return 'internal';
 }
 
 /**
@@ -345,9 +350,10 @@ export class SetupService {
           getLogger().error({ err: error }, 'A bank connection setup failed');
         } else {
           // Only the code: a bank's message may quote personal data.
-          getLogger().warn({ code }, 'A bank connection setup failed');
+          getLogger().warn({ code, bankCodes: error.bankCodes }, 'A bank connection setup failed');
         }
-        return { step: 'failed', error: code };
+        // The dialog runs in the context of the request that started it.
+        return { step: 'failed', error: code, traceId: currentTraceId() ?? null };
       })
       .then((phase: SetupPhase): void => {
         if (this.setups.get(setup.user) !== setup) return;
@@ -373,7 +379,7 @@ export class SetupService {
       case 'tan-method':
         return { step: 'tan-method', tan_methods: setup.tanMethods };
       case 'failed':
-        return { step: 'failed', error: phase.error };
+        return { step: 'failed', error: phase.error, trace_id: phase.traceId };
       case 'accounts':
         return { step: 'accounts', accounts: phase.proposals };
     }

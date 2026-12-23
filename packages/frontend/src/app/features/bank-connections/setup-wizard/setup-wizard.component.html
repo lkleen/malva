@@ -29,7 +29,9 @@
   </h3>
 
   @if (failure(); as problem) {
-    <p class="app-form__notice app-form__notice--danger" role="alert">{{ i18n.t(problem.key) }}</p>
+    <p class="app-form__notice app-form__notice--danger" role="alert">
+      {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+    </p>
   }
 
   @switch (step()) {

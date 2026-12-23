@@ -220,6 +220,14 @@ Deviations decided when PR 1 started (2026-12-20):
   (`forkJoin`); the service with polling comes with "Sync now" in PR 2. `fints/pin-crypto.ts` was
   not needed: the repository takes and returns `EncryptedSecret` from `db/credential-crypto.ts`.
 
+Changes when PR 2 was moved onto the current `main` (2026-12-23):
+
+- The services are built in `bank-connections/create-bank-services.ts`; all logging goes through
+  the pino logger, and error texts show the trace id.
+- New codes `unreadable-answer` (an answer `lib-fints` could not read used to look like "nothing
+  new") and `internal`. Return code 9340 counts as a wrong PIN, and a rejected login pauses the
+  connection too.
+
 Deviations decided when PR 2 started (2026-12-21):
 
 - `lib-fints` parses CAMT itself and hands out `Statement` objects, not the XML, so the session
