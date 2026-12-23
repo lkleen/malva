@@ -739,6 +739,31 @@ describe('getStatements', () => {
     expect(result.closingBalance).toEqual({ amount: -50, date: '2026-12-04' });
   });
 
+  it('fetches a card the bank lists twice', async () => {
+    fake.state.setup = (client: FakeClient): void => {
+      client.getCreditCardStatements.mockResolvedValue(ok({ statements: [] }));
+    };
+    const info: BankingInformation = infoWithAccounts();
+    const upd: NonNullable<BankingInformation['upd']> = {
+      version: 1,
+      usage: 0 as never,
+      bankAccounts: [CHECKING, CARD, { ...CARD }],
+    };
+    const session: FintsSession = factory({
+      login: login({ tanMethod: '902', bankingInformation: { ...info, upd } }),
+      prompt: fakePrompt(),
+    });
+
+    const result: FintsStatement = await session.getStatements({
+      account: { accountNumber: '4111', subaccount: null },
+      from: null,
+      to: '2026-12-05',
+    });
+
+    expect(result).toEqual({ entries: [], closingBalance: null });
+    expect(onlyClient().getCreditCardStatements).toHaveBeenCalledOnce();
+  });
+
   it('refuses an account the bank no longer lists', async () => {
     const session: FintsSession = sessionWith((): void => undefined);
 

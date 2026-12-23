@@ -205,19 +205,18 @@ function sameAccount(account: BankAccount, ref: FintsAccountRef): boolean {
   );
 }
 
-/** The bank's account object for a reference, as `lib-fints` wants it (unique by sub-account). */
+/**
+ * The bank's account object for a reference. A bank can list one account twice with the same number
+ * and sub-account (comdirect does so with credit cards): the first entry counts, as in lib-fints.
+ */
 function findBankAccount(info: BankingInformation, ref: FintsAccountRef): BankAccount {
-  const matches: BankAccount[] = (info.upd?.bankAccounts ?? []).filter((account: BankAccount) =>
+  const match: BankAccount | undefined = info.upd?.bankAccounts.find((account: BankAccount) =>
     sameAccount(account, ref),
   );
-  if (matches.length === 0) {
+  if (match === undefined) {
     throw new FintsError('bank-refused', `The bank no longer lists account ${accountKey(ref)}`);
   }
-  if (matches.length > 1) {
-    // No account number in here: this error reaches the log with its message.
-    throw new Error(`The bank lists an account ${matches.length} times`);
-  }
-  return matches[0];
+  return match;
 }
 
 /** `YYYY-MM-DD` from local date parts (MT940, CAMT and card entries are parsed as local dates). */
