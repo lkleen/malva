@@ -27,6 +27,7 @@
     "@fontsource/public-sans": "^5.3.0",
     "@fontsource/source-serif-4": "^5.3.1",
     "@primeuix/themes": "^3.0.1",
+    "dockview-angular": "8.11.1",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.8",
     "primeng": "^21.1.10",

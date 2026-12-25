@@ -557,6 +557,30 @@ Every page has the same frame:
   connections whenever a page opens, because automatic syncs run on the server. Demo data shows its
   badge instead. Hidden below 768 px.
 
+## Docked views
+
+`shared/docking/` lets a view arrange panels around a fixed main panel: dock, tab, split, float,
+maximise, hide a side. It wraps `dockview-angular` ([ADR 0005](adr/0005-dockable-desktop-layout-with-dockview.md));
+no code outside this folder touches dockview. No view uses it yet.
+
+- **A view describes itself** with a `DockingLayout` (storage key, main panel, side panels with id,
+  title key, component, side and size), passes it to `provideDocking(layout)` in its `providers`, and
+  puts `<app-panels-menu>` into its toolbar and `<app-docking-host>` into its body. Panels and toolbar
+  share the view's `DockingController`, e.g. `showPanel('details')`. Panels exchange data through the
+  shared stores, never with each other.
+- **The main panel** cannot be closed, moved or covered by a drop. Only the free packages of dockview
+  are used, so operation without a mouse is Malva's own: a menu on every panel, and splitters that take
+  the arrow keys.
+- **Saved layouts** (`LayoutPersistenceService`) live in the browser's `localStorage` under
+  `malva.layout.<view>`: panel ids and sizes, never account or transaction data. Nothing is saved while
+  a side is hidden or a panel maximised. A saved layout that does not fit the view any more is dropped
+  for the default. Panel ids are therefore stable; renaming one discards the layouts that contain it.
+- **Below 1024 px** (host narrower than 940 px) there is no docking: the main panel is shown, and the
+  Panels menu opens one side panel over it. The same happens when dockview's stylesheet cannot be loaded.
+- **Bundle.** The library is only part of the chunks of docked views. `dockview.css` is its own file
+  (`"inject": false` in `angular.json`), linked by `DockingStylesheet` when the first docked view opens.
+  The look is in `styles/_docking.scss`, which maps every `--dv-*` variable to a design token.
+
 ## Multi-user
 
 Several people can use one deployment. The only identity is the username the authenticating proxy

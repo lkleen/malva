@@ -1,0 +1,76 @@
+<div class="panel-actions">
+  @if (floating()) {
+    <button
+      type="button"
+      class="panel-actions__button"
+      [title]="i18n.t('docking.dockAgain')"
+      [attr.aria-label]="i18n.t('docking.dockAgain')"
+      (click)="dockAgain()"
+    >
+      <svg class="panel-actions__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3 4h18v16H3zM15 4v16" />
+      </svg>
+    </button>
+  } @else {
+    @let label = i18n.t(maximized() ? 'docking.restore' : 'docking.maximize');
+    <button
+      type="button"
+      class="panel-actions__button"
+      [title]="label"
+      [attr.aria-label]="label"
+      (click)="toggleMaximized()"
+    >
+      <svg class="panel-actions__icon" viewBox="0 0 24 24" aria-hidden="true">
+        @if (maximized()) {
+          <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+        } @else {
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+        }
+      </svg>
+    </button>
+  }
+  <button
+    type="button"
+    class="panel-actions__button"
+    [title]="i18n.t('docking.arrange', { title: title() })"
+    [attr.aria-label]="i18n.t('docking.arrange', { title: title() })"
+    [cdkMenuTriggerFor]="menu"
+    [cdkMenuPosition]="menuPositions"
+  >
+    <svg
+      class="panel-actions__icon panel-actions__icon--dots"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path d="M5 12h.01M12 12h.01M19 12h.01" />
+    </svg>
+  </button>
+</div>
+
+<ng-template #menu>
+  <div
+    class="docking-menu"
+    cdkMenu
+    [attr.aria-label]="i18n.t('docking.arrange', { title: title() })"
+  >
+    @for (option of sides; track option.side) {
+      <button
+        type="button"
+        class="docking-menu__item"
+        cdkMenuItem
+        (cdkMenuItemTriggered)="dock(option.side)"
+      >
+        {{ i18n.t(option.labelKey) }}
+      </button>
+    }
+    @if (!floating()) {
+      <button type="button" class="docking-menu__item" cdkMenuItem (cdkMenuItemTriggered)="float()">
+        {{ i18n.t('docking.float') }}
+      </button>
+    }
+    <div class="docking-menu__separator" role="separator"></div>
+    <button type="button" class="docking-menu__item" cdkMenuItem (cdkMenuItemTriggered)="close()">
+      {{ i18n.t('docking.closePlain') }}
+    </button>
+  </div>
+</ng-template>

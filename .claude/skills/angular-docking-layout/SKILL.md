@@ -111,8 +111,10 @@ export function createDefaultLayout(api: DockviewApi, titles: PanelTitles): void
   `main` if `details` is gone.
 - **`initialWidth` / `initialHeight` are only hints**, and every further `addPanel` redistributes the
   space. Apply the sizes again with `panel.api.setSize()` once all panels are in place.
-- **Add side panels with `renderer: 'always'`.** With the default, a panel's DOM is detached when it is
-  moved or its tab is hidden, and its scroll position is lost.
+- **Add every panel with `renderer: 'always'`, the main one too.** With the default, a panel's DOM is
+  detached when it is moved, its tab is hidden or the grid around it changes, and its scroll position is
+  lost. The content then lies in an overlay, so style the panel's own element (`panel.view.content.element`),
+  not the group, for a padding.
 - **A panel component that throws during creation makes `addPanel` throw**, which leaves the layout half
   built. Check a new panel's component in the browser, not only the layout function.
 - `api.width` / `api.height` of a freshly floated group can still be the 100×0 placeholder; read
@@ -195,9 +197,16 @@ the default. Inject the `Storage` through a token so tests can replace it.
    This is a deliberate exception to "never swallow exceptions": a broken saved layout must not make
    the view unusable, and the default is a known-good result.
 
+**Sizes after a restore.** With a theme `gap`, `fromJSON()` does not count the gaps (8.11.1): the side
+groups come back 1–2 px smaller each time, and that adds up. Set the sizes from the saved JSON again with
+`setSize()`, scaled to the current size of the view.
+
 **Save**
 
 - Save on `api.onDidLayoutChange`, debounced (about 300 ms), because a drag fires it continuously.
+- Serialise when the change is reported and store that string later. On the final flush dockview may be
+  disposed already. Compare with the layout at the start: change events arrive late, so the first one can
+  be about the default.
 - Start watching only after the layout is built, so the default is not stored as a user's choice.
 - The function that stops watching also flushes a pending save, so a change made just before closing
   the view is kept.
@@ -218,7 +227,8 @@ the default. Inject the `Storage` through a token so tests can replace it.
 - Load the structural stylesheet `dockview-angular/dist/styles/dockview.css` once. It has about 160 kB
   (mostly stock themes, 9 kB transferred), so when the initial bundle is tight, build it as its own file
   (`{ "input": …, "bundleName": "dockview", "inject": false }` in `angular.json`) and let the host add the
-  `<link>` and wait for it before it renders `<dv-dockview>`.
+  `<link>` and wait for it before it renders `<dv-dockview>`. Check `link.sheet.cssRules` on `load`: a
+  server with an SPA fallback answers a missing file with the app's page, which fires `load` too.
 - Map every `--dv-*` variable to a design token. The full list by role is in
   `references/theme-variables.md`. Look the token names up in the project; never write them from memory.
 - Tokens already change with light and dark mode, so the theme class needs no dark variant.
@@ -266,6 +276,8 @@ export class DetailsPanel implements DockingPanelContext {
 }
 ```
 
+- An `OnPush` component is not refreshed by these assignments. When it shows them (header actions:
+  `group`, `activePanel`, `location`), declare setters that write to signals.
 - These fields are set after construction and before the first change detection, so don't read them in
   the constructor or in field initialisers. Use `afterNextRender()` for work that needs the DOM.
 - Panels talk to the view through an injected signal store, never through a reference to another panel's
@@ -276,12 +288,21 @@ export class DetailsPanel implements DockingPanelContext {
 - **Never call `api.dispose()`.** The Angular component does it. The host cleans up only its own
   subscriptions, observers, pending frames and the persistence watcher.
 
+### Sizes after dragging
+
+A drop halves the group it lands next to, and a closed panel's space goes to any neighbour. To keep the
+sides stable, listen to `api.onDidMutateLayout` with `origin === 'user'` and re-apply the last known sizes.
+Remember them per side **and** group: a group dragged as a whole keeps its id, and its old width would be
+applied at the new side.
+
 ### Keyboard access
 
 Tabs are focusable and follow the arrow keys, but the free packages offer no keyboard docking, and the
 splitters (`.dv-sash`) cannot be focused. Give every side panel a menu with move left/right/bottom, float,
-maximise and close (`panel.api.moveTo()`, `addFloatingGroup()`), and offer resizing through
-`group.api.setSize()`.
+maximise and close (`panel.api.moveTo()`, `addFloatingGroup()`), and move the focus to the panel's tab
+afterwards. Make the splitters focusable separators and move them by dispatching the pointer events of a
+drag (`pointerdown` on the sash, `pointermove` and `pointerup` on the document), which keeps all of
+dockview's size rules.
 
 ## 10. Resizable split inside a panel
 

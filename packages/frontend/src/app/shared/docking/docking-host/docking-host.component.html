@@ -1,0 +1,52 @@
+@if (docked()) {
+  @if (styled()) {
+    <dv-dockview
+      class="docking-host__dock"
+      [components]="components"
+      [rightHeaderActionsComponent]="headerActions"
+      [theme]="theme"
+      floatingGroupBounds="boundedWithinViewport"
+      (ready)="onReady($event)"
+    />
+    @for (handle of handles(); track handle.side) {
+      <button
+        type="button"
+        class="docking-host__handle docking-host__handle--{{ handle.side }}"
+        [class.docking-host__handle--collapsed]="handle.collapsed"
+        [style.left.px]="handle.left"
+        [style.top.px]="handle.top"
+        [title]="handle.label"
+        [attr.aria-label]="handle.label"
+        [attr.aria-expanded]="!handle.collapsed"
+        (click)="docking.toggleSide(handle.side)"
+      >
+        <svg class="docking-host__handle-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+      </button>
+    }
+  }
+} @else if (docking.narrow()) {
+  @if (docking.narrowPanel(); as panel) {
+    <section class="docking-host__narrow" [attr.aria-label]="i18n.t(panel.titleKey)">
+      <header class="docking-host__narrow-header">
+        <button #back type="button" class="toolbar-control" (click)="backToMain(panel.id)">
+          {{ i18n.t('docking.back', { title: i18n.t(docking.layout.main.titleKey) }) }}
+        </button>
+        <h2 class="docking-host__narrow-title">{{ i18n.t(panel.titleKey) }}</h2>
+      </header>
+      <div class="docking-host__narrow-panel">
+        <ng-container [ngComponentOutlet]="panel.component" />
+      </div>
+    </section>
+  }
+  <!-- Kept while a panel covers it, so that it does not lose its place. -->
+  <div
+    #main
+    class="docking-host__narrow-main"
+    tabindex="-1"
+    [hidden]="docking.narrowPanel() !== null"
+  >
+    <ng-container [ngComponentOutlet]="docking.layout.main.component" />
+  </div>
+}

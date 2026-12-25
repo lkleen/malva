@@ -211,15 +211,29 @@ Notes:
 
 ### Phase D — Docking foundation
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-25 16:40
+- **Ended:** 2026-12-25 16:58
 
 - Install the dependency (exact version). `DockingHost`, `LayoutPersistenceService`, layout types,
   "Panels" menu, panel menu, collapse handles, maximise, reset, narrow mode.
 - Theme class checked in all six themes, light and dark, and with reduced motion.
 - Specs with a fake API and fake storage: default arrangement, corrupt or outdated layout, main panel
   missing or doubled, debounce, nothing saved while maximised or collapsed.
+
+Notes:
+
+- A view declares its panels as data (side, size, tab partner) instead of functions; one shared
+  function builds the default and reopens a closed panel, so both always agree.
+- `DockingController` holds the state and commands and is provided by the view, because the toolbar's
+  "Panels" menu lies outside the host.
+- Checked in the browser with a temporary view around the real transactions table: dragging, tabs,
+  floating, hiding, maximising, reload, broken layouts, keyboard, narrow window, missing stylesheet, all
+  themes in light and dark. Found and handled that way: dockview loses the gaps between groups on
+  every restore (the sides shrank by 1–2 px each time), and the main panel lost its scroll position when
+  the grid around it changed.
+- Fixed on the way: in the Malva theme, table rows shone through the sticky table header.
+- Not checked: touch, and a screen reader.
 
 ### Phase E — Transactions view
 

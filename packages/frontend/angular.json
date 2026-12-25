@@ -26,7 +26,15 @@
             "polyfills": ["zone.js"],
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "styles": ["src/styles.scss", "@angular/cdk/overlay-prebuilt.css"],
+            "styles": [
+              "src/styles.scss",
+              "@angular/cdk/overlay-prebuilt.css",
+              {
+                "input": "node_modules/dockview-angular/dist/styles/dockview.css",
+                "bundleName": "dockview",
+                "inject": false
+              }
+            ],
             "scripts": [],
             "allowedCommonJsDependencies": ["core-js", "html2canvas", "raf", "rgbcolor"]
           },

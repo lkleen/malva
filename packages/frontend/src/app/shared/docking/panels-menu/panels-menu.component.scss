@@ -1,0 +1,11 @@
+:host {
+  display: inline-flex;
+}
+
+.panels-menu__lead {
+  display: inline-flex;
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--color-accent);
+}

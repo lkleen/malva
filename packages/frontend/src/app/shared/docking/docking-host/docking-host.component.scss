@@ -1,0 +1,156 @@
+:host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.docking-host__dock {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+// Sits on the gap between the main panel and its neighbours, or on the view's edge when they are
+// hidden. The main panel's padding keeps its content clear of it (`styles/_docking.scss`).
+.docking-host__handle {
+  --docking-handle-bg: var(--surface-card);
+  --docking-handle-color: var(--text-muted);
+  --docking-handle-border-color: var(--surface-border);
+  --docking-handle-radius: var(--radius-base);
+  --docking-handle-turn: 0deg;
+
+  position: absolute;
+  // Above the splitters (99), below floating panels.
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 0.75rem;
+  block-size: 3.5rem;
+  padding: 0;
+  background: var(--docking-handle-bg);
+  border: 1px solid var(--docking-handle-border-color);
+  border-radius: var(--docking-handle-radius);
+  color: var(--docking-handle-color);
+  cursor: pointer;
+
+  &:hover {
+    --docking-handle-bg: var(--color-accent);
+    --docking-handle-color: var(--text-on-accent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  // A larger hit area for fingers; the handle itself stays narrow.
+  @media (pointer: coarse) {
+    &::before {
+      position: absolute;
+      inset: -1rem;
+      content: '';
+    }
+  }
+}
+
+// Centred on the gap of 6 px.
+.docking-host__handle--left {
+  transform: translate(calc(-50% - 3px), -50%);
+
+  &.docking-host__handle--collapsed {
+    --docking-handle-turn: 180deg;
+
+    transform: translate(0, -50%);
+  }
+}
+
+.docking-host__handle--right {
+  --docking-handle-turn: 180deg;
+
+  transform: translate(calc(-50% + 3px), -50%);
+
+  &.docking-host__handle--collapsed {
+    --docking-handle-turn: 0deg;
+
+    transform: translate(-100%, -50%);
+  }
+}
+
+.docking-host__handle--top,
+.docking-host__handle--bottom {
+  inline-size: 3.5rem;
+  block-size: 0.75rem;
+}
+
+.docking-host__handle--top {
+  --docking-handle-turn: 90deg;
+
+  transform: translate(-50%, calc(-50% - 3px));
+
+  &.docking-host__handle--collapsed {
+    --docking-handle-turn: -90deg;
+
+    transform: translate(-50%, 0);
+  }
+}
+
+.docking-host__handle--bottom {
+  --docking-handle-turn: -90deg;
+
+  transform: translate(-50%, calc(-50% + 3px));
+
+  &.docking-host__handle--collapsed {
+    --docking-handle-turn: 90deg;
+
+    transform: translate(-50%, -100%);
+  }
+}
+
+.docking-host__handle-icon {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: rotate(var(--docking-handle-turn));
+}
+
+.docking-host__narrow,
+.docking-host__narrow-main:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.docking-host__narrow-main:focus {
+  outline: none; // Focused by script only, to continue from here with Tab.
+}
+
+.docking-host__narrow-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-block-end: 0.5rem;
+}
+
+.docking-host__narrow-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.docking-host__narrow-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}

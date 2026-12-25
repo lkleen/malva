@@ -138,7 +138,8 @@
 // Table styling: quieter borders for the airy aesthetic, keeping dense rows.
 :root.theme-malva {
   --app-table-border-color: rgba(107, 97, 112, 0.15);
-  --app-table-header-bg: transparent;
+  // Opaque: rows scroll underneath it.
+  --app-table-header-bg: var(--surface-card);
 }
 
 :root.theme-malva.dark-mode {
