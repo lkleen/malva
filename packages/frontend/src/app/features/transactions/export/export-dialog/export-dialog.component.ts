@@ -38,7 +38,8 @@ import type {
   PdfPaperFormat,
 } from '../export.model';
 import type { PdfLayout } from '../pdf-layout';
-import { clampDepth, type ExportSource } from '../transactions-export';
+import { clampDepth } from '../export-depth';
+import type { ExportSource } from '../export-source';
 
 /** The file writers and the download, injectable so specs can replace them. */
 export interface ExportFileWriters {
@@ -64,13 +65,16 @@ export const EXPORT_PREVIEW_DEBOUNCE_MS = 300;
 const PREVIEW_LINES = 20;
 
 export interface ExportDialogData {
-  readonly source: ExportSource;
+  /** The contents to choose from. */
+  readonly sources: readonly ExportSource[];
+  readonly initial: ExportSource;
   readonly scope: Signal<ExportScope>;
   /** For the file name. */
   readonly range: Signal<DateRange | null>;
-  readonly initial: ExportOptions;
-  /** Called with every change, so the next dialog for this view starts from it. */
-  readonly remember: (options: ExportOptions) => void;
+  /** The options a content starts with: those it was last exported with. */
+  readonly optionsFor: (source: ExportSource) => ExportOptions;
+  /** Called with every change, so the next dialog starts from it. */
+  readonly remember: (source: ExportSource, options: ExportOptions) => void;
 }
 
 interface PreviewInput {
@@ -120,7 +124,7 @@ const PAPER_KEYS: Readonly<Record<PdfPaperFormat, TranslationKey>> = {
 };
 
 /**
- * Configures and downloads an export of the active tab: format, detail level (by category) and,
+ * Configures and downloads an export: content, format, detail level (by category) and,
  * for PDF, the page setup, next to a live preview of the real file. The document is built afresh
  * from the source when Export is clicked, so the file always matches what the view shows then.
  */
@@ -167,15 +171,20 @@ export class ExportDialogComponent {
   protected readonly paperKeys: Readonly<Record<PdfPaperFormat, TranslationKey>> = PAPER_KEYS;
 
   protected readonly scope: Signal<ExportScope> = this.data.scope;
-  protected readonly isList: boolean = this.data.source.maxDepth === null;
+  protected readonly sources: readonly ExportSource[] = this.data.sources;
+  protected readonly source = signal<ExportSource>(this.data.initial);
+  protected readonly isList: Signal<boolean> = computed(
+    (): boolean => this.source().maxDepth === null,
+  );
+  private readonly initialOptions: ExportOptions = this.data.optionsFor(this.data.initial);
 
-  protected readonly format = signal<ExportFormat>(this.data.initial.format);
-  private readonly depth = signal<ExportDepth>(this.data.initial.depth);
+  protected readonly format = signal<ExportFormat>(this.initialOptions.format);
+  private readonly depth = signal<ExportDepth>(this.initialOptions.depth);
   /** The chosen tax section codes, `null` = not limited; see {@link effectiveTaxSections}. */
-  private readonly taxSelection = signal<readonly string[] | null>(this.data.initial.taxSections);
-  protected readonly paper = signal<PdfPaperFormat>(this.data.initial.page.format);
-  protected readonly orientation = signal<PdfOrientation>(this.data.initial.page.orientation);
-  protected readonly fit = signal<PdfFit>(this.data.initial.page.fit);
+  private readonly taxSelection = signal<readonly string[] | null>(this.initialOptions.taxSections);
+  protected readonly paper = signal<PdfPaperFormat>(this.initialOptions.page.format);
+  protected readonly orientation = signal<PdfOrientation>(this.initialOptions.page.orientation);
+  protected readonly fit = signal<PdfFit>(this.initialOptions.page.fit);
   protected readonly busy = signal<boolean>(false);
   protected readonly preview = signal<Preview | null>(null);
   /** True from an option change until its preview is shown. */
@@ -188,7 +197,7 @@ export class ExportDialogComponent {
   /** The slider's steps: every category level, then "every transaction"; empty for the list. */
   protected readonly depthSteps: Signal<readonly ExportDepth[]> = computed(
     (): readonly ExportDepth[] => {
-      const maxDepth: Signal<number> | null = this.data.source.maxDepth;
+      const maxDepth: Signal<number> | null = this.source().maxDepth;
       if (maxDepth === null) return [];
       const levels: number[] = Array.from(
         { length: maxDepth() },
@@ -200,17 +209,17 @@ export class ExportDialogComponent {
 
   /** The chosen depth, kept within the report should it lose levels while the dialog is open. */
   private readonly effectiveDepth: Signal<ExportDepth> = computed((): ExportDepth =>
-    clampDepth(this.depth(), this.data.source.maxDepth?.() ?? null),
+    clampDepth(this.depth(), this.source().maxDepth?.() ?? null),
   );
 
   /** The sections on offer; `null` while they load (and for the list, which has none). */
   protected readonly taxSectionChoices: Signal<readonly TaxSection[] | null> = computed(
-    (): readonly TaxSection[] | null => this.data.source.taxSections?.() ?? null,
+    (): readonly TaxSection[] | null => this.source().taxSections?.() ?? null,
   );
 
   /** The sections could not be loaded, so the export stays blocked. */
   protected readonly taxSectionsError: Signal<RequestFailure | null> = computed(
-    (): RequestFailure | null => this.data.source.taxSectionsError?.() ?? null,
+    (): RequestFailure | null => this.source().taxSectionsError?.() ?? null,
   );
 
   /** The chosen codes without those that no longer exist once the sections are loaded. */
@@ -236,12 +245,12 @@ export class ExportDialogComponent {
 
   /** Export waits for the sections (the filter needs them) and for at least one ticked section. */
   protected readonly exportBlocked: Signal<boolean> = computed(
-    (): boolean => (!this.isList && this.taxSectionChoices() === null) || this.noTaxSection(),
+    (): boolean => (!this.isList() && this.taxSectionChoices() === null) || this.noTaxSection(),
   );
 
   protected readonly depthIndex: Signal<number> = computed((): number => {
     const index: number = this.depthSteps().indexOf(this.effectiveDepth());
-    if (index < 0 && !this.isList) throw new Error(`depth ${this.effectiveDepth()} has no step`);
+    if (index < 0 && !this.isList()) throw new Error(`depth ${this.effectiveDepth()} has no step`);
     return index;
   });
 
@@ -258,14 +267,14 @@ export class ExportDialogComponent {
 
   /** The document as the preview shows it; Export builds its own at click time. */
   private readonly document: Signal<ExportDocument> = computed((): ExportDocument =>
-    this.data.source.build(this.options()),
+    this.source().build(this.options(), this.scope()),
   );
 
   protected readonly rowCount: Signal<number> = computed((): number => this.document().rows.length);
 
   protected readonly fileName: Signal<string> = computed((): string =>
     exportFileName({
-      view: this.data.source.view,
+      view: this.source().view,
       range: this.data.range(),
       format: this.format(),
     }),
@@ -289,7 +298,7 @@ export class ExportDialogComponent {
   constructor() {
     effect((): void => {
       const options: ExportOptions = this.options();
-      untracked((): void => this.data.remember(options));
+      untracked((): void => this.data.remember(this.source(), options));
     });
 
     // Each change restarts the wait (debounce) and drops a preview that is still being generated,
@@ -325,6 +334,25 @@ export class ExportDialogComponent {
       this.destroyed = true;
       this.showPreview(null);
     });
+  }
+
+  /** Each content has its own options, e.g. the list is printed in landscape. */
+  protected chooseSource(source: ExportSource): void {
+    if (source === this.source()) return;
+    const options: ExportOptions = this.data.optionsFor(source);
+    this.source.set(source);
+    this.format.set(options.format);
+    this.depth.set(options.depth);
+    this.taxSelection.set(options.taxSections);
+    this.paper.set(options.page.format);
+    this.orientation.set(options.page.orientation);
+    this.fit.set(options.page.fit);
+  }
+
+  protected sourceKey(source: ExportSource): TranslationKey {
+    return source.maxDepth === null
+      ? 'transactions.export.contentTable'
+      : 'transactions.export.contentByCategory';
   }
 
   protected tickLabel(step: ExportDepth): string {
@@ -406,9 +434,11 @@ export class ExportDialogComponent {
     this.exportFailed.set(false);
     this.dialogRef.disableClose = true;
     try {
-      const doc: ExportDocument = untracked((): ExportDocument => this.data.source.build(options));
+      const doc: ExportDocument = untracked((): ExportDocument =>
+        this.source().build(options, this.scope()),
+      );
       const file: WrittenFile = await this.write({ doc, options, locale: this.locale() });
-      // Closed from outside (tab switch) while the PDF was generated: the export was abandoned.
+      // Closed from outside (the view was left) while the PDF was generated: the export was abandoned.
       if (this.destroyed) return;
       this.writers.download(file.blob, fileName);
       this.dialogRef.close();

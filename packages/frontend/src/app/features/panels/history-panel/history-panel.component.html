@@ -1,0 +1,55 @@
+@if (current(); as shown) {
+  <div class="history-panel">
+    <p class="history-panel__figures">
+      <strong class="history-panel__name">{{ shown.name }}</strong>
+      <span class="history-panel__figure">
+        <span class="history-panel__key history-panel__key--income" aria-hidden="true"></span>
+        {{ i18n.t('overview.income') }} {{ shown.income | number: '1.2-2' : locale() }}
+      </span>
+      <span class="history-panel__figure">
+        <span class="history-panel__key history-panel__key--expenses" aria-hidden="true"></span>
+        {{ i18n.t('overview.expenses') }} {{ shown.expenses | number: '1.2-2' : locale() }}
+      </span>
+    </p>
+    <div
+      class="history-panel__chart"
+      role="group"
+      [attr.aria-label]="i18n.t('historyPanel.label')"
+      (keydown)="onKeydown($event)"
+      (mouseleave)="point(null)"
+    >
+      @for (bar of bars(); track bar.key) {
+        <button
+          type="button"
+          class="history-panel__bucket"
+          [class.history-panel__bucket--in-period]="bar.inPeriod"
+          [class.history-panel__bucket--current]="bar.key === shown.key"
+          [attr.tabindex]="bar.key === shown.key ? 0 : -1"
+          [attr.aria-label]="
+            i18n.t('historyPanel.bar', {
+              name: bar.name,
+              income: (bar.income | number: '1.2-2' : locale()) ?? '',
+              expenses: (bar.expenses | number: '1.2-2' : locale()) ?? '',
+            })
+          "
+          (mouseenter)="point(bar.key)"
+          (focus)="point(bar.key)"
+        >
+          <span class="history-panel__plot">
+            <span
+              class="history-panel__bar history-panel__bar--income"
+              [style.block-size.%]="bar.incomeHeight"
+            ></span>
+            <span
+              class="history-panel__bar history-panel__bar--expenses"
+              [style.block-size.%]="bar.expensesHeight"
+            ></span>
+          </span>
+          <span class="history-panel__label">{{ bar.shortName }}</span>
+        </button>
+      }
+    </div>
+  </div>
+} @else {
+  <p class="history-panel__empty">{{ i18n.t('historyPanel.empty') }}</p>
+}

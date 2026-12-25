@@ -17,6 +17,7 @@ import {
   input,
   linkedSignal,
   model,
+  output,
   signal,
   untracked,
   viewChild,
@@ -84,6 +85,11 @@ const ROW_CONTROL_SELECTOR: string =
 /** Cell controls that PrimeNG's own row-click check misses (it skips only `input`, `textarea`,
  *  `button` and `a`): their clicks and keys would select the row and swallow Space/Enter. */
 const ROW_SELECTION_EXEMPT_SELECTOR = 'select';
+
+/** Beyond the first and the last row of the page there is nothing to focus. */
+function focusRow(row: Element | null): void {
+  if (row instanceof HTMLTableRowElement) row.focus();
+}
 
 /**
  * Shape of `p-table`'s `(sortFunction)` payload. PrimeNG types this `EventEmitter<any>` (see
@@ -233,6 +239,11 @@ export class DataTableComponent<Row extends object> {
    */
   readonly selectedRowIds = model<ReadonlySet<string | number>>(new Set());
 
+  /** The id (`options.getRowId`) of the active row; see `options.rowActivation`. */
+  readonly activeRowId = input<string | number | null>(null);
+  /** The raw row the user wants to be the active one. */
+  readonly rowActivated = output<Row>();
+
   private readonly cellTemplates = contentChildren(DataTableCellDirective<Row>);
   private readonly table = viewChild<Table<Row>>('dt');
   private readonly treeTable = viewChild<TreeTable>('tt');
@@ -289,6 +300,10 @@ export class DataTableComponent<Row extends object> {
    */
   protected readonly multiSelectionEnabled = computed<boolean>(
     () => this.options().rowSelection?.mode === 'multiple',
+  );
+
+  protected readonly rowActivationEnabled = computed<boolean>(
+    () => this.options().rowActivation === true,
   );
 
   /** The leading checkbox column's cell: it shifts every PrimeNG column index by one. */
@@ -732,15 +747,37 @@ export class DataTableComponent<Row extends object> {
     this.toggleRow(getRawRow(row), event.shiftKey);
   }
 
-  /** A click on the row itself: only Ctrl/Cmd (toggle) and Shift (range) do anything. Clicks that
+  protected isRowActive(row: Row): boolean {
+    return (
+      this.rowActivationEnabled() && this.activeRowId() === this.options().getRowId(getRawRow(row))
+    );
+  }
+
+  /** Keys on the row itself, not on a control inside it. */
+  protected onRowKeydown(event: KeyboardEvent, row: Row): void {
+    const element: EventTarget | null = event.target;
+    if (!this.rowActivationEnabled() || element !== event.currentTarget) return;
+    if (!(element instanceof HTMLTableRowElement)) throw new Error('data-table: not a row');
+    if (event.key === 'Enter') this.rowActivated.emit(getRawRow(row));
+    else if (event.key === 'ArrowDown') focusRow(element.nextElementSibling);
+    else if (event.key === 'ArrowUp') focusRow(element.previousElementSibling);
+    else return;
+    event.preventDefault();
+  }
+
+  /** A click on the row itself: a plain one activates it (`options.rowActivation`), Ctrl/Cmd
+   *  toggles and Shift extends the multiple selection. Clicks that
    *  belong to a control inside the row (checkbox, tree toggler, inputs, the resize handle) are
    *  theirs. */
   protected onRowClick(event: MouseEvent, row: Row): void {
-    if (!this.multiSelectionEnabled()) return;
-    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) return;
     if (!(event.target instanceof Element)) return;
     if (event.target.closest(ROW_CONTROL_SELECTOR)) return;
     const raw: Row = getRawRow(row);
+    if (!event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (this.rowActivationEnabled()) this.rowActivated.emit(raw);
+      return;
+    }
+    if (!this.multiSelectionEnabled()) return;
     if (!this.isRowSelectable(raw)) return;
     this.toggleRow(raw, event.shiftKey && !event.ctrlKey && !event.metaKey);
   }

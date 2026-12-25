@@ -21,12 +21,15 @@
   name) replaces the table's own search field: when non-null the field is hidden and the table filters
   with that text through the same path (tree-lenient in tree mode). The `density` input (default
   `normal`) renders as a `table-density-<id>` host class that `_primeng-table.scss` maps to the table
-  tokens; tables without a chosen density (pickers, dialog previews) are Normal. Features are added to the component, never implemented per table. Theming goes
+  tokens; tables without a chosen density (pickers, dialog previews) are Normal. With the
+  `rowActivation` option one row can be the active one, apart from the ticked rows: a click or Enter
+  emits `rowActivated`, the arrow keys move between the rows, and `activeRowId` marks it (not in tree
+  mode). Features are added to the component, never implemented per table. Theming goes
   through the CSS bridge in `styles/_primeng-table.scss`. The component optionally renders a tree
   via the `treeData` option (self-referencing parent-id style, built by `buildTree`); it renders
   PrimeNG's `p-treetable` instead of `p-table` and shares all column models and lambdas. Trees are
   fully expanded by default with expand-all/collapse-all controls (icon buttons with a tooltip at the end of the
-  toolbar row; a page that owns the toolbar row, like the transactions shell, provides
+  toolbar row; a page that owns the toolbar row, like the categories page, provides
   `DataTableToolbarOutlet` and the table attaches them, together with its projected
   `[appDataTableToolbar]` content, to that page's `cdkPortalOutlet` instead;
   nodes are updated in place by row id when `value` changes, so expansion survives data changes); the quick filter is lenient
@@ -272,7 +275,8 @@ backend (`DEFAULT_DATE_PRESETS`); the user is never "no presets", they always ha
 defaults.
 
 **Table density** (second setting): density is per view, not global. The shared types are
-`TableViewId` (`'transactions-list' | 'transactions-by-category' | 'categories'`) and `TableDensities`
+`TableViewId` (`'transactions-list' | 'transactions-by-category' | 'categories'`; the second has no
+table any more and only names a view of the export) and `TableDensities`
 (a partial map from view to `TableDensity`, one of `extra-compact | compact | normal | comfortable |
 spacious`; a missing view is `normal`). The backend stores the whole map under one `settings` key.
 The old single `table-density` setting is removed and never read. Frontend `TableDensityService` loads
@@ -288,7 +292,7 @@ channel (so the server receives them in order), and only surface confirmed state
 
 ### Shared data and filters
 
-Two root services in `core/finance/` hold what every page works on:
+Root services in `core/finance/` hold what every page works on:
 
 - **`FinanceStore`** is the only place that loads accounts, transactions and categories, and the only
   one that saves edits to them. A page calls `refresh()` when it opens: data already there stays
@@ -298,60 +302,62 @@ Two root services in `core/finance/` hold what every page works on:
   that succeeds while a load is on its way starts that load again, since its answer may predate the
   save. It also derives what several pages need: `accountsById`, `categoriesById`,
   `categoryPathsById` and `categoryAssignment`.
-- **`FilterStore`** holds the period, the excluded accounts and the search, for as long as the app is
-  open. The **period applies on every page** and is always the **booking date**, never the value date:
-  for tax, a payment counts when it is booked on the account. It starts on the user's first preset and
-  follows the chosen preset, also when that is changed in the settings; a typed or stepped range
-  belongs to no preset. Accounts and search apply to the transactions only.
+- **`FilterStore`** holds the period, the excluded accounts, the category and the search, for as long as
+  the app is open. The **period applies on every page** and is always the **booking date**, never the
+  value date: for tax, a payment counts when it is booked on the account. It starts on the user's first
+  preset and follows the chosen preset, also when that is changed in the settings; a typed or stepped
+  range belongs to no preset. Accounts, category and search apply to the transactions only. The category
+  is an id, which includes its subcategories, `'none'` for transactions without one, or `null`.
+- **`SelectionStore`** holds the active transaction (the one a panel shows) and the ticked ones. They
+  are apart: a click activates a row, its checkbox ticks it.
+
+`category-sums.ts` (sums per category, subcategories included) and `history.ts` (income and expenses per
+month) are pure functions the panels share.
+
+**Unsaved input.** Whatever holds a draft registers it with `DraftGuard` (`core/drafts/`). Before a draft
+would be lost, because another transaction is opened or the page is left (`draftGuard` on the route),
+it asks: save, discard or keep editing. Closing the browser tab shows the browser's own question.
 
 ### Transactions page
 
-The page at `/:locale/transactions` is a tabbed shell (`TransactionsComponent`) with a single
-`TransactionsStore` provided in its `providers`, so opening the page refreshes the shared data and
-switching tabs does not.
+The page at `/:locale/transactions` is a [docked view](#docked-views) (`TransactionsComponent`): the
+table is its main panel, around it lie the panels of `TRANSACTIONS_LAYOUT` (`transactions.layout.ts`).
+Opening the page refreshes the shared data. The addresses of the former tabs, `list` and `categories`,
+lead to it.
 
-**Shell and tabs.** The route is `/:locale/transactions` with two child-route tabs: `list` (the
-transaction table) and `categories` (a by-category report tree). Both paths are defined in
-`TRANSACTIONS_TABS` (`transactions-tabs.ts`), a single source like `SETTINGS_TABS` that pairs each
-tab's route segment with its `labelKey` for the i18n tab label, its `densityView` (the `TableViewId`
-whose density the table uses) and its `loadComponent` for lazy loading. The shell redirects the empty path to the first tab.
+**Toolbar.** The view toolbar (see [View frame](#view-frame)) has the period, the search (debounced
+300 ms, so typing does not re-filter on every keystroke), "Export…", the density and the Panels menu.
+While accounts are excluded or a category is chosen, a chip says so and takes that filter off, because the
+panel that set it may be closed.
 
-**Toolbar.** The shell renders the view toolbar (see [View frame](#view-frame)): the period, the
-search (debounced 300 ms, so typing does not re-filter on every keystroke), `<app-account-filter>`
-(one checkbox per account, unchecked = excluded), "Export…" and the density of the active tab's view
-(`densityView`). The by-category tab's expand/collapse-all buttons join it through
-`DataTableToolbarOutlet`.
+**`TransactionsStore`** is what the page adds to the shared stores (see [Shared data and
+filters](#shared-data-and-filters)): `transactionColumns` (here because the search needs them),
+`rowFilter` (computed predicate: accounts, booking date, category and search combined, `null` when
+nothing restricts) and `filteredTransactions` (all rows minus the filter).
 
-**`TransactionsStore`.** What the tabs share on top of the shared stores (see [Shared data and
-filters](#shared-data-and-filters)): `transactionColumns` (list-tab column definitions, here because
-the search needs them), `rowFilter` (computed predicate: accounts, booking date and search combined,
-`null` when nothing restricts) and `filteredTransactions` (all rows minus the filter).
-
-**List tab** (`TransactionsListComponent`). Today's table, now mounted on the shell's outlet. Loads
-`[value]="finance.transactions()"`, sets `[externalFilter]="store.rowFilter()"` (the
-combined filter), uses `quickFilter: false` (search is the shell's, not per-row), and
+**Table** (`TransactionsListComponent`). Loads `[value]="finance.transactions()"`, sets
+`[externalFilter]="store.rowFilter()"`, uses `quickFilter: false` (the search is the toolbar's) and
 `autoSizeStrategy: fitCellContents` with an 82rem floor (cells single-line, table scrolls). Column
-definitions live in `transactionColumns` (store) and include `valueGetter` lambdas resolving
-`account_id` to account details (holder, BIC, number, label); values are computed live, not on rows.
-Sorts by value date (`value_date`) ascending by default, ties broken by id ascending. Columns
-start with value date, amount, balance and purpose. The row context menu offers View, Edit and
-Assign (tooltip): Edit and Assign open dialogs (`TransactionDialogs`, one at a time, closed with
-the shell) that save through `FinanceStore.saveTransaction`; Assign picks a category in the
-shared `<app-category-picker>` tree and saves at once.
+definitions include `valueGetter` lambdas resolving `account_id` to account details (holder, BIC,
+number, label); values are computed live, not on rows. Sorts by value date (`value_date`) ascending by
+default, ties broken by id ascending. Columns start with value date, amount, balance and purpose. The row
+context menu (`TransactionMenu`) offers View, Edit, Assign and Create category; Edit and Assign show the
+transaction panel with the focus on the comment or the category.
 
-**By-category tab** (`TransactionsByCategoryComponent`). Reproduces Hibiscus's "Umsätze nach
-Kategorien" report. It builds a tree from the filtered transactions using `buildCategoryReport()`
-(pure function). The tree has two row kinds: category nodes (wrapping `CategoryRow | null`, where
-`null` is the "Unassigned" node always present) and transaction leaf rows (wrapping raw
-`TransactionRow`). Category nodes show recursive sums (amount, income, expenses) via `aggFunc: 'sum'`
-and are ordered by `number` then `name` (unassigned last); transactions are ordered by booking date
-descending then id. Categories with `skip_in_reports`, categories below them, and
-their transactions are excluded (`isSkippedInReports()` in `core/utils/category-report-flags.ts`,
-shared with the overview). The tree is collapsed by default; expand-all/collapse-all controls expand/collapse all
-nodes at once. Invalid category regex patterns are listed in a visible warning above the tree.
+**Panels** (`features/panels/`), made to be used by other views too:
 
-**Category assignment.** The by-category tab groups transactions using Hibiscus's own assignment
-rule: stored `category_id` wins; when NULL or unknown, the first matching category by `number`
+- **Accounts** and **Categories** set the shared filters. The accounts panel shows balances and a total
+  per currency, of the ticked accounts. The categories panel shows the sum of each category in the period
+  and the chosen accounts, not narrowed by the search, and names categories with an invalid pattern.
+- **Edit transaction** (`TransactionPanelComponent`) edits comment and category of the active
+  transaction, or the category of all ticked ones. Its state is in `TransactionEditor`, which the view
+  provides, so input survives closing the panel. A save sends the values the edit started from as
+  `expected`; on `409` the input stays, and "Discard my change and show the current values" reloads.
+- **History** charts income and expenses per month: the period, but at least 12 months, with the months
+  of the period highlighted, and years from more than 36 months on. It follows accounts and category.
+
+**Category assignment.** The category filter, the sums, the overview and the export by category use
+Hibiscus's own assignment rule: stored `category_id` wins; when NULL or unknown, the first matching category by `number`
 (empty first), then `name`, is used; when no category matches, the transaction is unassigned. A
 category matches when its type and account scope fit and its pattern (if set) matches the
 transaction's searchable fields. The `assignCategories()` function in `core/utils/category-matching.ts`
@@ -360,19 +366,28 @@ implements this exactly, including the comma-split non-regex patterns and full-m
 a documented exception to the transactions-table skill's "never interpret" rule, scoped to that
 grouping logic only.
 
-**Selection and bulk assign (both tabs).** Each table has a checkbox column for multi-row selection
-(in the by-category tree only transaction rows are selectable). The header checkbox selects every row
-passing the shared filters, across all pages; Ctrl/Cmd-click toggles a row, and in the list Shift-click
-selects a range. The selection is pruned to the rows passing the filters whenever they change, and a bar
-below the table shows the count and sum with "Assign category…" and "Clear selection" (absent while
-nothing is selected). Right-clicking a row inside a multi-row selection
-disables View and Edit and makes Assign assign all selected rows in one request
-(`FinanceStore.assignCategory`, see the write scope above); right-clicking outside the selection
-opens the single-row menu. After a successful bulk assign the selection is cleared.
+**Selection and bulk assign.** The table has a checkbox column for multi-row selection. The header checkbox
+selects every row passing the shared filters, across all pages; Ctrl/Cmd-click toggles a row and
+Shift-click selects a range. The selection is pruned to the rows passing the filters whenever they change,
+and a bar below the table shows the count and sum with "Assign category…" and "Clear selection" (absent
+while nothing is selected). While rows are ticked, the transaction panel assigns one category to all of
+them in one request (`FinanceStore.assignCategory`, see the write scope above) and clears the ticks after
+the save. Right-clicking a row inside a multi-row selection offers only Assign; right-clicking outside the
+selection opens the single-row menu, whose Edit and Assign drop the ticks.
 
-**Served but not displayed.** Four columns are served for category matching but not shown in either
-tab: `counterparty_name2`, `purpose_code`, `mandate_id`, `creditor_id`, `customer_reference`. These (and the displayed `comment`)
-appear in the assignment patterns as-is, used as searchable fields in `core/utils/category-matching.ts`.
+**Served but not displayed.** Five columns are served for category matching but not shown:
+`counterparty_name2`, `purpose_code`, `mandate_id`, `creditor_id`, `customer_reference`. These (and the
+displayed `comment`) appear in the assignment patterns as-is, used as searchable fields in
+`core/utils/category-matching.ts`.
+
+**Export** (`features/transactions/export/`). The dialog writes what passes the page's filters, as a list
+or by category, each an `ExportSource` with its own remembered options. The list
+(`transactions-list.component.ts`) follows the table's columns and order. The report by category
+(`CategoryExportSource`, `category-report.ts`) reproduces Hibiscus's "Umsätze nach Kategorien": a tree of
+categories with recursive sums, ordered by `number` then `name`, "Unassigned" last, with the transactions
+as leaves, ordered by booking date descending then id. Categories with `skip_in_reports`, those below
+them and their transactions are left out (`isSkippedInReports()` in `core/utils/category-report-flags.ts`,
+shared with the overview).
 
 ### Categories page
 
@@ -405,11 +420,9 @@ implemented by `FinanceStore`, which puts the stored row into its
 `categories` signal so the trees and the assignments recompute. Edits are protected by `expected` and
 `409`, like transaction edits.
 
-Entry points: the transactions list and the by-category transaction rows offer "Create category" in the
-row menu (single-row menu only; disabled in the bulk menu). It opens the dialog prefilled from the
+Entry points: Edit in the categories tree, and "Create category" in the transactions table's row menu (single-row menu only; disabled in the bulk menu). It opens the dialog prefilled from the
 transaction (`categoryDraftFrom`, `features/categories/category-draft.ts`): name and pattern are the
-counterparty name with commas escaped, and the type follows the amount's sign. On the by-category tab,
-category nodes (not "Unassigned") offer Edit.
+counterparty name with commas escaped, and the type follows the amount's sign.
 
 ### Tax sections and tags
 
@@ -440,7 +453,7 @@ answers `409` and nothing is saved. After a save the dialog updates `TaxTagsServ
 (`core/services/tax-tags.service.ts`, read via `GET /api/tax-tags`).
 
 **Export filter.** The by-category export can be limited to chosen tax sections ("Only tax-relevant
-categories" in the export dialog): `filterReportByTaxSections` (`features/transactions/by-category/
+categories" in the export dialog): `filterReportByTaxSections` (`features/transactions/export/
 category-report.ts`) keeps the transactions of categories whose effective section is chosen, plus
 their ancestor category rows for the tree, and drops the unassigned node; the chosen sections are
 named in the export's scope lines.
@@ -561,7 +574,7 @@ Every page has the same frame:
 
 `shared/docking/` lets a view arrange panels around a fixed main panel: dock, tab, split, float,
 maximise, hide a side. It wraps `dockview-angular` ([ADR 0005](adr/0005-dockable-desktop-layout-with-dockview.md));
-no code outside this folder touches dockview. No view uses it yet.
+no code outside this folder touches dockview. The transactions page uses it.
 
 - **A view describes itself** with a `DockingLayout` (storage key, main panel, side panels with id,
   title key, component, side and size), passes it to `provideDocking(layout)` in its `providers`, and

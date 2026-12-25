@@ -1,12 +1,14 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
-import { TransactionsStore } from '../transactions.store';
+import { provideTransactionsView } from '../testing/transactions-view';
 import type { ExportDocument } from './export.model';
-import { TransactionsExport, clampDepth, type ExportSource } from './transactions-export';
+import { clampDepth } from './export-depth';
+import type { ExportSource } from './export-source';
+import { TransactionsExport } from './transactions-export';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -19,11 +21,11 @@ const DOC: ExportDocument = {
   rows: [{ kind: 'total', level: 0, cells: ['Total'] }],
 };
 
-function source(view: ExportSource['view'] = 'transactions-by-category'): ExportSource {
+function source(): ExportSource {
   return {
-    view,
-    maxDepth: view === 'transactions-list' ? null : signal<number>(2),
-    taxSections: view === 'transactions-list' ? null : signal([]),
+    view: 'transactions-list',
+    maxDepth: null,
+    taxSections: null,
     taxSectionsError: null,
     build: (): ExportDocument => DOC,
   };
@@ -36,12 +38,7 @@ describe('TransactionsExport', () => {
   beforeEach(() => {
     installMutationObserverMock();
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        TransactionsStore,
-        TransactionsExport,
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideTransactionsView()],
     });
     service = TestBed.inject(TransactionsExport);
     appRef = TestBed.inject(ApplicationRef);
@@ -68,9 +65,9 @@ describe('TransactionsExport', () => {
 
   it('allows one source at a time and accepts the next after unregister', () => {
     const unregister: () => void = service.register(source());
-    expect(() => service.register(source('transactions-list'))).toThrowError(/still registered/);
+    expect(() => service.register(source())).toThrowError(/still registered/);
     unregister();
-    expect(() => service.register(source('transactions-list'))).not.toThrow();
+    expect(() => service.register(source())).not.toThrow();
   });
 
   it('opens the dialog for the source and closes it when the source unregisters', async () => {
@@ -78,12 +75,20 @@ describe('TransactionsExport', () => {
     service.open();
     await settle();
     expect(dialog()).not.toBeNull();
-    expect(dialog()?.textContent).toContain('Export by category');
+    expect(dialog()?.textContent).toContain('Export transactions');
 
     unregister();
     await settle();
     expect(dialog()).toBeNull();
     expect(() => service.open()).toThrowError(/no export source/);
+  });
+
+  it('is ready once the table offers its list', () => {
+    expect(service.ready()).toBe(false);
+    const unregister: () => void = service.register(source());
+    expect(service.ready()).toBe(true);
+    unregister();
+    expect(service.ready()).toBe(false);
   });
 
   it('remembers the last options of a view for the next dialog', async () => {
@@ -105,7 +110,7 @@ describe('TransactionsExport', () => {
     const pressed: string[] = Array.from(
       document.querySelectorAll('.app-dialog__segment[aria-pressed="true"]'),
     ).map((button: Element): string => button.textContent?.trim() ?? '');
-    expect(pressed).toEqual(['JSON']);
+    expect(pressed).toEqual(['List', 'JSON']);
   });
 });
 

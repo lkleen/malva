@@ -52,6 +52,12 @@ button.toolbar-control {
   max-inline-size: 21rem;
 }
 
+// A filter that is set elsewhere and can be taken off here.
+.toolbar-control--filter {
+  --toolbar-control-bg: var(--color-accent-subtle);
+  --toolbar-control-border-color: var(--color-accent);
+}
+
 .toolbar-control--primary {
   --toolbar-control-bg: var(--color-accent);
   --toolbar-control-color: var(--text-on-accent);
@@ -66,6 +72,11 @@ button.toolbar-control {
   flex: none;
   inline-size: 1rem;
   block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 // What scrolls below the toolbar. Pages size their responsive layout against this area
@@ -89,6 +100,19 @@ button.toolbar-control {
   flex-direction: column;
   overflow: hidden;
   padding: 0.75rem;
+
+  > * {
+    max-inline-size: none;
+    margin-inline: 0;
+  }
+}
+
+// A docked view: the panels bring their own frames.
+.view-body--docked {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.375rem;
 
   > * {
     max-inline-size: none;

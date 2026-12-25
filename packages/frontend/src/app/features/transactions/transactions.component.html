@@ -9,31 +9,55 @@
     [value]="filter.searchInput()"
     (input)="onSearchInput($event)"
   />
-  <app-account-filter [accounts]="finance.accounts()" [(excludedIds)]="filter.excludedAccountIds" />
+  @if (accountsFiltered()) {
+    <button
+      type="button"
+      class="toolbar-control toolbar-control--filter"
+      [title]="i18n.t('transactions.showAllAccounts')"
+      (click)="showAllAccounts()"
+    >
+      {{ store.accountsText() }}
+      <svg class="toolbar-control__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+      <span class="visually-hidden">{{ i18n.t('transactions.showAllAccounts') }}</span>
+    </button>
+  }
+  @if (store.categoryText(); as category) {
+    <button
+      type="button"
+      class="toolbar-control toolbar-control--filter"
+      [title]="i18n.t('transactions.showAllCategories')"
+      (click)="filter.category.set(null)"
+    >
+      {{ category }}
+      <svg class="toolbar-control__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 6 6 18M6 6l12 12" />
+      </svg>
+      <span class="visually-hidden">{{ i18n.t('transactions.showAllCategories') }}</span>
+    </button>
+  }
   <ng-container viewToolbarEnd>
-    <!-- The routed tab's tree controls (expand/collapse all) are attached here. -->
-    <ng-template cdkPortalOutlet />
-    <button type="button" class="toolbar-control" (click)="exporter.open()">
+    <button
+      type="button"
+      class="toolbar-control"
+      [disabled]="!exporter.ready()"
+      (click)="exporter.open()"
+    >
       {{ i18n.t('transactions.export.open') }}
     </button>
-    <app-density-picker [view]="activeTab().densityView" />
+    <app-density-picker view="transactions-list" />
+    <app-panels-menu />
   </ng-container>
 </app-view-toolbar>
 
-<div class="view-body view-body--fill">
-  <app-tab-nav
-    class="tabs"
-    [tabs]="tabs"
-    [basePath]="['/', locale(), 'transactions']"
-    ariaLabelKey="transactions.tabs.label"
-  />
+@if (finance.error(); as failure) {
+  <p class="transactions__error" role="alert">
+    {{ i18n.t('transactions.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}
 
-  @if (finance.error(); as failure) {
-    <p class="status-text status-text--error" role="alert">
-      {{ i18n.t('transactions.error') }}
-      <app-trace-id [traceId]="failure.traceId" />
-    </p>
-  }
-
-  <router-outlet />
+<div class="view-body view-body--docked">
+  <app-docking-host />
 </div>

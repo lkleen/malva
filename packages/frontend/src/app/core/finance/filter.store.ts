@@ -33,8 +33,8 @@ type PeriodChoice =
 
 /**
  * What the user has narrowed the data down to, for as long as the app is open (not saved). The
- * period applies on every page and is always the booking date; accounts and search apply to the
- * transactions.
+ * period applies on every page and is always the booking date; accounts, category and search apply to
+ * the transactions.
  */
 @Injectable({ providedIn: 'root' })
 export class FilterStore {
@@ -118,6 +118,12 @@ export class FilterStore {
 
   /** Empty = every account shown, so accounts that load late start out shown too. */
   readonly excludedAccountIds = signal<ReadonlySet<number>>(new Set<number>());
+
+  /**
+   * Only transactions of this category and its subcategories, or (`'none'`) those without one;
+   * `null` = all.
+   */
+  readonly category = signal<number | 'none' | null>(null);
 
   /** The raw search text, bound to the input. */
   readonly searchInput = signal<string>('');

@@ -222,6 +222,14 @@ interface DataTableOptionsBase<Row> {
    *  it, flat and tree alike. Off when unset (default); the selected row's id (`getRowId`) is the
    *  component's two-way `selectedRowId`. Clicking the selected row again keeps it selected. */
   readonly rowSelection?: DataTableRowSelection<Row>;
+  /**
+   * One row at a time can be the active one, e.g. the record a neighbouring panel shows. A plain
+   * click, or Enter on a focused row, emits `(rowActivated)`; the caller answers through
+   * `activeRowId`, so it can refuse. The rows take the focus, and the up and down keys move it.
+   * Independent of `rowSelection: 'multiple'` and its checkboxes. Off when unset; flat tables only
+   * (a tree has `rowSelection: 'single'`).
+   */
+  readonly rowActivation?: boolean;
   /** ag-Grid's `getContextMenuItems`: the entries of the row context menu (right-click), called
    *  with the raw row and the clicked cell's column. Unset (default) or an empty list for a cell:
    *  no custom menu, the browser's own one shows. */

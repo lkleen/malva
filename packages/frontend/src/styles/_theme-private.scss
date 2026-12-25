@@ -39,6 +39,9 @@
   // Typography — the one fully-serif theme, display and body alike.
   --font-sans: 'Source Serif 4', Georgia, 'Times New Roman', serif;
   --font-display: var(--font-sans);
+
+  // Charts: navy and burgundy look alike with a red deficiency.
+  --chart-expenses: #a8606f;
 }
 
 :root.theme-private.dark-mode {
@@ -69,6 +72,8 @@
 
   --shadow-card-hover: 0 4px 18px rgba(0, 0, 0, 0.35);
   --shadow-overlay: 0 10px 34px rgba(0, 0, 0, 0.5);
+
+  --chart-expenses: var(--color-accent);
 }
 
 // Amount format: "parenthetical" style, same as vault — but negative amounts keep the

@@ -88,7 +88,12 @@ describe('FinanceStore', () => {
 
   /** Starts a save and answers its PATCH with `204`. */
   function save(row: TransactionRow, next: TransactionEditableFields): void {
-    store.saveTransaction(row, next).subscribe();
+    store
+      .saveTransaction(row.id, {
+        expected: { comment: row.comment, category_id: row.category_id },
+        next,
+      })
+      .subscribe();
     httpMock
       .expectOne(`/api/transactions/${row.id}`)
       .flush(null, { status: 204, statusText: 'No Content' });
@@ -96,9 +101,13 @@ describe('FinanceStore', () => {
 
   it('sends the starting values as expected and the edit as next', () => {
     load([], [transaction({ id: 1, comment: 'old', category_id: 7 })]);
-    const row: TransactionRow = firstRow();
 
-    store.saveTransaction(row, { comment: 'new', category_id: null }).subscribe();
+    store
+      .saveTransaction(1, {
+        expected: { comment: 'old', category_id: 7 },
+        next: { comment: 'new', category_id: null },
+      })
+      .subscribe();
 
     const req = httpMock.expectOne('/api/transactions/1');
     expect(req.request.method).toBe('PATCH');
@@ -255,9 +264,14 @@ describe('FinanceStore', () => {
     const row: TransactionRow = firstRow();
     let failure: unknown = null;
 
-    store.saveTransaction(row, { comment: 'new', category_id: null }).subscribe({
-      error: (error: unknown) => (failure = error),
-    });
+    store
+      .saveTransaction(1, {
+        expected: { comment: 'old', category_id: 7 },
+        next: { comment: 'new', category_id: null },
+      })
+      .subscribe({
+        error: (error: unknown) => (failure = error),
+      });
     httpMock
       .expectOne('/api/transactions/1')
       .flush('changed elsewhere', { status: 409, statusText: 'Conflict' });

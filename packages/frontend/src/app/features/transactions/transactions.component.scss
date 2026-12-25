@@ -1,21 +1,10 @@
-// Fills `.app-main` with the toolbar and the routed tab (a sibling of the router-outlet), which
-// takes the rest of the height, see its own `:host`.
 :host {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  display: contents;
 }
 
-.status-text {
-  color: var(--text-muted);
-
-  &--error {
-    color: var(--color-danger);
-  }
-}
-
-.tabs {
+.transactions__error {
   flex: none;
-  margin-block: -0.5rem -0.75rem;
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  color: var(--color-danger);
 }

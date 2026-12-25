@@ -5,6 +5,7 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
+import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { ShownTransactions } from '../../core/finance/shown-transactions';
 import { account, transaction, transactionsResponse } from './testing/transaction-fixture';
 import { TransactionsStore } from './transactions.store';
@@ -93,6 +94,56 @@ describe('TransactionsStore', () => {
     expect(shown.rows().length).toBe(2);
   });
 
+  describe('category filter', () => {
+    function loadCategorised(): void {
+      httpMock.expectOne('/api/accounts').flush([account({ id: 1 })]);
+      httpMock
+        .expectOne('/api/transactions')
+        .flush(
+          transactionsResponse([
+            transaction({ id: 1, category_id: 1 }),
+            transaction({ id: 2, category_id: 2 }),
+            transaction({ id: 3, purpose: 'rent' }),
+            transaction({ id: 4 }),
+          ]),
+        );
+      httpMock
+        .expectOne('/api/categories')
+        .flush([
+          categoryRow({ id: 1, name: 'Living', pattern: null }),
+          categoryRow({ id: 2, name: 'Power', parent_id: 1, pattern: null }),
+          categoryRow({ id: 3, name: 'Rent', parent_id: 1, pattern: 'rent' }),
+        ]);
+    }
+
+    it('shows a category with its subcategories, also those matched by pattern', () => {
+      loadCategorised();
+      filter.category.set(1);
+      expect(shownIds()).toEqual([1, 2, 3]);
+      expect(store.categoryText()).toBe('Living');
+      filter.category.set(3);
+      expect(shownIds()).toEqual([3]);
+      expect(store.categoryText()).toBe('Living / Rent');
+    });
+
+    it('shows what has no category', () => {
+      loadCategorised();
+      filter.category.set('none');
+      expect(shownIds()).toEqual([4]);
+      expect(store.categoryText()).toBe('Uncategorised');
+    });
+
+    it('drops a transaction from the filter when it gets another category', () => {
+      loadCategorised();
+      filter.category.set('none');
+      finance.assignCategory(store.filteredTransactions(), 2).subscribe();
+      httpMock
+        .expectOne('/api/transactions/assign-category')
+        .flush(null, { status: 204, statusText: 'No Content' });
+      expect(shownIds()).toEqual([]);
+    });
+  });
+
   it('applies the search only after the debounce, over the table columns', () => {
     load(
       [account({ id: 1, label: 'Checking' })],
@@ -128,7 +179,10 @@ describe('TransactionsStore', () => {
     const before: ReturnType<typeof store.rowFilter> = store.rowFilter();
 
     finance
-      .saveTransaction(finance.transactions()[0], { comment: 'edited', category_id: null })
+      .saveTransaction(1, {
+        expected: { comment: null, category_id: null },
+        next: { comment: 'edited', category_id: null },
+      })
       .subscribe();
     httpMock
       .expectOne('/api/transactions/1')

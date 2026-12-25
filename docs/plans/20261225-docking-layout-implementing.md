@@ -237,9 +237,9 @@ Notes:
 
 ### Phase E — Transactions view
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-25 17:20
+- **Ended:** 2026-12-25 17:48
 
 - `SelectionStore`, `DraftGuard` and the sums per month (moved here from phase B).
 - Panels: accounts filter, category filter with sums, edit transaction (also "Edit transactions" for
@@ -251,6 +251,20 @@ Notes:
   and Create category stay.
 - Remove the by-category tab, add the redirect, keep `buildCategoryReport` for the export, and let the
   export dialog choose between list and by category. Update the `transactions-table` skill.
+
+Notes:
+
+- The toolbar shows a chip while accounts are excluded or a category is chosen, because the panel that
+  set the filter may be closed. The accounts panel has an "All accounts" checkbox.
+- The panel picks the category in the searchable tree the assign dialog had, not in a plain list.
+- Unsaved input survives closing the panel and a reload of the data; the save still sends the values the
+  edit started from. "Edit" or "Assign" on a single row drops the ticks.
+- The sums in the categories panel follow period and accounts, not the search; the history follows
+  accounts and category. Both leave the chosen category visible even when reports skip it.
+- The navigation rail is 4 px wider, so that "Transactions" fits on one line (not in Telex).
+- Checked in the browser with demo data: filters, editing, conflict, assigning several, export, leaving
+  with unsaved input, keyboard, language switch, narrow window, themes with measured contrast.
+- Not checked: touch, and a screen reader.
 
 ### Phase F — Overview and accounts
 

@@ -36,6 +36,11 @@
   --color-danger: #b3261e;
   --color-danger-subtle: #fbe9e8;
 
+  // Charts: the two colours tell income from expenses also with a colour vision deficiency (checked
+  // for every theme; a theme whose text and accent are too close sets its own).
+  --chart-income: var(--text-color);
+  --chart-expenses: var(--color-accent);
+
   // Scrim & backdrop
   --color-scrim: rgba(0, 0, 0, 0.45);
   --blur-overlay: blur(4px);

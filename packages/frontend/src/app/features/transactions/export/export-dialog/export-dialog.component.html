@@ -1,11 +1,5 @@
 <header class="app-dialog__header">
-  <h2 class="app-dialog__title" [id]="titleId">
-    {{
-      isList
-        ? i18n.t('transactions.export.titleList')
-        : i18n.t('transactions.export.titleByCategory')
-    }}
-  </h2>
+  <h2 class="app-dialog__title" [id]="titleId">{{ i18n.t('transactions.export.titleList') }}</h2>
 </header>
 
 <div class="app-dialog__body export-dialog">
@@ -17,7 +11,32 @@
       <dd>{{ scope().accounts }}</dd>
       <dt>{{ i18n.t('transactions.export.scopeSearch') }}</dt>
       <dd>{{ scope().search ?? i18n.t('transactions.export.scopeSearchNone') }}</dd>
+      @if (scope().category; as category) {
+        <dt>{{ i18n.t('transactions.edit.categoryLabel') }}</dt>
+        <dd>{{ category }}</dd>
+      }
     </dl>
+
+    <div class="export-dialog__field">
+      <span class="app-dialog__label" id="export-content-label">{{
+        i18n.t('transactions.export.content')
+      }}</span>
+      <div class="app-dialog__segmented" role="group" aria-labelledby="export-content-label">
+        @for (option of sources; track option.view) {
+          <button
+            type="button"
+            class="app-dialog__segment"
+            [attr.aria-pressed]="source() === option"
+            (click)="chooseSource(option)"
+          >
+            {{ i18n.t(sourceKey(option)) }}
+          </button>
+        }
+      </div>
+      @if (isList()) {
+        <p class="app-dialog__hint">{{ i18n.t('transactions.export.contentList') }}</p>
+      }
+    </div>
 
     <div class="export-dialog__field">
       <span class="app-dialog__label" id="export-format-label">{{
@@ -38,12 +57,7 @@
       <p class="app-dialog__hint">{{ formatHint() }}</p>
     </div>
 
-    @if (isList) {
-      <div class="export-dialog__field">
-        <span class="app-dialog__label">{{ i18n.t('transactions.export.content') }}</span>
-        <p class="app-dialog__hint">{{ i18n.t('transactions.export.contentList') }}</p>
-      </div>
-    } @else {
+    @if (!isList()) {
       <div class="export-dialog__field">
         <label class="app-dialog__label" for="export-depth">{{
           i18n.t('transactions.export.depth')
@@ -80,7 +94,7 @@
       </div>
     }
 
-    @if (!isList) {
+    @if (!isList()) {
       <fieldset class="export-dialog__field export-dialog__taxes">
         <legend class="app-dialog__label">{{ i18n.t('transactions.export.taxSections') }}</legend>
         <label class="export-dialog__fit-choice">

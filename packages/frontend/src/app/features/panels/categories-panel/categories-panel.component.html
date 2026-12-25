@@ -1,0 +1,66 @@
+@if (invalidPatternNames(); as names) {
+  <p class="categories-panel__warning" role="status">
+    {{ i18n.t('transactions.byCategory.invalidPatterns', { names }) }}
+  </p>
+}
+@if (sums().length === 0) {
+  <p class="categories-panel__empty">{{ i18n.t('overview.noTransactions') }}</p>
+} @else {
+  <ng-container [ngTemplateOutlet]="list" [ngTemplateOutletContext]="{ sums: sums(), level: 0 }" />
+}
+
+<ng-template #list let-sums="sums" let-level="level">
+  <ul
+    class="categories-panel"
+    [class.categories-panel--root]="level === 0"
+    [attr.aria-label]="level === 0 ? i18n.t('categoriesPanel.label') : null"
+  >
+    @for (sum of sums; track keyOf(sum)) {
+      @let open = isExpanded(sum);
+      <li>
+        <div class="categories-panel__row">
+          @if (sum.children.length > 0) {
+            <button
+              type="button"
+              class="categories-panel__toggle"
+              [attr.aria-expanded]="open"
+              [attr.aria-label]="i18n.t('categoriesPanel.subcategories', { name: nameOf(sum) })"
+              (click)="toggleExpanded(sum)"
+            >
+              <svg
+                class="categories-panel__chevron"
+                [class.categories-panel__chevron--open]="open"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          } @else {
+            <span class="categories-panel__toggle"></span>
+          }
+          <button
+            type="button"
+            class="categories-panel__category"
+            [attr.aria-pressed]="filter.category() === keyOf(sum)"
+            (click)="toggleFilter(sum)"
+          >
+            <span
+              class="categories-panel__swatch"
+              [style.background-color]="colorOf(sum)"
+              aria-hidden="true"
+            ></span>
+            <span class="categories-panel__name">{{ nameOf(sum) }}</span>
+            <span class="categories-panel__sum">{{ sum.sum | number: '1.2-2' : locale() }}</span>
+          </button>
+        </div>
+        @if (open) {
+          <ng-container
+            [ngTemplateOutlet]="list"
+            [ngTemplateOutletContext]="{ sums: sum.children, level: level + 1 }"
+          />
+        }
+      </li>
+    }
+  </ul>
+</ng-template>

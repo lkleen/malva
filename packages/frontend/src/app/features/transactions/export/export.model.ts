@@ -24,6 +24,8 @@ export interface ExportScope {
   readonly period: string;
   readonly accounts: string;
   readonly search: string | null;
+  /** The chosen category; absent when all are covered. */
+  readonly category?: string;
   /** The chosen tax sections; absent when the export is not limited to tax sections. */
   readonly taxSections?: string;
 }

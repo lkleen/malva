@@ -1,0 +1,42 @@
+@if (items().length === 0) {
+  <p class="accounts-panel__empty">{{ i18n.t('overview.noAccounts') }}</p>
+} @else {
+  <div class="accounts-panel" role="group" [attr.aria-label]="i18n.t('accountFilter.label')">
+    <label class="accounts-panel__item accounts-panel__item--all">
+      <input
+        type="checkbox"
+        class="accounts-panel__checkbox"
+        [checked]="allShown()"
+        [indeterminate]="someShown()"
+        (change)="toggleAll()"
+      />
+      <span class="accounts-panel__name">{{ i18n.t('accountFilter.all') }}</span>
+    </label>
+    @for (item of items(); track item.id) {
+      <label class="accounts-panel__item" [title]="item.number">
+        <input
+          type="checkbox"
+          class="accounts-panel__checkbox"
+          [checked]="item.shown"
+          (change)="toggle(item.id)"
+        />
+        <span class="accounts-panel__name">{{ item.label }}</span>
+        <span class="accounts-panel__balance">
+          @if (item.balance !== null) {
+            {{ item.balance | number: '1.2-2' : locale() }} {{ item.currency }}
+          } @else {
+            —
+          }
+        </span>
+      </label>
+    }
+    @for (total of totals(); track total.currency) {
+      <p class="accounts-panel__total">
+        <span>{{ i18n.t(allShown() ? 'overview.totalBalance' : 'accountsPanel.selected') }}</span>
+        <span class="accounts-panel__balance"
+          >{{ total.total | number: '1.2-2' : locale() }} {{ total.currency }}</span
+        >
+      </p>
+    }
+  </div>
+}

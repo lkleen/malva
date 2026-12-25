@@ -1,7 +1,10 @@
 import { DestroyRef, Injectable, computed, inject } from '@angular/core';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { withSubcategories } from '../../core/finance/category-sums';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
+import { SelectionStore } from '../../core/finance/selection.store';
 import { ShownTransactions } from '../../core/finance/shown-transactions';
 import { TranslationService } from '../../core/services/translation.service';
 import { DateRange, isInRange } from '../../core/utils/date-range';
@@ -11,12 +14,12 @@ import {
   type DataTableColDef,
   type DataTableOptions,
 } from '../../shared/components/data-table/data-table.model';
-import { accountsSummary } from './account-filter/accounts-summary';
+import { accountsSummary } from './accounts-summary';
 
 /**
- * What the transaction views (tabs) share: the table's columns and the rows that pass the
- * {@link FilterStore}. The rows themselves are the {@link FinanceStore}'s. Provided in the shell's
- * `providers`, so opening the page refreshes the data and switching tabs does not.
+ * What the table, the export and the toolbar of the transactions view share: the columns and the
+ * rows that pass the {@link FilterStore}. The rows themselves are the {@link FinanceStore}'s.
+ * Provided by the view, so opening it refreshes the data.
  */
 @Injectable()
 export class TransactionsStore {
@@ -118,23 +121,45 @@ export class TransactionsStore {
   };
 
   /**
-   * The filter every view applies: account not excluded, booking date within the range and the
-   * search matching. `null` when none of them restricts anything, so views skip the pass entirely.
+   * By the category a transaction is assigned to, stored or matched by pattern. Reads the assignment
+   * only while a category is chosen: only then must an edit yield a new filter, which takes the table
+   * back to its first page.
+   */
+  private readonly categoryFilter = computed<((row: TransactionRow) => boolean) | null>(() => {
+    const chosen: number | 'none' | null = this.filter.category();
+    if (chosen === null) return null;
+    const assignment: ReadonlyMap<number, CategoryRow | null> =
+      this.finance.categoryAssignment().byTransactionId;
+    if (chosen === 'none') return (row: TransactionRow): boolean => assignment.get(row.id) === null;
+    const ids: ReadonlySet<number> = withSubcategories(chosen, this.finance.categories());
+    return (row: TransactionRow): boolean => {
+      const category: CategoryRow | null | undefined = assignment.get(row.id);
+      return category !== null && category !== undefined && ids.has(category.id);
+    };
+  });
+
+  /**
+   * The filter of the view: account not excluded, booking date within the range, category and search
+   * matching. `null` when none of them restricts anything, so the table skips the pass entirely.
    */
   readonly rowFilter = computed<((row: TransactionRow) => boolean) | null>(() => {
     const range: DateRange | null = this.filter.range();
     const excluded: ReadonlySet<number> = this.filter.excludedAccountIds();
     const search: string = this.filter.search();
-    if (range === null && excluded.size === 0 && search.trim() === '') return null;
+    const inCategory: ((row: TransactionRow) => boolean) | null = this.categoryFilter();
+    if (range === null && excluded.size === 0 && inCategory === null && search.trim() === '') {
+      return null;
+    }
     return (row: TransactionRow): boolean =>
       !excluded.has(row.account_id) &&
       (range === null || isInRange(row.booking_date, range)) &&
+      (inCategory === null || inCategory(row)) &&
       quickFilterMatches(row, this.transactionColumns, search);
   });
 
   /**
    * The account selection as one line ("All accounts", "2 of 3 accounts", …) for the
-   * export's scope.
+   * toolbar and the export's scope.
    */
   readonly accountsText = computed<string>((): string =>
     accountsSummary({
@@ -143,6 +168,14 @@ export class TransactionsStore {
       i18n: this.i18n,
     }),
   );
+
+  /** The chosen category's path, "Unassigned", or `null` without a category filter. */
+  readonly categoryText = computed<string | null>((): string | null => {
+    const chosen: number | 'none' | null = this.filter.category();
+    if (chosen === null) return null;
+    if (chosen === 'none') return this.i18n.t('categoriesPanel.unassigned');
+    return this.finance.categoryPathsById().get(chosen) ?? String(chosen);
+  });
 
   readonly filteredTransactions = computed<readonly TransactionRow[]>(() => {
     this.finance.revision(); // Recompute after an in-place edit (see `FinanceStore.saveTransaction`).
@@ -153,6 +186,10 @@ export class TransactionsStore {
 
   constructor() {
     this.finance.refresh();
-    inject(DestroyRef).onDestroy(inject(ShownTransactions).use(this.filteredTransactions));
+    const destroyRef: DestroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(inject(ShownTransactions).use(this.filteredTransactions));
+    // A bulk command must not reach rows the user no longer sees.
+    const selection: SelectionStore = inject(SelectionStore);
+    destroyRef.onDestroy((): void => selection.clearTicks());
   }
 }

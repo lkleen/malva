@@ -10,11 +10,11 @@ import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { LocaleService } from '../../../core/services/locale.service';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
-import { TransactionDialogs } from '../transaction-dialogs';
-import { TransactionsExport } from '../export/transactions-export';
-import { CategoryDialogs } from '../../categories/category-dialogs';
 import { account, transaction, transactionsResponse } from '../testing/transaction-fixture';
-import { TransactionsStore } from '../transactions.store';
+import { FinanceStore } from '../../../core/finance/finance.store';
+import { SelectionStore } from '../../../core/finance/selection.store';
+import { DockingController } from '../../../shared/docking/docking.controller';
+import { provideTransactionsView, useNarrowView } from '../testing/transactions-view';
 import { TransactionsListComponent } from './transactions-list.component';
 
 registerLocaleData(localeDe);
@@ -50,17 +50,11 @@ describe('TransactionsListComponent', () => {
     installMutationObserverMock();
     TestBed.configureTestingModule({
       imports: [TransactionsListComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        TransactionsStore,
-        TransactionDialogs,
-        TransactionsExport,
-        CategoryDialogs,
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideTransactionsView()],
     });
     fixture = TestBed.createComponent(TransactionsListComponent);
     httpMock = TestBed.inject(HttpTestingController);
+    useNarrowView(TestBed.inject(DockingController));
     root = fixture.nativeElement as HTMLElement;
   });
 
@@ -323,56 +317,51 @@ describe('TransactionsListComponent', () => {
     expect(root.textContent).not.toContain('2026-03-15');
   });
 
-  it('right-click then Edit saves a new comment and category, and the list repaints in place', async () => {
-    await load({
-      accounts: [account({ id: 1 })],
-      items: [transaction({ id: 5, purpose: 'Direct debit', comment: 'Old note' })],
-      categories: [categoryRow({ id: 9, name: 'Groceries' })],
-    });
-
-    const cell: Element | undefined = bodyRows()[0].children[COL.purpose];
-    cell.dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 }),
+  function menuItems(row: number): HTMLElement[] {
+    bodyRows()[row].children[COL.purpose].dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
     );
-    await settle();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLElement>('[cdkMenuItem]'));
+  }
 
-    const labels: string[] = Array.from(
-      document.querySelectorAll<HTMLElement>('[cdkMenuItem]'),
-    ).map((el: HTMLElement) => el.textContent?.trim() ?? '');
-    expect(labels).toEqual(['View', 'Edit', 'Assign', 'Create category']);
-    expect(document.querySelectorAll<HTMLElement>('[cdkMenuItem]')[2].title).toBe(
-      'Assign this transaction to a category, or remove its category',
-    );
-    document.querySelectorAll<HTMLElement>('[cdkMenuItem]')[1].click();
+  it('makes a clicked row the active transaction', async () => {
+    await load({ items: [transaction({ id: 5 }), transaction({ id: 6 })] });
+    bodyRows()[1].click();
     await settle();
+    expect(TestBed.inject(SelectionStore).transactionId()).toBe(6);
+    expect(bodyRows()[1].getAttribute('aria-current')).toBe('true');
+  });
 
-    const dialog: HTMLElement | null = document.querySelector('app-transaction-edit-dialog');
-    if (!dialog) throw new Error('edit dialog not rendered');
-    const textarea: HTMLTextAreaElement | null = dialog.querySelector('textarea');
-    if (!textarea) throw new Error('textarea not rendered');
-    textarea.value = 'New note';
-    textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    const groceries: HTMLElement | undefined = Array.from(
-      dialog.querySelectorAll<HTMLElement>('tbody tr'),
-    ).find((el: HTMLElement) => el.textContent?.trim() === 'Groceries');
-    if (!groceries) throw new Error('category row not rendered');
-    groceries.click();
+  it.each(['Edit', 'Assign'])('right-click then %s opens the transaction panel', async (label) => {
+    await load({ items: [transaction({ id: 5 })] });
+    const items: HTMLElement[] = menuItems(0);
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      'View',
+      'Edit',
+      'Assign',
+      'Create category',
+    ]);
+    items.find((item) => item.textContent?.trim() === label)?.click();
     await settle();
+    expect(TestBed.inject(SelectionStore).transactionId()).toBe(5);
+    expect(TestBed.inject(DockingController).narrowPanel()?.id).toBe('details');
+  });
 
-    const save: HTMLButtonElement | undefined = Array.from(
-      dialog.querySelectorAll<HTMLButtonElement>('button'),
-    ).find((el: HTMLButtonElement) => el.textContent?.trim() === 'Save');
-    if (!save) throw new Error('Save button not rendered');
-    save.click();
+  it('repaints in place after an edit', async () => {
+    await load({ items: [transaction({ id: 5, comment: 'Old note' })] });
+    TestBed.inject(FinanceStore)
+      .saveTransaction(5, {
+        expected: { comment: 'Old note', category_id: null },
+        next: { comment: 'New note', category_id: null },
+      })
+      .subscribe();
     httpMock
-      .expectOne({ method: 'PATCH', url: '/api/transactions/5' })
+      .expectOne('/api/transactions/5')
       .flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-
-    expect(document.querySelector('app-transaction-edit-dialog')).toBeNull();
     expect(root.textContent).toContain('New note');
     expect(root.textContent).not.toContain('Old note');
-    expect(root.textContent).toContain('Groceries');
   });
 
   it('right-click then View lists the transaction columns in the details dialog', async () => {
@@ -456,11 +445,8 @@ describe('TransactionsListComponent', () => {
       expect(isIdle()).toBe(true);
     });
 
-    it('disables View and Edit on a selected row; Assign saves the selection and clears it', async () => {
-      await load({
-        items: [tx(1), tx(2)],
-        categories: [categoryRow({ id: 4, name: 'Food' })],
-      });
+    it('offers only Assign for a row among several ticked ones, for all of them', async () => {
+      await load({ items: [tx(1), tx(2)] });
       boxes()[0].click();
       boxes()[1].click();
       await settle();
@@ -468,25 +454,8 @@ describe('TransactionsListComponent', () => {
       expect(disabledFlags(items)).toEqual(['true', 'true', null, 'true']);
       items[2].click();
       await settle();
-      const dialog: HTMLElement | null = document.querySelector('app-transaction-assign-dialog');
-      if (!dialog) throw new Error('assign dialog not rendered');
-      expect(dialog.textContent).toContain('2 transactions');
-      const food: HTMLElement | undefined = Array.from(
-        dialog.querySelectorAll<HTMLElement>('tbody tr'),
-      ).find((el: HTMLElement) => el.textContent?.trim() === 'Food');
-      if (!food) throw new Error('category row not rendered');
-      food.click();
-      await settle();
-      const request = httpMock.expectOne({
-        method: 'POST',
-        url: '/api/transactions/assign-category',
-      });
-      expect((request.request.body as { items: unknown[] }).items.length).toBe(2);
-      // The selection is only cleared once the save is confirmed.
-      expect(isIdle()).toBe(false);
-      request.flush(null, { status: 204, statusText: 'No Content' });
-      await settle();
-      expect(isIdle()).toBe(true);
+      expect(TestBed.inject(DockingController).narrowPanel()?.id).toBe('details');
+      expect([...TestBed.inject(SelectionStore).tickedIds()]).toEqual([1, 2]);
     });
 
     it('a row outside the selection, or a single ticked row, keeps the single-row menu', async () => {

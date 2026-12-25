@@ -133,6 +133,9 @@ export function validateTreeMode<Row>(params: TreeModeParams<Row>): void {
       `data-table: treeData.groupDefaultExpanded must be an integer >= -1, got ${groupDefaultExpanded}`,
     );
   }
+  if (options.rowActivation === true) {
+    throw new Error("data-table: tree mode has no rowActivation, use rowSelection 'single'");
+  }
   for (const column of columns) {
     if (isVisibleColumn(column) && (column.filter === 'numeric' || column.filter === 'date')) {
       throw new Error(

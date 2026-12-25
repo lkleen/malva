@@ -12,7 +12,7 @@ import {
   type DataTableColDef,
   type DataTableVisibleColDef,
 } from '../../../shared/components/data-table/data-table.model';
-import { compareReportRows, type CategoryReportRow } from '../by-category/category-report';
+import { compareReportRows, type CategoryReportRow } from './category-report';
 import type {
   ExportCell,
   ExportColumn,

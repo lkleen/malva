@@ -1,6 +1,6 @@
 ---
 name: transactions-table
-description: Rules for the transactions table and by-category report across backend, shared contract and frontend views. Use BEFORE adding, changing or removing anything about transaction columns, the `/api/transactions` route or repository, `TransactionRow`, or sorting/filtering/paging. Columns are served and displayed exactly as stored; the backend never modifies them; sorting, filtering and paging are client-side PrimeNG `p-table` features. The by-category view applies a documented exception to group transactions.
+description: Rules for the transactions table, its panels and the by-category export across backend, shared contract and frontend views. Use BEFORE adding, changing or removing anything about transaction columns, the `/api/transactions` route or repository, `TransactionRow`, or sorting/filtering/paging. Columns are served and displayed exactly as stored; the backend never modifies them; sorting, filtering and paging are client-side PrimeNG `p-table` features. Assigning a transaction to a category by pattern (filter, sums, history, export) is the one documented exception.
 ---
 
 # Transactions table
@@ -13,8 +13,9 @@ would only be right for some rows, so this app does not interpret them.
 
 Files: `packages/backend/src/repositories/transaction.ts`, `packages/backend/src/routes/transactions.ts`,
 `packages/shared/src/contracts/transactions.d.ts` (`TransactionRow`),
-`packages/frontend/src/app/features/transactions/` (shell, store, routes, list and by-category
-tabs; `transactions-tabs.ts` is the single source for both tab definitions).
+`packages/frontend/src/app/features/transactions/` (view, layout, store, routes, `list/` with the table,
+`transaction-menu.ts`, `category-field/`, `export/`) and `packages/frontend/src/app/features/panels/`
+(accounts, categories, transaction and history panel).
 
 ## 1. Columns are served exactly as stored (backend)
 
@@ -59,30 +60,30 @@ tabs; `transactions-tabs.ts` is the single source for both tab definitions).
   pattern-matched category of §2.5 — a transaction without a stored id shows the dash.
 - Show every **meaningful** column (filled on real data, not an empty legacy column); omit
   never-filled ones (`counterparty_name2`), plus `id`. `comment` and `pending` are shown as stored
-  (`pending` as a yes/no value, not the raw boolean). Four columns are served for category matching (in the by-category view) but not
-  displayed in either tab: `purpose_code`, `mandate_id`, `creditor_id`, `customer_reference` (almost always
+  (`pending` as a yes/no value, not the raw boolean). Four columns are served for category matching but not
+  displayed: `purpose_code`, `mandate_id`, `creditor_id`, `customer_reference` (almost always
   `NONREF`).
 - Header labels come from the translations (`en.json` and `de.json`), never from field names.
   Labels must stay true to the raw column.
-- The row context menu has "View", which opens a details dialog with every displayed column of the
-  list tab (same display rules; the four matching-only fields stay hidden), and "Edit", which opens
-  the edit dialog for `comment` and the category (picked in a category tree, or unset with "No
-  category"), and "Assign" (with a tooltip), which opens a dialog with the same searchable category
-  tree where a pick saves the category at once ("No category" unassigns; the comment stays). Both
-  tabs offer them on transaction rows (`showDetailsOf(store.transactionColumns, …)` for View,
-  `TransactionDialogs.menuItems(row)` for Edit and Assign; `CategoryDialogs` for Create category).
-  "Create category" is in the single-row menu only and disabled in the bulk menu; it opens the category
-  dialog prefilled from the transaction (`categoryDraftFrom`). The by-category tab's category nodes,
-  except "Unassigned", offer Edit (the category dialog).
-- Multi-row selection (checkbox column, `<app-data-table>` `rowSelection: { mode: 'multiple' }`) works
-  in both tabs; in the by-category tree only transaction rows are selectable. Right-clicking a row in
-  a multi-row selection disables View and Edit, and Assign assigns the whole selection through
-  `FinanceStore.assignCategory` (one request). Right-clicking outside the selection gives the
-  single-row menu. Never assign or edit a row that is not selected and visible.
+- The row context menu (`TransactionMenu`) has "View", a details dialog with every displayed column (same
+  display rules; the matching-only fields stay hidden), "Edit" and "Assign", which show the transaction
+  panel (`TransactionEditor.open(id, 'comment' | 'category')`), and "Create category", which opens the
+  category dialog prefilled from the transaction (`categoryDraftFrom`). There is no edit or assign dialog.
+- A click or Enter makes a row the **active** one (`rowActivation`, `SelectionStore.transactionId`), shown in
+  the transaction panel. Its checkbox **ticks** it (`SelectionStore.tickedIds`). Never mix the two.
+- The panel edits `comment` and the category of the active transaction and saves through
+  `FinanceStore.saveTransaction(id, { expected, next })`, where `expected` are the values the edit **started
+  from**, never the row's current ones. Unsaved input is a draft registered with `DraftGuard`; nothing may
+  replace it without `mayLeave()`.
+- While several rows are ticked, the panel assigns one category to all of them in one request
+  (`FinanceStore.assignCategory`) and clears the ticks after the save. Right-clicking a ticked row then
+  offers only Assign; right-clicking outside the selection gives the single-row menu. Never assign or edit
+  a row that is not selected and visible.
 
 ## 2.5. Category assignment (documented exception)
 
-The by-category tab groups transactions by category using the Hibiscus assignment rule: stored `category_id` wins; when NULL or unknown, the
+The category filter, the sums in the categories panel, the history chart and the export by category use the
+Hibiscus assignment rule: stored `category_id` wins; when NULL or unknown, the
 first matching category by `ORDER BY COALESCE(number,''), name` is assigned. A category matches
 when its `kind` (expense/income/all) and account scope fit, and its pattern (if set) matches the transaction's searchable
 fields. The searchable fields are (in order): `purpose` (with newlines removed), `counterparty_name`, `counterparty_name2`,
@@ -90,7 +91,7 @@ fields. The searchable fields are (in order): `purpose` (with newlines removed),
 Account scope: `account_id` matches `category.account_id` when set; `account.category` matches `category.account_category` when set;
 `skip_in_reports` excludes the category.
 This is a deliberate interpretation of stored values, and **the only one** allowed in the
-transactions views (see §1). It is scoped strictly to grouping: displayed values in both tabs stay
+transactions views (see §1). It is scoped strictly to grouping and filtering: displayed values stay
 raw, and no value is modified by the assignment. The `assignCategories()` function
 (`core/utils/category-matching.ts`) implements the rule exactly, including Hibiscus's comma-split
 non-regex patterns and full-match regex (`Java matches()`, emulated with `^(?:pattern)$`). Invalid
@@ -102,18 +103,18 @@ regex patterns are reported as a visible warning, never silently ignored.
   client-side. The backend route does not sort, filter or page for the table's sake, and gains no
   `limit`/`offset`, filter or sort parameters on `GET /api/transactions`. The frontend does not
   re-implement any of this with hand-rolled state.
-- **Date range filtering** and **account filtering** are the generic external filter mechanism:
-  `<app-period-picker>` and `<app-account-filter>` in the shell's toolbar manipulate the
-  the shared `FilterStore`'s `range` and `excludedAccountIds` signals. `TransactionsStore`'s `rowFilter` computed
-  (combining both, plus the search) is passed to both tabs' `externalFilter` input, filtering
-  client-side. The date range picker starts on the user's first date preset and persists within the
-  session only (no persistence between sessions); the account filter's state is the set of unchecked
-  account ids (session only), so every account — including late-loading ones — starts checked.
+- **Period, accounts, category and search** are the external filter: `<app-period-picker>`, the search
+  field and the accounts and categories panels set the shared `FilterStore` (`range`,
+  `excludedAccountIds`, `category`, search). `TransactionsStore.rowFilter` combines them and is the table's
+  `externalFilter`, filtering client-side. All of them last for the session only. The account filter is the
+  set of excluded ids, so every account, including late-loading ones, starts included. A category includes
+  its subcategories; `'none'` means transactions without one. A filter whose panel may be closed needs a
+  chip in the toolbar.
 - The selection is pruned to the rows passing these filters, and a bulk action only touches selected,
   visible rows. The header checkbox selects all rows passing the filters (all pages), not only the
   current page.
 - Before writing any table code, follow the `angular-primeng-table` skill. Use `<app-data-table>`
-  in `transactions.component.html` — it wraps PrimeNG's `p-table` with column-owned lambdas and
+  in `list/transactions-list.component.html` — it wraps PrimeNG's `p-table` with column-owned lambdas and
   raw rows. It follows the active theme through the CSS bridge in `src/styles/_primeng-table.scss`.
 - The backend returns all rows, `ORDER BY id` only for a deterministic response; that is transport,
   not table behaviour. The table loads every row in one request (about 10,000 rows) and does all
@@ -152,13 +153,14 @@ regex patterns are reported as a visible warning, never silently ignored.
 
 ## 3.5. Export (`features/transactions/export/`)
 
-- The export writes **what the view shows**: the list exports `DataTableComponent.exportSnapshot()`
-  (visible columns in the user's order, rows after every filter, in display order); the
-  by-category view exports its own `rows()` + `columns` through `buildCategoryExport`, which builds
-  the tree, order and sums with the table's own helpers (`toTreeNodes`, `sortTreeNodes` with
-  `compareReportRows`, `computeTreeAggregates`). Never re-derive a column value, a sum or an order
-  for the export — reuse the view's column definitions so screen and file cannot drift.
-- Views produce a format-neutral `ExportDocument`; the writers (`toCsv`, `toJson`, `toPdf`) only
+- The export writes **what passes the view's filters**. The dialog offers two contents, each an
+  `ExportSource` (`export-source.ts`) with its own remembered options: the list exports
+  `DataTableComponent.exportSnapshot()` (visible columns in the user's order, rows after every filter, in
+  display order); `CategoryExportSource` builds the report by category from
+  `store.filteredTransactions()` through `buildCategoryReport` and `buildCategoryExport`, with the table's
+  own helpers (`toTreeNodes`, `sortTreeNodes` with `compareReportRows`, `computeTreeAggregates`). Never
+  re-derive a column value, a sum or an order for the export.
+- Sources produce a format-neutral `ExportDocument`; the writers (`toCsv`, `toJson`, `toPdf`) only
   format it. `jspdf`/`jspdf-autotable` are loaded only through `import()` inside `toPdf`.
 - A new transaction column shows up in the list export automatically. An amount column must be
   added to `AMOUNT_COLUMNS` in `list-export.ts` so it is exported as a number.

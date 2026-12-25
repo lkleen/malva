@@ -1,0 +1,53 @@
+<span class="category-field__label" [id]="id + '-label'">{{ label() }}</span>
+<button
+  #trigger
+  #origin="cdkOverlayOrigin"
+  cdkOverlayOrigin
+  type="button"
+  class="category-field__trigger"
+  aria-haspopup="dialog"
+  [id]="id"
+  [attr.aria-labelledby]="id + '-label ' + id"
+  [attr.aria-expanded]="isOpen()"
+  [disabled]="disabled()"
+  (click)="isOpen.set(!isOpen())"
+>
+  <span class="category-field__text">{{ text() }}</span>
+  <svg class="category-field__chevron" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="isOpen()"
+  [cdkConnectedOverlayPositions]="positions"
+  [cdkConnectedOverlayPush]="true"
+  cdkConnectedOverlayHasBackdrop
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="close()"
+  (detach)="close()"
+>
+  <div
+    class="category-field__panel"
+    role="dialog"
+    cdkTrapFocus
+    cdkTrapFocusAutoCapture
+    [attr.aria-label]="label()"
+  >
+    <app-category-picker
+      [categories]="finance.categories()"
+      [selectedId]="value() ?? null"
+      (picked)="pick($event)"
+    />
+    <button
+      type="button"
+      class="toolbar-control category-field__none"
+      [disabled]="value() === null"
+      (click)="pick(null)"
+    >
+      {{ i18n.t('transactions.edit.noCategory') }}
+    </button>
+  </div>
+</ng-template>

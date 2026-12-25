@@ -5,7 +5,7 @@ import {
   type DataTableColDef,
   type DataTableVisibleColDef,
 } from '../../../shared/components/data-table/data-table.model';
-import { buildCategoryReport, type CategoryReportRow } from '../by-category/category-report';
+import { buildCategoryReport, type CategoryReportRow } from './category-report';
 import { transaction } from '../testing/transaction-fixture';
 import { buildCategoryExport, maxCategoryDepth } from './category-export';
 import type { ExportDepth, ExportDocument, ExportRow, ExportScope } from './export.model';

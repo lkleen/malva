@@ -4,18 +4,20 @@
   [options]="options"
   [loading]="finance.loading()"
   [externalFilter]="store.rowFilter()"
-  [density]="densities.densityFor(densityView)()"
-  [(selectedRowIds)]="selectedRowIds"
+  [density]="densities.densityFor('transactions-list')()"
+  [activeRowId]="selection.transactionId()"
+  (rowActivated)="editor.activate($event.id)"
+  [(selectedRowIds)]="selection.tickedIds"
 >
   <ng-template appDataTableCell="amount" let-value="value">
     <app-transaction-amount-cell [amount]="asAmount(value)" />
   </ng-template>
 </app-data-table>
 
-@if (selectedRows().length > 0) {
+@if (selection.tickedTransactions().length > 0) {
   <app-transactions-selection-bar
-    [rows]="selectedRows()"
-    (assign)="assignSelected()"
-    (cleared)="clearSelection()"
+    [rows]="selection.tickedTransactions()"
+    (assign)="assignTicked()"
+    (cleared)="selection.clearTicks()"
   />
 }

@@ -52,6 +52,8 @@
   // reads against hover (`--surface-hover`), greenbar's stripe and both colour schemes alike —
   // `--color-accent-subtle` alone is too close to the hover tint in some themes.
   --app-table-row-selected-bg: color-mix(in srgb, var(--app-table-accent) 22%, var(--app-table-bg));
+  // The active row (`options.rowActivation`), quieter than a ticked one.
+  --app-table-row-active-bg: color-mix(in srgb, var(--app-table-accent) 12%, var(--app-table-bg));
   --app-table-radius: var(--radius-base);
   --app-table-font-family: var(--font-sans);
   --app-table-font-size: var(--text-sm);
@@ -214,4 +216,29 @@ app-data-table {
 
   --p-treetable-paginator-top-border-color: var(--app-table-border-color);
   --p-treetable-paginator-bottom-border-color: var(--app-table-border-color);
+}
+
+// --- The active row (`options.rowActivation`) ---
+// A bar at the leading edge, so that it differs from a ticked row, whose background it may have too.
+app-data-table .data-table.data-table--activatable {
+  tbody > tr[tabindex] {
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: -2px;
+    }
+  }
+
+  tbody > tr.data-table__row--active {
+    background: var(--app-table-row-active-bg);
+
+    > td:first-child {
+      box-shadow: inset 3px 0 0 var(--app-table-accent);
+    }
+  }
+
+  tbody > tr.data-table__row--active.data-table__row--selected {
+    background: var(--app-table-row-selected-bg);
+  }
 }

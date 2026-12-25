@@ -1,0 +1,144 @@
+@if (editor.rows(); as rows) {
+  @if (rows.length > 0) {
+    <div class="transaction-panel">
+      <div>
+        <p class="transaction-panel__amount">{{ tickedSum() | number: '1.2-2' : locale() }}</p>
+        <p class="transaction-panel__name">
+          {{ i18n.t('transactions.assign.summaryMany', { count: rows.length }) }}
+        </p>
+      </div>
+      <ul
+        class="transaction-panel__list"
+        tabindex="0"
+        [attr.aria-label]="i18n.t('transactions.selection.label')"
+      >
+        @for (row of rows; track row.id) {
+          <li class="transaction-panel__item">
+            <span class="transaction-panel__item-name">{{ name(row) }}</span>
+            <span class="transaction-panel__item-amount">{{
+              row.amount | number: '1.2-2' : locale()
+            }}</span>
+          </li>
+        }
+      </ul>
+      <dl class="transaction-panel__facts">
+        <dt>{{ i18n.t('transactionPanel.currentCategory') }}</dt>
+        <dd>{{ tickedCategory() }}</dd>
+      </dl>
+      <app-category-field
+        [label]="i18n.t('transactions.assign.title')"
+        [value]="editor.bulkCategory()"
+        [placeholder]="i18n.t('transactionPanel.chooseCategory')"
+        [disabled]="editor.bulkSaving()"
+        (picked)="editor.bulkCategory.set($event)"
+      />
+      @if (editor.bulkFailure(); as failure) {
+        <div class="transaction-panel__error" role="alert">
+          @if (failure.kind === 'conflict') {
+            {{
+              failure.conflicts === null
+                ? i18n.t('transactions.edit.conflict')
+                : i18n.t('transactions.assign.conflictMany', { count: failure.conflicts })
+            }}
+          } @else {
+            {{ i18n.t('transactions.edit.error') }}
+          }
+          <app-trace-id [traceId]="failure.traceId" />
+          @if (failure.kind === 'conflict') {
+            <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
+              {{ i18n.t('transactionPanel.loadCurrent') }}
+            </button>
+          }
+        </div>
+      }
+      <div class="transaction-panel__actions">
+        <button
+          type="button"
+          class="toolbar-control toolbar-control--primary"
+          [disabled]="!canAssign()"
+          (click)="editor.saveTicked()"
+        >
+          {{ i18n.t('transactions.menuAssign') }}
+        </button>
+        <button type="button" class="toolbar-control" (click)="selection.clearTicks()">
+          {{ i18n.t('table.clearSelection') }}
+        </button>
+      </div>
+    </div>
+  } @else if (editor.row(); as row) {
+    @let values = editor.values();
+    <div class="transaction-panel">
+      <div>
+        <p
+          class="transaction-panel__amount"
+          [class.transaction-panel__amount--positive]="row.amount > 0"
+        >
+          {{ row.amount | number: '1.2-2' : locale() }}
+        </p>
+        <p class="transaction-panel__name">{{ row.counterparty_name ?? '—' }}</p>
+      </div>
+      <dl class="transaction-panel__facts">
+        <dt>{{ i18n.t('transactions.colDate') }}</dt>
+        <dd>{{ row.booking_date }}</dd>
+        <dt>{{ i18n.t('transactions.colValuta') }}</dt>
+        <dd>{{ row.value_date }}</dd>
+        <dt>{{ i18n.t('transactions.byCategory.colAccount') }}</dt>
+        <dd>{{ account() }}</dd>
+        <dt>{{ i18n.t('transactionPanel.purpose') }}</dt>
+        <dd>{{ row.purpose ?? '—' }}</dd>
+      </dl>
+      <app-category-field
+        [label]="i18n.t('transactions.edit.categoryLabel')"
+        [value]="values?.category_id ?? null"
+        [disabled]="editor.saving()"
+        (picked)="editor.edit({ category_id: $event })"
+      />
+      <label class="transaction-panel__field">
+        {{ i18n.t('transactions.edit.commentLabel') }}
+        <textarea
+          #comment
+          class="transaction-panel__comment"
+          rows="3"
+          [disabled]="editor.saving()"
+          [value]="values?.comment ?? ''"
+          (input)="onCommentInput($event)"
+        ></textarea>
+      </label>
+      @if (editor.failure(); as failure) {
+        <div class="transaction-panel__error" role="alert">
+          {{
+            i18n.t(
+              failure.kind === 'conflict' ? 'transactions.edit.conflict' : 'transactions.edit.error'
+            )
+          }}
+          <app-trace-id [traceId]="failure.traceId" />
+          @if (failure.kind === 'conflict') {
+            <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
+              {{ i18n.t('transactionPanel.loadCurrent') }}
+            </button>
+          }
+        </div>
+      }
+      <div class="transaction-panel__actions">
+        <button
+          type="button"
+          class="toolbar-control toolbar-control--primary"
+          [disabled]="!canSave()"
+          (click)="editor.save()"
+        >
+          {{ i18n.t('transactions.edit.save') }}
+        </button>
+        <button
+          type="button"
+          class="toolbar-control"
+          [disabled]="!editor.dirty() || editor.saving()"
+          (click)="editor.discard()"
+        >
+          {{ i18n.t('transactions.edit.cancel') }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <p class="transaction-panel__empty">{{ i18n.t('transactionPanel.empty') }}</p>
+  }
+}

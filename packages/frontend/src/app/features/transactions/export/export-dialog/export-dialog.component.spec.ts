@@ -9,7 +9,7 @@ import { TRACE_ID_A } from '../../../../core/utils/testing/traced-response';
 import type { ExportDepth, ExportDocument, ExportOptions } from '../export.model';
 import type { PdfResult } from '../export-writers';
 import type { PdfLayout } from '../pdf-layout';
-import type { ExportSource } from '../transactions-export';
+import type { ExportSource } from '../export-source';
 import {
   EXPORT_DIALOG_TITLE_ID,
   EXPORT_FILE_WRITERS,
@@ -83,7 +83,7 @@ describe('ExportDialogComponent', () => {
   let build: Mock<(options: ExportOptions) => ExportDocument>;
   let taxSections: WritableSignal<readonly TaxSection[] | null>;
   let taxSectionsError: WritableSignal<RequestFailure | null>;
-  let remember: Mock<(options: ExportOptions) => void>;
+  let remember: Mock<ExportDialogData['remember']>;
   let createObjectURL: Mock<(blob: Blob) => string>;
   let revokeObjectURL: Mock<(url: string) => void>;
 
@@ -125,21 +125,31 @@ describe('ExportDialogComponent', () => {
     initial: ExportOptions,
     view: ExportSource['view'] = 'transactions-by-category',
   ): Promise<HTMLElement> {
+    const list: ExportSource = {
+      view: 'transactions-list',
+      maxDepth: null,
+      taxSections: null,
+      taxSectionsError: null,
+      build,
+    };
+    const byCategory: ExportSource = {
+      view: 'transactions-by-category',
+      maxDepth: signal<number>(2),
+      taxSections,
+      taxSectionsError,
+      build,
+    };
     const data: ExportDialogData = {
-      source: {
-        view,
-        maxDepth: view === 'transactions-list' ? null : signal<number>(2),
-        taxSections: view === 'transactions-list' ? null : taxSections,
-        taxSectionsError: view === 'transactions-list' ? null : taxSectionsError,
-        build,
-      },
+      sources: [list, byCategory],
+      initial: view === 'transactions-list' ? list : byCategory,
       scope: signal({
         period: '2026-01-01 – 2026-09-30',
         accounts: '2 of 3 accounts',
         search: null,
       }),
       range: signal({ from: '2026-01-01', to: '2026-09-30' }),
-      initial,
+      optionsFor: (source: ExportSource): ExportOptions =>
+        source.view === view ? initial : { ...PDF_OPTIONS_CSV, depth: 'all' },
       remember,
     };
     TestBed.inject(Dialog).open<void, ExportDialogData>(ExportDialogComponent, {
@@ -181,7 +191,10 @@ describe('ExportDialogComponent', () => {
     expect(el.querySelector('.export-dialog__page')).not.toBeNull();
     expect(el.querySelector('#export-paper')).not.toBeNull();
     expect(el.querySelectorAll('input[name="export-fit"]').length).toBe(3);
-    expect(remember).toHaveBeenLastCalledWith(expect.objectContaining({ format: 'pdf' }));
+    expect(remember).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ format: 'pdf' }),
+    );
 
     button(el, 'JSON').click();
     await settle();
@@ -203,13 +216,32 @@ describe('ExportDialogComponent', () => {
     slider.dispatchEvent(new Event('input'));
     await settle();
     expect(slider.getAttribute('aria-valuetext')).toBe('Every transaction');
-    expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ depth: 'all' }));
+    expect(build).toHaveBeenLastCalledWith(
+      expect.objectContaining({ depth: 'all' }),
+      expect.anything(),
+    );
     expect(el.textContent).toContain('5 rows in the file');
 
     TestBed.inject(Dialog).closeAll();
     const list: HTMLElement = await open({ ...PDF_OPTIONS, format: 'csv' }, 'transactions-list');
     expect(list.querySelector('#export-depth')).toBeNull();
     expect(list.textContent).toContain('Export transactions');
+  });
+
+  it('switches between the list and the report, each with its own options', async () => {
+    const el: HTMLElement = await open({ ...PDF_OPTIONS, format: 'json' }, 'transactions-list');
+    expect(button(el, 'List').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('#export-depth')).toBeNull();
+
+    button(el, 'By category').click();
+    await settle();
+    expect(button(el, 'CSV').getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelector('#export-depth')).not.toBeNull();
+    expect(el.querySelector('.export-dialog__file')?.textContent).toContain('by-category');
+    expect(remember).toHaveBeenLastCalledWith(
+      expect.objectContaining({ view: 'transactions-by-category' }),
+      expect.objectContaining({ format: 'csv' }),
+    );
   });
 
   function taxBoxes(el: HTMLElement): HTMLInputElement[] {
@@ -229,18 +261,28 @@ describe('ExportDialogComponent', () => {
     expect(el.querySelector('.export-dialog__tax-list')?.textContent).toContain('St-A – Work');
     expect(build).toHaveBeenLastCalledWith(
       expect.objectContaining({ taxSections: ['St-A', 'St-B'] }),
+      expect.anything(),
     );
     expect(el.textContent).toContain('4 rows in the file');
 
     taxBoxes(el)[0].click();
     await settle();
-    expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ taxSections: ['St-B'] }));
-    expect(remember).toHaveBeenLastCalledWith(expect.objectContaining({ taxSections: ['St-B'] }));
+    expect(build).toHaveBeenLastCalledWith(
+      expect.objectContaining({ taxSections: ['St-B'] }),
+      expect.anything(),
+    );
+    expect(remember).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ taxSections: ['St-B'] }),
+    );
     expect(el.textContent).toContain('3 rows in the file');
 
     toggle.click();
     await settle();
-    expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ taxSections: null }));
+    expect(build).toHaveBeenLastCalledWith(
+      expect.objectContaining({ taxSections: null }),
+      expect.anything(),
+    );
   });
 
   it('disables Export with a hint while no section is ticked', async () => {
@@ -262,7 +304,10 @@ describe('ExportDialogComponent', () => {
       taxSections: ['St-A', 'St-GONE'],
     });
     expect(taxBoxes(el).map((box) => box.checked)).toEqual([true, false]);
-    expect(remember).toHaveBeenLastCalledWith(expect.objectContaining({ taxSections: ['St-A'] }));
+    expect(remember).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ taxSections: ['St-A'] }),
+    );
   });
 
   it('disables the switch and Export while the sections load; the list has no filter', async () => {
@@ -288,7 +333,7 @@ describe('ExportDialogComponent', () => {
     button(el, 'Export CSV').click();
     await settle();
 
-    expect(build).toHaveBeenCalledWith(PDF_OPTIONS_CSV);
+    expect(build).toHaveBeenCalledWith(PDF_OPTIONS_CSV, expect.anything());
     expect(writers.toCsv).toHaveBeenCalledWith(doc(PDF_OPTIONS_CSV), {
       locale: 'en',
       levelHeader: 'level',

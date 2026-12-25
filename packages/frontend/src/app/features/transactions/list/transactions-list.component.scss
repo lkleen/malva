@@ -1,9 +1,8 @@
-// The routed tab: takes the height left below the shell's toolbar and hands it to the table
-// (`scrollHeight: 'flex'`).
+// Fills the main panel and hands its height to the table (`scrollHeight: 'flex'`).
 :host {
   display: flex;
   flex-direction: column;
-  flex: 1;
+  block-size: 100%;
   min-height: 0;
   gap: 0.5rem;
 }

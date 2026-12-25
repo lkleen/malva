@@ -92,19 +92,17 @@ export class FinanceStore {
   }
 
   /**
-   * Saves an edit to a stored transaction. On success the row is mutated in place instead of
+   * Saves an edit to a stored transaction. `edit.expected` holds the values the edit started from,
+   * not the current ones: after a reload in between, those may be somebody else's, and the backend
+   * must answer `409` instead of overwriting them. On success the row is mutated in place instead of
    * replaced: swapping the row or the array would reset PrimeNG's page (`transactions-table`
    * skill §3). `revision` then tells the derived views that the stored values changed. Errors
    * propagate to the caller, and the row stays untouched.
    */
-  saveTransaction(row: TransactionRow, next: TransactionEditableFields): Observable<void> {
-    const request: TransactionUpdateRequest = {
-      expected: { comment: row.comment, category_id: row.category_id },
-      next,
-    };
+  saveTransaction(id: number, edit: TransactionUpdateRequest): Observable<void> {
     return this.api
-      .updateTransaction(row.id, request)
-      .pipe(tap((): void => this.applyToTransactions([row], next)));
+      .updateTransaction(id, edit)
+      .pipe(tap((): void => this.applyToTransactions([id], edit.next)));
   }
 
   /**
@@ -123,9 +121,14 @@ export class FinanceStore {
       }),
     );
     const request: TransactionAssignRequest = { items, category_id: categoryId };
-    return this.api
-      .assignCategory(request)
-      .pipe(tap((): void => this.applyToTransactions(rows, { category_id: categoryId })));
+    return this.api.assignCategory(request).pipe(
+      tap((): void =>
+        this.applyToTransactions(
+          rows.map((row: TransactionRow): number => row.id),
+          { category_id: categoryId },
+        ),
+      ),
+    );
   }
 
   /**
@@ -177,14 +180,12 @@ export class FinanceStore {
 
   /** By id: a reload since the edit began has replaced the row objects the editor still holds. */
   private applyToTransactions(
-    rows: readonly TransactionRow[],
-    saved: Partial<TransactionEditableFields>,
+    saved: readonly number[],
+    values: Partial<TransactionEditableFields>,
   ): void {
-    const ids: ReadonlySet<number> = new Set<number>(
-      rows.map((row: TransactionRow): number => row.id),
-    );
+    const ids: ReadonlySet<number> = new Set<number>(saved);
     for (const row of this.transactions()) {
-      if (ids.has(row.id)) Object.assign(row, saved);
+      if (ids.has(row.id)) Object.assign(row, values);
     }
     this.revision.update((value: number) => value + 1);
     this.reloadOvertaken();

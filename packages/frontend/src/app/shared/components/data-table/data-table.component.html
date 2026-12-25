@@ -177,6 +177,7 @@
     #dt
     class="data-table"
     [class.data-table--fit-contents]="fitContents()"
+    [class.data-table--activatable]="rowActivationEnabled()"
     [class.data-table--multi]="multiSelectionEnabled()"
     [value]="boundRows()"
     [rowTrackBy]="rowTrackBy"
@@ -271,7 +272,11 @@
         [cdkContextMenuTriggerFor]="rowMenu"
         [cdkContextMenuDisabled]="!contextMenuEnabled()"
         [class.data-table__row--selected]="multiSelectionEnabled() && isRowChecked(row)"
+        [class.data-table__row--active]="isRowActive(row)"
+        [attr.aria-current]="isRowActive(row) ? 'true' : null"
+        [attr.tabindex]="rowActivationEnabled() ? 0 : null"
         (click)="onRowClick($event, row)"
+        (keydown)="onRowKeydown($event, row)"
         (mousedown)="onRowMouseDown($event)"
       >
         @if (multiSelectionEnabled()) {
