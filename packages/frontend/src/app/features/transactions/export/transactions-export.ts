@@ -75,7 +75,7 @@ export class TransactionsExport {
   private source: ExportSource | null = null;
   private ref: DialogRef<void> | null = null;
 
-  /** What every export covers: period, accounts and search, as shown in the ribbon. */
+  /** What every export covers: period, accounts and search, as set in the toolbar. */
   readonly scope: Signal<ExportScope> = computed((): ExportScope => {
     const search: string = this.filter.search().trim();
     return {

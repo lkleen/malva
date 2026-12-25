@@ -10,7 +10,7 @@ export interface AccountsSummaryParams {
 
 /**
  * One line for the account selection: "All accounts", "No accounts", the single account's label or
- * "n of m accounts". Shared by the account filter's trigger and the ribbon tab's state text.
+ * "n of m accounts". Shared by the account filter's trigger and the export's scope.
  */
 export function accountsSummary(params: AccountsSummaryParams): string {
   const checked: readonly AccountRow[] = params.accounts.filter(

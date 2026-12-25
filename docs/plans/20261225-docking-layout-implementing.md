@@ -188,15 +188,26 @@ Deviations and additions:
 
 ### Phase C — Frame: rail, toolbar, period picker, footer
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-25 14:25
+- **Ended:** 2026-12-25 14:34
 
 - Shell: rail at every width from 768 px; user menu as in the mockup; status footer.
 - `ViewToolbarComponent` and `PeriodPickerComponent` (logic from `DateRangeFilterComponent`,
   `date-range.ts` unchanged). Transactions and categories use them; the table's tree buttons move to
   the toolbar. Then delete `shared/components/ribbon/`, which has no user left.
 - The selection bar moves below the table.
+
+Notes:
+
+- The account filter stays in the toolbar until phase E moves it into a panel. The category filter chip
+  comes with the category filter in phase E, the "Panels" menu with phase D.
+- The density button opens a menu, because there are five densities; the mockup toggles two.
+- The user menu lists themes and languages directly instead of in submenus, like the mockup.
+- The footer links to the accounts page; phase F turns that into the TAN card.
+- Checked in the browser with demo data: all pages, all six themes in light and dark (contrast
+  measured), 1400, 1024, 780 and 375 px, and the period panel by keyboard. The footer's bank status
+  is covered by specs only, because demo data has no bank connection.
 
 ### Phase D — Docking foundation
 

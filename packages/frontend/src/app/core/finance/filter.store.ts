@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import {
   Injectable,
   type Signal,
@@ -10,8 +11,15 @@ import {
 } from '@angular/core';
 import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from '../services/date-preset.service';
+import { LocaleService } from '../services/locale.service';
 import { TranslationService } from '../services/translation.service';
-import { type DateRange, adjacentPeriod, resolvePreset, sameRange } from '../utils/date-range';
+import {
+  type DateRange,
+  adjacentPeriod,
+  resolvePreset,
+  sameRange,
+  wholePeriodUnit,
+} from '../utils/date-range';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -32,6 +40,7 @@ type PeriodChoice =
 export class FilterStore {
   private readonly presetService = inject(DatePresetService);
   private readonly i18n = inject(TranslationService);
+  private readonly locale = inject(LocaleService).locale;
 
   private readonly choice = signal<PeriodChoice>({ kind: 'initial' });
 
@@ -79,19 +88,31 @@ export class FilterStore {
       preset?.kind === 'relative' ? preset.unit : (previous?.value ?? 'month'),
   });
 
-  /** The preset's name, "Custom range" or "All dates". */
-  readonly periodName: Signal<string> = computed((): string => {
+  /**
+   * What the period is called: the preset's name, the calendar month, quarter or year it covers,
+   * "All dates" or "Custom range". `null` for an unnamed fixed preset, whose name is its dates.
+   */
+  readonly periodName: Signal<string | null> = computed((): string | null => {
     const preset: DatePreset | null = this.selectedPreset();
-    if (preset !== null) return this.presetService.label(preset);
-    return this.i18n.t(
-      this.range() === null ? 'dateRangeFilter.allDates' : 'dateRangeFilter.custom',
-    );
+    if (preset !== null && (preset.name !== null || preset.kind === 'relative')) {
+      return this.presetService.label(preset);
+    }
+    const range: DateRange | null = this.range();
+    if (range === null) return this.i18n.t('periodPicker.allDates');
+    const whole: string | null = this.wholePeriodName(range);
+    return whole ?? (preset === null ? this.i18n.t('periodPicker.custom') : null);
   });
 
-  /** `from – to`, or the "All dates" label while no range is set. */
+  /** The period's dates as the user reads them; empty for all dates. */
+  readonly periodDates: Signal<string> = computed((): string => {
+    const range: DateRange | null = this.range();
+    return range === null ? '' : this.formatDates(range);
+  });
+
+  /** The ISO dates for the export, `from – to`, or the "All dates" label. */
   readonly periodText: Signal<string> = computed((): string => {
     const range: DateRange | null = this.range();
-    if (range === null) return this.i18n.t('dateRangeFilter.allDates');
+    if (range === null) return this.i18n.t('periodPicker.allDates');
     return `${range.from ?? '…'} – ${range.to ?? '…'}`;
   });
 
@@ -128,5 +149,29 @@ export class FilterStore {
   /** Moves the range to the whole period before/after the current one, in the chosen unit. */
   step(direction: -1 | 1): void {
     this.setRange(adjacentPeriod(this.range(), { unit: this.stepUnit(), direction }, new Date()));
+  }
+
+  /** `from – to` in the active locale; an open end reads "from …" or "until …". */
+  formatDates(range: DateRange): string {
+    if (range.from === null && range.to === null) throw new Error('a range needs at least one end');
+    if (range.to === null) return this.i18n.t('periodPicker.since', { date: this.day(range.from) });
+    if (range.from === null) return this.i18n.t('periodPicker.until', { date: this.day(range.to) });
+    if (range.from === range.to) return this.day(range.from);
+    return `${this.day(range.from)} – ${this.day(range.to)}`;
+  }
+
+  private day(iso: string | null): string {
+    if (iso === null) throw new Error('no date to format');
+    return formatDate(iso, 'mediumDate', this.locale());
+  }
+
+  private wholePeriodName(range: DateRange): string | null {
+    const unit: 'month' | 'quarter' | 'year' | null = wholePeriodUnit(range);
+    if (unit === null || range.from === null) return null;
+    const year: string = range.from.slice(0, 4);
+    if (unit === 'year') return year;
+    if (unit === 'month') return formatDate(range.from, 'LLLL y', this.locale());
+    const quarter: number = Math.ceil(Number(range.from.slice(5, 7)) / 3);
+    return this.i18n.t('periodPicker.quarter', { quarter, year });
   }
 }

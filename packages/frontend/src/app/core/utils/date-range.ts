@@ -122,6 +122,18 @@ export function adjacentPeriod(range: DateRange | null, step: PeriodStep, today:
   return resolveRelative({ unit: step.unit, offset: step.direction, count: 1 }, anchor);
 }
 
+/** The month, quarter or year that `range` covers exactly, else `null`. */
+export function wholePeriodUnit(range: DateRange | null): 'month' | 'quarter' | 'year' | null {
+  if (range === null || range.from === null || range.to === null) return null;
+  const start: Date = parseIsoDate(range.from);
+  const units: readonly ('month' | 'quarter' | 'year')[] = ['month', 'quarter', 'year'];
+  return (
+    units.find((unit): boolean =>
+      sameRange(range, resolveRelative({ unit, offset: 0, count: 1 }, start)),
+    ) ?? null
+  );
+}
+
 /** ISO dates sort lexically, so plain string comparison is a correct date comparison. */
 export function isInRange(isoDate: string, range: DateRange): boolean {
   if (range.from !== null && isoDate < range.from) return false;

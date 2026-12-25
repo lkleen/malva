@@ -1,9 +1,13 @@
-<h1 class="settings__title">{{ i18n.t('settings.title') }}</h1>
+<app-view-toolbar titleKey="settings.title" />
 
-<app-tab-nav
-  [tabs]="tabs"
-  [basePath]="['/', locale(), 'settings']"
-  ariaLabelKey="settings.tabs.label"
-/>
+<div class="view-body">
+  <div class="settings">
+    <app-tab-nav
+      [tabs]="tabs"
+      [basePath]="['/', locale(), 'settings']"
+      ariaLabelKey="settings.tabs.label"
+    />
 
-<router-outlet />
+    <router-outlet />
+  </div>
+</div>

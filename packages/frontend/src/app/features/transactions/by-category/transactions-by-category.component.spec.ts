@@ -10,8 +10,6 @@ import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
-import { RibbonHost } from '../../../shared/components/ribbon/ribbon-host';
-import { RibbonComponent } from '../../../shared/components/ribbon/ribbon.component';
 import { TransactionDialogs } from '../transaction-dialogs';
 import type { ExportDocument, ExportOptions } from '../export/export.model';
 import { TransactionsExport, type ExportSource } from '../export/transactions-export';
@@ -57,7 +55,6 @@ interface Loaded {
 describe('TransactionsByCategoryComponent', () => {
   let fixture: ComponentFixture<TransactionsByCategoryComponent>;
   let httpMock: HttpTestingController;
-  let ribbon: ComponentFixture<RibbonComponent>;
   let root: HTMLElement;
   let registered: ExportSource | null;
 
@@ -77,7 +74,6 @@ describe('TransactionsByCategoryComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        RibbonHost,
         TransactionsStore,
         TransactionDialogs,
         TransactionsExport,
@@ -87,14 +83,10 @@ describe('TransactionsByCategoryComponent', () => {
     fixture = TestBed.createComponent(TransactionsByCategoryComponent);
     httpMock = TestBed.inject(HttpTestingController);
     root = fixture.nativeElement as HTMLElement;
-    // The selection band is registered by the table's tab; the ribbon renders it.
-    ribbon = TestBed.createComponent(RibbonComponent);
-    ribbon.componentRef.setInput('ribbonId', 'test');
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
-    ribbon.destroy();
     fixture.destroy();
     httpMock.verify();
   });
@@ -384,17 +376,12 @@ describe('TransactionsByCategoryComponent', () => {
     const tx = (id: number): TransactionRow =>
       transaction({ id, purpose: `Tx ${id}`, category_id: null, comment: `N${id}` });
 
-    function ribbonEl(): HTMLElement {
-      return ribbon.nativeElement as HTMLElement;
-    }
-
     async function settle(): Promise<void> {
       fixture.detectChanges();
-      ribbon.detectChanges();
       await wait(50);
       fixture.detectChanges();
-      ribbon.detectChanges();
     }
+
     function leafBoxes(): HTMLInputElement[] {
       return Array.from(root.querySelectorAll<HTMLInputElement>('tbody tr .data-table__checkbox'));
     }
@@ -408,12 +395,8 @@ describe('TransactionsByCategoryComponent', () => {
       for (const box of boxes.slice(0, count)) box.click();
       await settle();
     }
-    /** The contextual Selection band's tab and its group, as rendered by the ribbon. */
-    function selectionTab(): HTMLElement | null {
-      return ribbonEl().querySelector<HTMLElement>('.ribbon__tab--contextual');
-    }
     function isIdle(): boolean {
-      return selectionTab() === null;
+      return root.querySelector('app-transactions-selection-bar') === null;
     }
     function menu(row: number): HTMLElement[] {
       const cell: Element | undefined = root.querySelectorAll('tbody tr')[row]?.children[1];
@@ -427,13 +410,9 @@ describe('TransactionsByCategoryComponent', () => {
       await load({ items: [tx(1), tx(2)] });
       expect(leafBoxes().length).toBe(0);
       await expandAndTick(2);
-      expect(ribbonEl().querySelector('.selection-bar__count')?.textContent).toContain(
-        '2 selected',
-      );
-      expect(selectionTab()?.textContent).toContain('Selection');
-      expect(selectionTab()?.querySelector('.ribbon__state')?.textContent?.trim()).toBe('2');
+      expect(root.querySelector('.selection-bar__count')?.textContent).toContain('2 selected');
       const clear: HTMLButtonElement | undefined = Array.from(
-        ribbonEl().querySelectorAll<HTMLButtonElement>('.filters__action'),
+        root.querySelectorAll<HTMLButtonElement>('app-transactions-selection-bar button'),
       ).find((el: HTMLButtonElement) => el.textContent?.trim() === 'Clear selection');
       if (!clear) throw new Error('Clear button not rendered');
       clear.click();

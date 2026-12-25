@@ -1,0 +1,92 @@
+<div
+  class="period-panel"
+  role="dialog"
+  cdkTrapFocus
+  cdkTrapFocusAutoCapture
+  [attr.aria-label]="i18n.t('periodPicker.period')"
+>
+  @if (loadError(); as failure) {
+    <p class="period-panel__error" role="alert">
+      {{ i18n.t('periodPicker.loadError') }}
+      <app-trace-id [traceId]="failure.traceId" />
+    </p>
+  }
+  @for (item of items(); track item.preset.id) {
+    @let selected = filter.selectedPreset()?.id === item.preset.id;
+    <button
+      type="button"
+      class="period-panel__item"
+      [attr.aria-pressed]="selected"
+      (click)="selectPreset(item.preset)"
+    >
+      <span class="period-panel__item-lead">
+        @if (selected) {
+          <svg class="period-panel__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+        }
+      </span>
+      <span class="period-panel__item-label">{{ item.label }}</span>
+      <span class="period-panel__item-dates">{{ item.dates }}</span>
+    </button>
+  }
+  <div class="period-panel__separator"></div>
+  <button
+    type="button"
+    class="period-panel__item"
+    [attr.aria-pressed]="allDatesSelected()"
+    (click)="selectAllDates()"
+  >
+    <span class="period-panel__item-lead">
+      @if (allDatesSelected()) {
+        <svg class="period-panel__icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+      }
+    </span>
+    <span class="period-panel__item-label">{{ i18n.t('periodPicker.allDates') }}</span>
+  </button>
+  <div class="period-panel__separator"></div>
+
+  <div class="period-panel__custom">
+    <div class="period-panel__fields">
+      <label class="period-panel__field">
+        {{ i18n.t('periodPicker.from') }}
+        <!-- No [value]/[min]/[max] bindings: the component writes these itself, never into the
+               field being typed in (see `typedRange`). -->
+        <input class="period-panel__input" #fromInput type="date" (input)="onFromInput($event)" />
+      </label>
+      <label class="period-panel__field">
+        {{ i18n.t('periodPicker.to') }}
+        <input class="period-panel__input" #toInput type="date" (input)="onToInput($event)" />
+      </label>
+    </div>
+    <fieldset class="period-panel__units">
+      <legend>{{ i18n.t('periodPicker.step') }}</legend>
+      <div class="period-panel__segments">
+        @for (unit of units; track unit) {
+          <label class="period-panel__segment">
+            <input
+              class="visually-hidden"
+              type="radio"
+              [name]="unitGroup"
+              [value]="unit"
+              [checked]="unit === filter.stepUnit()"
+              (change)="filter.stepUnit.set(unit)"
+            />
+            {{ unitLabel(unit) }}
+          </label>
+        }
+      </div>
+    </fieldset>
+  </div>
+  <div class="period-panel__separator"></div>
+  <a
+    class="period-panel__item"
+    [routerLink]="['/', locale(), 'settings', 'date-presets']"
+    (click)="closed.emit()"
+  >
+    <span class="period-panel__item-lead"></span>
+    {{ i18n.t('periodPicker.manage') }}
+  </a>
+</div>

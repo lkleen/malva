@@ -10,8 +10,6 @@ import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { LocaleService } from '../../../core/services/locale.service';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
-import { RibbonHost } from '../../../shared/components/ribbon/ribbon-host';
-import { RibbonComponent } from '../../../shared/components/ribbon/ribbon.component';
 import { TransactionDialogs } from '../transaction-dialogs';
 import { TransactionsExport } from '../export/transactions-export';
 import { CategoryDialogs } from '../../categories/category-dialogs';
@@ -46,7 +44,6 @@ const COL = {
 describe('TransactionsListComponent', () => {
   let fixture: ComponentFixture<TransactionsListComponent>;
   let httpMock: HttpTestingController;
-  let ribbon: ComponentFixture<RibbonComponent>;
   let root: HTMLElement;
 
   beforeEach(() => {
@@ -56,7 +53,6 @@ describe('TransactionsListComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        RibbonHost,
         TransactionsStore,
         TransactionDialogs,
         TransactionsExport,
@@ -66,30 +62,20 @@ describe('TransactionsListComponent', () => {
     fixture = TestBed.createComponent(TransactionsListComponent);
     httpMock = TestBed.inject(HttpTestingController);
     root = fixture.nativeElement as HTMLElement;
-    // The selection band is registered by the table's tab; the ribbon renders it.
-    ribbon = TestBed.createComponent(RibbonComponent);
-    ribbon.componentRef.setInput('ribbonId', 'test');
   });
 
   afterEach(() => {
-    ribbon.destroy();
     fixture.destroy();
     httpMock.verify();
     vi.unstubAllGlobals();
   });
 
   /** Lets PrimeNG render what it was given. */
-  function ribbonEl(): HTMLElement {
-    return ribbon.nativeElement as HTMLElement;
-  }
-
   async function settle(): Promise<void> {
     fixture.detectChanges();
-    ribbon.detectChanges();
     await fixture.whenStable();
     await wait(50);
     fixture.detectChanges();
-    ribbon.detectChanges();
   }
 
   /** Starts the component, answers its requests and lets the table render. */
@@ -440,12 +426,8 @@ describe('TransactionsListComponent', () => {
     function boxes(): HTMLInputElement[] {
       return Array.from(root.querySelectorAll<HTMLInputElement>('tbody .data-table__checkbox'));
     }
-    /** The contextual Selection band's tab and its group, as rendered by the ribbon. */
-    function selectionTab(): HTMLElement | null {
-      return ribbonEl().querySelector<HTMLElement>('.ribbon__tab--contextual');
-    }
     function isIdle(): boolean {
-      return selectionTab() === null;
+      return root.querySelector('app-transactions-selection-bar') === null;
     }
     function menu(row: number): HTMLElement[] {
       bodyRows()[row].children[COL.purpose].dispatchEvent(
@@ -464,13 +446,9 @@ describe('TransactionsListComponent', () => {
       boxes()[0].click();
       boxes()[1].click();
       await settle();
-      expect(ribbonEl().querySelector('.selection-bar__count')?.textContent).toContain(
-        '2 selected',
-      );
-      expect(selectionTab()?.textContent).toContain('Selection');
-      expect(selectionTab()?.querySelector('.ribbon__state')?.textContent?.trim()).toBe('2');
+      expect(root.querySelector('.selection-bar__count')?.textContent).toContain('2 selected');
       const clear: HTMLButtonElement | undefined = Array.from(
-        ribbonEl().querySelectorAll<HTMLButtonElement>('.filters__action'),
+        root.querySelectorAll<HTMLButtonElement>('app-transactions-selection-bar button'),
       ).find((el: HTMLButtonElement) => el.textContent?.trim() === 'Clear selection');
       if (!clear) throw new Error('Clear button not rendered');
       clear.click();

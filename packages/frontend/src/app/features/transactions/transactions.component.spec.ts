@@ -63,22 +63,17 @@ describe('TransactionsComponent (shell)', () => {
       (a) => a.textContent?.trim() ?? '',
     );
     expect(tabs).toEqual(['List', 'By category']);
-    expect(root.querySelector('app-ribbon')).not.toBeNull();
-    const ribbonTabs = (): string[] =>
-      Array.from(root.querySelectorAll('.ribbon__tab')).map(
-        (tab: Element): string => tab.firstChild?.textContent?.trim() ?? '',
-      );
-    expect(ribbonTabs()).toEqual(['Filter', 'Period', 'View', 'Export']);
+    expect(root.querySelector('h1')?.textContent).toBe('Transactions');
     expect(root.querySelector('app-account-filter')).not.toBeNull();
     expect(root.querySelector('#transactions-search')).not.toBeNull();
-    expect(root.querySelector('app-date-range-filter')).not.toBeNull();
+    expect(root.querySelector('app-period-picker')).not.toBeNull();
     expect(root.querySelector('app-density-picker')).not.toBeNull();
     expect(root.querySelector('app-transactions-list')).not.toBeNull();
     const treeActions = (): string[] =>
-      Array.from(root.querySelectorAll('.ribbon__band .filters__action[aria-label]')).map(
+      Array.from(root.querySelectorAll('app-view-toolbar .filters__action[aria-label]')).map(
         (button: Element): string => button.getAttribute('aria-label') ?? '',
       );
-    // The list has no tree: nothing in the View band's tree group.
+    // The list has no tree: no tree controls in the toolbar.
     expect(treeActions()).toEqual([]);
     expect(root.querySelector('app-transactions-list app-data-table')?.className).toContain(
       'table-density-normal',
@@ -90,7 +85,7 @@ describe('TransactionsComponent (shell)', () => {
     // Opening the tab loads the tax sections its export can be limited to.
     httpMock.expectOne('/api/tax-tags').flush([]);
     httpMock.expectOne('/api/tax-sections').flush([]);
-    // By category: the tree's expand/collapse-all buttons join the View band, and the table
+    // By category: the tree's expand/collapse-all buttons join the toolbar, and the table
     // follows that view's density.
     expect(treeActions()).toEqual(['Expand all', 'Collapse all']);
     expect(root.querySelector('app-transactions-by-category app-data-table')?.className).toContain(
@@ -100,12 +95,11 @@ describe('TransactionsComponent (shell)', () => {
     await TestBed.inject(Router).navigateByUrl('/en/transactions/list');
     await settle();
     expect(treeActions()).toEqual([]);
-    expect(ribbonTabs()).toEqual(['Filter', 'Period', 'View', 'Export']);
     // httpMock.verify() in afterEach fails on any further request.
     expect(root.querySelector('app-transactions-list')).not.toBeNull();
   });
 
-  it("opens the export dialog for the active tab from the Export band's button", async () => {
+  it('opens the export dialog for the active tab from the toolbar', async () => {
     await harness.navigateByUrl('/en/transactions/categories');
     harness.detectChanges();
     httpMock.expectOne('/api/settings/date-presets').flush([]);
@@ -118,14 +112,8 @@ describe('TransactionsComponent (shell)', () => {
     await settle();
 
     const root: HTMLElement = harness.routeNativeElement as HTMLElement;
-    const exportTab: HTMLElement | undefined = Array.from(
-      root.querySelectorAll<HTMLElement>('.ribbon__tab'),
-    ).find((tab: HTMLElement): boolean => tab.firstChild?.textContent?.trim() === 'Export');
-    if (!exportTab) throw new Error('Export ribbon tab not rendered');
-    exportTab.click();
-    await settle();
     const open: HTMLButtonElement | undefined = Array.from(
-      root.querySelectorAll<HTMLButtonElement>('.ribbon__band .filters__action'),
+      root.querySelectorAll<HTMLButtonElement>('app-view-toolbar button'),
     ).find((button: HTMLButtonElement): boolean => button.textContent?.trim() === 'Export…');
     if (!open) throw new Error('Export… button not rendered');
     open.click();

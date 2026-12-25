@@ -1,0 +1,96 @@
+// Structural rules only; every visual value is a `--period-picker-*` token that defaults to a
+// global token.
+:host {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.period-picker {
+  --period-picker-bg: var(--surface-card);
+  --period-picker-border-color: var(--text-muted);
+  --period-picker-radius: var(--radius-base);
+  --period-picker-hover-bg: var(--surface-hover);
+
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  min-block-size: 2.125rem;
+  background: var(--period-picker-bg);
+  border: 1px solid var(--period-picker-border-color);
+  border-radius: var(--period-picker-radius);
+  overflow: hidden;
+
+  @media (pointer: coarse) {
+    min-block-size: 2.75rem;
+  }
+}
+
+.period-picker__icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.period-picker__step,
+.period-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 0.4rem;
+  background: transparent;
+  border: none;
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--period-picker-hover-bg);
+  }
+
+  // Inside, because the group clips what overhangs.
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
+  }
+}
+
+.period-picker__step {
+  color: var(--text-muted);
+
+  @media (pointer: coarse) {
+    min-inline-size: 2.75rem;
+  }
+}
+
+.period-picker__trigger {
+  min-width: 0;
+  min-inline-size: 9.5rem;
+  white-space: nowrap;
+}
+
+.period-picker__name {
+  font-weight: 500;
+}
+
+.period-picker__dates {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .period-picker__step,
+  .period-picker__trigger {
+    transition: background var(--transition-duration) ease;
+  }
+}

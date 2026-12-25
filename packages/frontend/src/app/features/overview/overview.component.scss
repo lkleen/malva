@@ -1,3 +1,7 @@
+:host {
+  display: contents;
+}
+
 .overview {
   display: flex;
   flex-direction: column;
@@ -25,12 +29,6 @@
   font-size: var(--text-lg);
   font-weight: var(--heading-weight);
   letter-spacing: var(--heading-letter-spacing);
-}
-
-.overview__period {
-  margin: -0.75rem 0 1rem;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
 }
 
 .overview__empty {

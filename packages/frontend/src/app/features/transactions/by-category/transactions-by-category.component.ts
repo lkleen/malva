@@ -18,8 +18,6 @@ import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { effectiveTaxSection } from '../../../core/tax/tax-sections';
 import { TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { RibbonBandDirective } from '../../../shared/components/ribbon/ribbon-band.directive';
-import { RibbonGroupComponent } from '../../../shared/components/ribbon/ribbon-group.component';
 import { tabDensityView } from '../transactions-tabs';
 import { accountLabel } from '../../../core/utils/account-label';
 import { toCssColor } from '../../../core/utils/category-color';
@@ -62,8 +60,6 @@ import {
     DataTableCellDirective,
     AmountCellComponent,
     TransactionsSelectionBarComponent,
-    RibbonBandDirective,
-    RibbonGroupComponent,
   ],
 })
 export class TransactionsByCategoryComponent {
@@ -94,6 +90,14 @@ export class TransactionsByCategoryComponent {
       categories: this.finance.categories(),
     }),
   );
+
+  protected readonly selectedRows = computed<readonly TransactionRow[]>(() => {
+    const ids: ReadonlySet<string | number> = this.selectedRowIds();
+    if (ids.size === 0) return [];
+    return this.rows().flatMap((row: CategoryReportRow): TransactionRow[] =>
+      row.kind === 'transaction' && ids.has(row.id) ? [row.transaction] : [],
+    );
+  });
 
   protected readonly invalidPatternNames = computed<string>(() =>
     this.finance
@@ -192,7 +196,7 @@ export class TransactionsByCategoryComponent {
   };
 
   constructor() {
-    // The Export band exports this report while the tab is shown, with the table's columns and sums.
+    // The export writes this report while the tab is shown, with the table's columns and sums.
     const unregister: () => void = this.exporter.register({
       view: this.densityView,
       maxDepth: computed<number>((): number => maxCategoryDepth(this.rows())),
@@ -294,6 +298,10 @@ export class TransactionsByCategoryComponent {
   protected swatchColor(row: CategoryReportRow): string | null {
     if (row.kind === 'transaction' || row.category === null) return null;
     return toCssColor(row.category);
+  }
+
+  protected assignSelected(): void {
+    this.dialogs.openAssign(this.selectedRows(), (): void => this.clearSelection());
   }
 
   protected clearSelection(): void {

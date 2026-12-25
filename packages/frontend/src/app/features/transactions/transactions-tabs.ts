@@ -7,8 +7,6 @@ export interface TransactionsTab extends TabNavItem {
   loadComponent: () => Promise<Type<unknown>>;
   /** The density setting this tab's table follows (shared by the View band and the table). */
   densityView: TableViewId;
-  /** The tab's table is a tree, so the View band offers its expand/collapse-all controls. */
-  hasTree: boolean;
 }
 
 /** Single source for the transactions child routes and the tab bar. The first tab is the default. */
@@ -17,7 +15,6 @@ export const TRANSACTIONS_TABS: readonly TransactionsTab[] = [
     path: 'list',
     labelKey: 'transactions.tab.list',
     densityView: 'transactions-list',
-    hasTree: false,
     loadComponent: () =>
       import('./list/transactions-list.component').then((m) => m.TransactionsListComponent),
   },
@@ -25,7 +22,6 @@ export const TRANSACTIONS_TABS: readonly TransactionsTab[] = [
     path: 'categories',
     labelKey: 'transactions.tab.byCategory',
     densityView: 'transactions-by-category',
-    hasTree: true,
     loadComponent: () =>
       import('./by-category/transactions-by-category.component').then(
         (m) => m.TransactionsByCategoryComponent,

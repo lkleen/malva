@@ -1,5 +1,4 @@
-import { CdkMenu, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
-import { ConnectedPosition } from '@angular/cdk/overlay';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,27 +7,26 @@ import {
   computed,
   effect,
   inject,
-  signal,
+  output,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
 import { FilterStore } from '../../../core/finance/filter.store';
 import { DatePresetService } from '../../../core/services/date-preset.service';
-import { TranslationKey } from '../../../core/models/translation.model';
+import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { RibbonGroupComponent } from '../ribbon/ribbon-group.component';
 import {
   DATE_PRESET_UNITS,
   DateRange,
-  formatRange,
   resolvePreset,
   sameRange,
 } from '../../../core/utils/date-range';
-import { TraceIdComponent } from '../trace-id/trace-id.component';
 import { type RequestFailure } from '../../../core/utils/trace-id';
+import { TraceIdComponent } from '../trace-id/trace-id.component';
 
-/** A menu row: the preset and the dates it resolves to on the day the menu was opened. */
-export interface DateRangePresetItem {
+/** A row: the preset and the dates it resolves to on the day the panel was opened. */
+export interface PeriodPresetItem {
   readonly preset: DatePreset;
   readonly label: string;
   readonly dates: string;
@@ -37,58 +35,54 @@ export interface DateRangePresetItem {
 let nextId = 0;
 
 /**
- * Period picker for a ribbon band (renders the groups preset, range and step): a preset dropdown (CDK menu, same vocabulary as the user menu) plus From/To date
- * inputs. Every preset row shows the dates it resolves to today, so a relative preset is never a
- * guess. The period itself lives in the {@link FilterStore}, shared by all pages; the presets are
- * the user's, from `DatePresetService`.
+ * What the period picker opens: the user's presets, "All dates", free From/To dates and the unit
+ * its arrows step by. Every preset row shows the dates it resolves to today, so a relative preset
+ * is never a guess. Created anew each time it opens.
  */
 @Component({
-  selector: 'app-date-range-filter',
-  templateUrl: './date-range-filter.component.html',
-  styleUrl: './date-range-filter.component.scss',
+  selector: 'app-period-panel',
+  templateUrl: './period-panel.component.html',
+  styleUrl: './period-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, RibbonGroupComponent, TraceIdComponent],
+  imports: [CdkTrapFocus, RouterLink, TraceIdComponent],
 })
-export class DateRangeFilterComponent {
+export class PeriodPanelComponent {
   private readonly presetService = inject(DatePresetService);
   protected readonly i18n = inject(TranslationService);
-
+  protected readonly locale = inject(LocaleService).locale;
   protected readonly filter = inject(FilterStore);
 
-  protected readonly id: string = `date-range-filter-${nextId++}`;
+  /** A preset, "All dates" or the settings were chosen: nothing left to do here. */
+  readonly closed = output<void>();
+
+  /** Radios in one group need a shared name; unique per instance. */
+  protected readonly unitGroup: string = `period-panel-unit-${nextId++}`;
+  protected readonly units: readonly DatePresetUnit[] = DATE_PRESET_UNITS;
   protected readonly loadError: Signal<RequestFailure | null> = this.presetService.loadError;
 
-  /** Captured when the menu opens, so the previews can't go stale across midnight. */
-  private readonly today = signal<Date>(new Date());
-
-  protected readonly items: Signal<readonly DateRangePresetItem[]> = computed(
-    (): readonly DateRangePresetItem[] => {
-      const today: Date = this.today();
-      return this.presetService.presets().map((preset: DatePreset): DateRangePresetItem => ({
-        preset,
-        label: this.presetService.label(preset),
-        dates: formatRange(resolvePreset(preset, today)),
-      }));
+  protected readonly items: Signal<readonly PeriodPresetItem[]> = computed(
+    (): readonly PeriodPresetItem[] => {
+      const today: Date = new Date();
+      return this.presetService.presets().map((preset: DatePreset): PeriodPresetItem => {
+        const dates: string = this.filter.formatDates(resolvePreset(preset, today));
+        // The generated name of an unnamed fixed preset would only repeat its dates.
+        const nameless: boolean = preset.kind === 'fixed' && preset.name === null;
+        return nameless
+          ? { preset, label: dates, dates: '' }
+          : { preset, label: this.presetService.label(preset), dates };
+      });
     },
   );
-
-  protected readonly units: readonly DatePresetUnit[] = DATE_PRESET_UNITS;
 
   protected readonly allDatesSelected: Signal<boolean> = computed(
     (): boolean => this.filter.range() === null && this.filter.selectedPreset() === null,
   );
 
-  protected readonly panelPositions: ConnectedPosition[] = [
-    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
-    { originX: 'start', originY: 'top', overlayX: 'start', overlayY: 'bottom', offsetY: -4 },
-  ];
-
   private readonly fromInput = viewChild.required<ElementRef<HTMLInputElement>>('fromInput');
   private readonly toInput = viewChild.required<ElementRef<HTMLInputElement>>('toInput');
 
   /**
-   * The range the user last produced by typing (`undefined` = none since the last preset/All
-   * dates). The date inputs are deliberately *not* bound with `[value]`: writing `value` into a
+   * The range the user last produced by typing (`undefined` = none yet). The date inputs are deliberately *not* bound with `[value]`: writing `value` into a
    * native date field resets Chrome's segment typing, so typing a year digit by digit ("2", "20",
    * "202", "2025" — each a valid date to Chrome, years 0002…2025) would restart at every digit and
    * end on a wrong year. The fields are written only when the range comes from elsewhere.
@@ -96,50 +90,32 @@ export class DateRangeFilterComponent {
   private typedRange: DateRange | null | undefined = undefined;
 
   constructor() {
-    // Mirrors every range that did not come from typing (preset, All dates, the parent) into the
-    // fields, including their mutual `min`/`max`.
+    // Mirrors every range that did not come from typing into the fields, including their mutual
+    // `min`/`max`.
     effect((): void => {
       const range: DateRange | null = this.filter.range();
       if (this.typedRange !== undefined && sameRange(range, this.typedRange)) return;
-      this.writeField(this.fromInput().nativeElement, range?.from ?? null);
-      this.writeField(this.toInput().nativeElement, range?.to ?? null);
-      this.fromInput().nativeElement.max = range?.to ?? '';
-      this.toInput().nativeElement.min = range?.from ?? '';
+      const from: HTMLInputElement = this.fromInput().nativeElement;
+      const to: HTMLInputElement = this.toInput().nativeElement;
+      this.writeField(from, range?.from ?? null);
+      this.writeField(to, range?.to ?? null);
+      from.max = range?.to ?? '';
+      to.min = range?.from ?? '';
     });
   }
 
-  protected onMenuOpened(): void {
-    this.today.set(new Date());
-  }
-
   protected selectPreset(preset: DatePreset): void {
-    this.typedRange = undefined;
     this.filter.selectPreset(preset);
+    this.closed.emit();
   }
 
   protected selectAllDates(): void {
-    this.typedRange = undefined;
     this.filter.setRange(null);
-  }
-
-  protected step(direction: -1 | 1): void {
-    this.typedRange = undefined;
-    this.filter.step(direction);
-  }
-
-  protected onStepUnitChange(event: Event): void {
-    const target: EventTarget | null = event.target;
-    if (!(target instanceof HTMLSelectElement)) throw new Error('expected a select event');
-    const unit: DatePresetUnit | undefined = DATE_PRESET_UNITS.find(
-      (u: DatePresetUnit): boolean => u === target.value,
-    );
-    if (!unit) throw new Error(`unknown step unit: ${target.value}`);
-    this.filter.stepUnit.set(unit);
+    this.closed.emit();
   }
 
   protected unitLabel(unit: DatePresetUnit): string {
-    const key: TranslationKey = `settings.unit.${unit}`;
-    return this.i18n.t(key);
+    return this.i18n.t(`settings.unit.${unit}`);
   }
 
   protected onFromInput(event: Event): void {

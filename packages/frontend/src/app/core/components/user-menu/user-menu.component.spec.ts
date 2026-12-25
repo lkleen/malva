@@ -49,28 +49,12 @@ describe('UserMenuComponent', () => {
     fixture.detectChanges();
   }
 
-  function openThemeSubmenu(): void {
-    openPanel();
-    document.querySelector<HTMLButtonElement>('.user-menu__theme-trigger')?.click();
-    fixture.detectChanges();
-  }
-
   function themeOptions(): HTMLButtonElement[] {
     return Array.from(document.querySelectorAll<HTMLButtonElement>('.user-menu__theme-option'));
   }
 
-  it('shows the active theme on the Theme row and keeps the options out of the main menu', () => {
+  it('offers a radio option for every supported identity', () => {
     openPanel();
-
-    const trigger = document.querySelector<HTMLButtonElement>('.user-menu__theme-trigger');
-    expect(trigger?.textContent).toContain('Theme');
-    expect(trigger?.textContent).toContain('Classic');
-    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
-    expect(themeOptions().length).toBe(0);
-  });
-
-  it('opens a submenu with a radio option for every supported identity', () => {
-    openThemeSubmenu();
 
     const options = themeOptions();
     expect(options.map((o) => o.textContent?.trim())).toEqual([
@@ -94,7 +78,7 @@ describe('UserMenuComponent', () => {
 
   it('choosing a theme option switches the identity and closes the menu', () => {
     const themeService = TestBed.inject(ThemeService);
-    openThemeSubmenu();
+    openPanel();
 
     themeOptions()
       .find((o) => o.textContent?.trim() === 'Vault')
@@ -106,33 +90,21 @@ describe('UserMenuComponent', () => {
 
     openPanel();
     expect(
-      document.querySelector('.user-menu__theme-trigger .user-menu__item-value')?.textContent,
+      themeOptions()
+        .find((o) => o.getAttribute('aria-checked') === 'true')
+        ?.textContent?.trim(),
     ).toBe('Vault');
   });
 
   describe('language', () => {
-    function openLanguageSubmenu(): void {
-      openPanel();
-      document.querySelector<HTMLButtonElement>('.user-menu__language-trigger')?.click();
-      fixture.detectChanges();
-    }
-
     function languageOptions(): HTMLButtonElement[] {
       return Array.from(
         document.querySelectorAll<HTMLButtonElement>('.user-menu__language-option'),
       );
     }
 
-    it('shows the active language on the Language row', () => {
-      openPanel();
-
-      const trigger = document.querySelector<HTMLButtonElement>('.user-menu__language-trigger');
-      expect(trigger?.textContent).toContain('Language');
-      expect(trigger?.textContent).toContain('English');
-    });
-
     it('lists every supported locale by its own name, with the active one checked', () => {
-      openLanguageSubmenu();
+      openPanel();
 
       const options = languageOptions();
       expect(options.map((o) => o.textContent?.trim())).toEqual(['English', 'Deutsch']);
@@ -141,7 +113,7 @@ describe('UserMenuComponent', () => {
 
     it('choosing a language asks LocaleService to switch and closes the menu', () => {
       const setLocale = vi.spyOn(TestBed.inject(LocaleService), 'setLocale').mockReturnValue();
-      openLanguageSubmenu();
+      openPanel();
 
       languageOptions()
         .find((o) => o.textContent?.trim() === 'Deutsch')
@@ -158,8 +130,7 @@ describe('UserMenuComponent', () => {
 
       openPanel();
 
-      const trigger = document.querySelector<HTMLButtonElement>('.user-menu__language-trigger');
-      expect(trigger?.textContent).toContain('Sprache');
+      expect(document.querySelector('.user-menu__panel')?.textContent).toContain('Sprache');
       expect(document.querySelector('.user-menu__identity')?.textContent).toContain(
         'Angemeldet als lars@kleen.email',
       );

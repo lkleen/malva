@@ -15,7 +15,7 @@ describe('ShellComponent', () => {
   let httpMock: HttpTestingController;
   let router: Router;
 
-  function setupTestBed(dataSource: 'mariadb' | 'demo' = 'mariadb'): void {
+  function setupTestBed(): void {
     installLocalStorageMock();
     installMutationObserverMock();
 
@@ -37,12 +37,12 @@ describe('ShellComponent', () => {
       user: 'test',
       database: 'configured',
       key: 'configured',
-      dataSource,
+      dataSource: 'postgres',
     });
     fixture.detectChanges();
 
     // Force a mode since ResizeObserver won't work in test DOM
-    forceMode('expanded');
+    forceMode('rail');
   }
 
   afterEach(() => {
@@ -50,10 +50,6 @@ describe('ShellComponent', () => {
     httpMock?.verify();
     vi.unstubAllGlobals();
   });
-
-  function demoBadge(): HTMLElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector('.shell__demo');
-  }
 
   function navLinks(): HTMLAnchorElement[] {
     return Array.from(
@@ -77,7 +73,7 @@ describe('ShellComponent', () => {
     return document.querySelector('.shell-drawer-backdrop');
   }
 
-  function forceMode(mode: 'expanded' | 'rail' | 'mobile'): void {
+  function forceMode(mode: 'rail' | 'mobile'): void {
     // Access the mode signal directly for testing
     const component = fixture.componentInstance as unknown as {
       mode: { set: (val: string) => void };
@@ -86,20 +82,21 @@ describe('ShellComponent', () => {
     fixture.detectChanges();
   }
 
-  describe('with real data', () => {
+  describe('rail', () => {
     beforeEach(() => {
-      setupTestBed('mariadb');
+      setupTestBed();
     });
 
-    it('hides demo badge', () => {
-      expect(demoBadge()).toBeNull();
-    });
-
-    it('renders navigation links in correct order', () => {
-      const links = navLinks();
-      if (links.length > 0) {
-        expect(links[0]?.getAttribute('href')).toMatch(/\/overview$/);
-      }
+    it('renders labelled navigation links, the settings last', () => {
+      const links: HTMLAnchorElement[] = navLinks();
+      expect(links.map((link: HTMLAnchorElement) => link.textContent?.trim())).toEqual([
+        'Overview',
+        'Accounts',
+        'Transactions',
+        'Categories',
+        'Settings',
+      ]);
+      expect(links[0].getAttribute('href')).toMatch(/\/overview$/);
     });
 
     it('marks active link with aria-current', () => {
@@ -109,20 +106,9 @@ describe('ShellComponent', () => {
     });
   });
 
-  describe('with demo data', () => {
-    beforeEach(() => {
-      setupTestBed('demo');
-    });
-
-    it('shows demo badge as a status', () => {
-      expect(demoBadge()?.getAttribute('role')).toBe('status');
-      expect(demoBadge()?.textContent).toContain('Demo');
-    });
-  });
-
   describe('mobile drawer', () => {
     beforeEach(() => {
-      setupTestBed('mariadb');
+      setupTestBed();
       forceMode('mobile');
     });
 

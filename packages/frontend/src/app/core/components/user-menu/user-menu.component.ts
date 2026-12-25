@@ -1,4 +1,10 @@
-import { CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import {
+  CdkMenu,
+  CdkMenuGroup,
+  CdkMenuItem,
+  CdkMenuItemRadio,
+  CdkMenuTrigger,
+} from '@angular/cdk/menu';
 import { ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, type Signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,7 +19,7 @@ import { type RequestFailure } from '../../../core/utils/trace-id';
 
 /**
  * User identity trigger + menu, built on `@angular/cdk/menu` per frontend-angular-cdk.md (no
- * Angular Material menu to reach for in this repo). Theme and language are submenus of radio items.
+ * Angular Material menu to reach for in this repo). Theme and language are groups of radio items.
  * The CDK menu stack owns focus, keyboard navigation, Escape/outside-click dismissal and the
  * menuitem* ARIA roles.
  */
@@ -22,7 +28,15 @@ import { type RequestFailure } from '../../../core/utils/trace-id';
   templateUrl: './user-menu.component.html',
   styleUrl: './user-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CdkMenu, CdkMenuItem, CdkMenuItemRadio, CdkMenuTrigger, RouterLink, TraceIdComponent],
+  imports: [
+    CdkMenu,
+    CdkMenuGroup,
+    CdkMenuItem,
+    CdkMenuItemRadio,
+    CdkMenuTrigger,
+    RouterLink,
+    TraceIdComponent,
+  ],
 })
 export class UserMenuComponent {
   private readonly meService = inject(MeService);
@@ -47,23 +61,11 @@ export class UserMenuComponent {
     return this.i18n.t('userMenu.triggerLoading');
   });
 
-  /** The trigger sits at the trailing edge of the header, so the menu hangs from its end. */
+  /** Beside the trigger in the rail; below it, hanging from its end, in the phone's top bar. */
   protected readonly panelPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'start', overlayY: 'bottom', offsetX: 8 },
     { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
     { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom', offsetY: -4 },
-  ];
-
-  /** Same reason: the flyout opens toward the viewport's interior first, then flips. */
-  protected readonly submenuPositions: ConnectedPosition[] = [
-    {
-      originX: 'start',
-      originY: 'top',
-      overlayX: 'end',
-      overlayY: 'top',
-      offsetX: -2,
-      offsetY: -4,
-    },
-    { originX: 'end', originY: 'top', overlayX: 'start', overlayY: 'top', offsetX: 2, offsetY: -4 },
   ];
 
   constructor() {

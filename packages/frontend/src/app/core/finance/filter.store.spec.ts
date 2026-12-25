@@ -70,6 +70,7 @@ describe('FilterStore', () => {
 
     expect(filter.range()).toEqual({ from: '2026-03-01', to: null });
     expect(filter.periodName()).toBe('Custom range');
+    expect(filter.periodDates()).toBe('from Mar 1, 2026');
     expect(filter.periodText()).toBe('2026-03-01 – …');
   });
 
@@ -106,5 +107,30 @@ describe('FilterStore', () => {
 
     expect(filter.selectedPreset()?.id).toBe('a');
     expect(filter.range()).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+  });
+
+  it('names whole months, quarters and years', () => {
+    loadPresets();
+    const names: Record<string, string> = {
+      '2026-11-01|2026-11-30': 'November 2026',
+      '2026-10-01|2026-12-31': 'Q4 2026',
+      '2025-01-01|2025-12-31': '2025',
+      '2026-11-01|2026-11-29': 'Custom range',
+      '2026-10-01|2026-11-30': 'Custom range',
+    };
+    for (const [dates, name] of Object.entries(names)) {
+      const [from, to]: string[] = dates.split('|');
+      filter.setRange({ from, to });
+      expect(filter.periodName()).toBe(name);
+    }
+  });
+
+  it('gives an unnamed fixed preset no name beside its dates', () => {
+    httpMock
+      .expectOne(URL)
+      .flush([{ id: 'x', name: null, kind: 'fixed', from: '2026-01-01', to: '2026-12-23' }]);
+
+    expect(filter.periodName()).toBeNull();
+    expect(filter.periodDates()).toBe('Jan 1, 2026 – Dec 23, 2026');
   });
 });

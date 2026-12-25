@@ -12,15 +12,10 @@
   </ng-template>
 </app-data-table>
 
-<ng-template
-  appRibbonBand="selection-list"
-  ribbonLabelKey="ribbon.tab.selection"
-  [ribbonOrder]="100"
-  [ribbonContextual]="true"
-  [ribbonShown]="selectedRowIds().size > 0"
-  [ribbonState]="selectedRowIds().size.toString()"
->
-  <app-ribbon-group captionKey="ribbon.group.selection">
-    <app-transactions-selection-bar [count]="selectedRowIds().size" (cleared)="clearSelection()" />
-  </app-ribbon-group>
-</ng-template>
+@if (selectedRows().length > 0) {
+  <app-transactions-selection-bar
+    [rows]="selectedRows()"
+    (assign)="assignSelected()"
+    (cleared)="clearSelection()"
+  />
+}

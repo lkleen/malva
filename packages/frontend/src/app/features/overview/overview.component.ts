@@ -3,7 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { RouterLink } from '@angular/router';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
-import type { DatePreset } from '@malva/shared/contracts/user-settings';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { LocaleService } from '../../core/services/locale.service';
@@ -18,6 +17,8 @@ import {
   type ExpenseEntry,
   type PeriodSummary,
 } from './overview-aggregations';
+import { PeriodPickerComponent } from '../../shared/components/period-picker/period-picker.component';
+import { ViewToolbarComponent } from '../../shared/components/view-toolbar/view-toolbar.component';
 import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
 
 @Component({
@@ -25,7 +26,7 @@ import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.comp
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, RouterLink, TraceIdComponent],
+  imports: [DecimalPipe, PeriodPickerComponent, RouterLink, TraceIdComponent, ViewToolbarComponent],
 })
 export class OverviewComponent {
   protected readonly i18n = inject(TranslationService);
@@ -39,14 +40,6 @@ export class OverviewComponent {
   protected readonly loading = computed<boolean>(
     () => this.finance.loading() || !this.filter.periodReady(),
   );
-
-  /** The shared period's dates, led by the preset's name unless that only repeats the dates. */
-  protected readonly periodText = computed<string>(() => {
-    const preset: DatePreset | null = this.filter.selectedPreset();
-    const dates: string = this.filter.periodText();
-    if (preset === null || (preset.kind === 'fixed' && preset.name === null)) return dates;
-    return `${this.filter.periodName()} · ${dates}`;
-  });
 
   protected readonly balancesByCurrency = computed<CurrencyBalance[]>(() =>
     totalBalancesByCurrency(this.accounts()),

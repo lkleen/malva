@@ -1,22 +1,20 @@
 <div class="shell" #shellContainer>
   @if (mode(); as currentMode) {
     @switch (currentMode) {
-      @case ('expanded') {
-        <aside class="shell__sidebar shell__sidebar--expanded">
-          <div class="shell__sidebar-header">
-            <a
-              class="shell__home"
-              [routerLink]="['/', locale()]"
-              [attr.aria-label]="i18n.t('shell.home')"
-            >
-              <app-logo [size]="'md'" [wordmark]="true" />
-            </a>
-          </div>
-
+      @case ('rail') {
+        <aside class="shell__sidebar">
+          <a
+            class="shell__home"
+            [routerLink]="['/', locale()]"
+            [attr.aria-label]="i18n.t('shell.home')"
+          >
+            <app-logo [size]="'md'" [wordmark]="false" />
+          </a>
           <nav class="shell__nav" [attr.aria-label]="i18n.t('nav.main')">
             @for (link of navLinks; track link.path) {
               <a
-                class="shell__nav-link shell__nav-link--expanded"
+                class="shell__nav-link"
+                [class.shell__nav-link--end]="link.path === 'settings'"
                 [routerLink]="['/', locale(), link.path]"
                 routerLinkActive="shell__nav-link--active"
                 ariaCurrentWhenActive="page"
@@ -26,51 +24,8 @@
               </a>
             }
           </nav>
-
-          <div class="shell__sidebar-footer">
-            @if (me.isDemo()) {
-              <div class="shell__demo" role="status">{{ i18n.t('demo.badge') }}</div>
-            }
-            <div class="shell__actions">
-              <app-dark-mode-toggle />
-              <app-user-menu />
-            </div>
-          </div>
-        </aside>
-      }
-      @case ('rail') {
-        <aside class="shell__sidebar shell__sidebar--rail">
-          <div class="shell__sidebar-header">
-            <a
-              class="shell__home"
-              [routerLink]="['/', locale()]"
-              [attr.aria-label]="i18n.t('shell.home')"
-            >
-              <app-logo [size]="'sm'" [wordmark]="false" />
-            </a>
-          </div>
-
-          <nav class="shell__nav" [attr.aria-label]="i18n.t('nav.main')">
-            @for (link of navLinks; track link.path) {
-              <a
-                class="shell__nav-link shell__nav-link--rail"
-                [routerLink]="['/', locale(), link.path]"
-                routerLinkActive="shell__nav-link--active"
-                ariaCurrentWhenActive="page"
-                [attr.aria-label]="i18n.t(link.labelKey)"
-              >
-                <app-nav-icon [name]="link.icon" />
-                <span class="visually-hidden">{{ i18n.t(link.labelKey) }}</span>
-              </a>
-            }
-          </nav>
-
-          <div class="shell__sidebar-footer">
-            <div class="shell__actions">
-              <app-dark-mode-toggle />
-              <app-user-menu />
-            </div>
-          </div>
+          <app-dark-mode-toggle />
+          <app-user-menu />
         </aside>
       }
       @case ('mobile') {

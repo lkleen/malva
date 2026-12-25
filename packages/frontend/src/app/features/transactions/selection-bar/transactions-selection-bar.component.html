@@ -1,6 +1,14 @@
-<span class="selection-bar__count" role="status">{{
-  i18n.t('table.selectedCount', { count: count() })
-}}</span>
-<button type="button" class="filters__action" (click)="cleared.emit()">
-  {{ i18n.t('table.clearSelection') }}
-</button>
+<div class="selection-bar" role="group" [attr.aria-label]="i18n.t('transactions.selection.label')">
+  <span class="selection-bar__count" role="status">{{
+    i18n.t('table.selectedCount', { count: rows().length })
+  }}</span>
+  <span class="selection-bar__sum">{{
+    i18n.t('transactions.selection.sum', { amount: (sum() | number: '1.2-2' : locale()) ?? '' })
+  }}</span>
+  <button type="button" class="toolbar-control toolbar-control--primary" (click)="assign.emit()">
+    {{ i18n.t('transactions.selection.assign') }}
+  </button>
+  <button type="button" class="toolbar-control" (click)="cleared.emit()">
+    {{ i18n.t('table.clearSelection') }}
+  </button>
+</div>

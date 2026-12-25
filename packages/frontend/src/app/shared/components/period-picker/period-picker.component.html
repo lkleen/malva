@@ -1,0 +1,56 @@
+<div class="period-picker" cdkOverlayOrigin #origin="cdkOverlayOrigin">
+  <button
+    type="button"
+    class="period-picker__step period-picker__step--previous"
+    [attr.aria-label]="i18n.t('periodPicker.previous')"
+    [title]="i18n.t('periodPicker.stepTitle', { unit: unitLabel(filter.stepUnit()) })"
+    (click)="filter.step(-1)"
+  >
+    <svg class="period-picker__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m15 18-6-6 6-6" />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="period-picker__trigger"
+    aria-haspopup="dialog"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-label]="triggerAriaLabel()"
+    (click)="isOpen.set(!isOpen())"
+  >
+    @if (filter.periodName(); as name) {
+      <span class="period-picker__name">{{ name }}</span>
+    }
+    @if (filter.periodDates(); as dates) {
+      <span class="period-picker__dates">{{ dates }}</span>
+    }
+    <svg class="period-picker__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="period-picker__step period-picker__step--next"
+    [attr.aria-label]="i18n.t('periodPicker.next')"
+    [title]="i18n.t('periodPicker.stepTitle', { unit: unitLabel(filter.stepUnit()) })"
+    (click)="filter.step(1)"
+  >
+    <svg class="period-picker__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m9 18 6-6-6-6" />
+    </svg>
+  </button>
+</div>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="isOpen()"
+  [cdkConnectedOverlayPositions]="panelPositions"
+  [cdkConnectedOverlayPush]="true"
+  cdkConnectedOverlayHasBackdrop
+  cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+  (backdropClick)="close()"
+  (detach)="close()"
+>
+  <app-period-panel (closed)="close()" />
+</ng-template>

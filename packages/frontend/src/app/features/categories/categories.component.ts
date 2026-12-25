@@ -23,11 +23,9 @@ import { TaxTagsService } from '../../core/services/tax-tags.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { toCssColor } from '../../core/utils/category-color';
 import { TableDensityService } from '../../core/services/table-density.service';
+import { PeriodPickerComponent } from '../../shared/components/period-picker/period-picker.component';
+import { ViewToolbarComponent } from '../../shared/components/view-toolbar/view-toolbar.component';
 import { DensityPickerComponent } from '../../shared/components/density-picker/density-picker.component';
-import { RibbonBandDirective } from '../../shared/components/ribbon/ribbon-band.directive';
-import { RibbonGroupComponent } from '../../shared/components/ribbon/ribbon-group.component';
-import { RibbonHost } from '../../shared/components/ribbon/ribbon-host';
-import { RibbonComponent } from '../../shared/components/ribbon/ribbon.component';
 import { DataTableToolbarOutlet } from '../../shared/components/data-table/data-table-toolbar-outlet';
 import { DataTableCellDirective } from '../../shared/components/data-table/data-table-cell.directive';
 import { DataTableComponent } from '../../shared/components/data-table/data-table.component';
@@ -59,12 +57,11 @@ import type { RequestFailure } from '../../core/utils/trace-id';
     ColorCellComponent,
     TaxCodeComponent,
     DensityPickerComponent,
-    RibbonBandDirective,
-    RibbonComponent,
-    RibbonGroupComponent,
+    PeriodPickerComponent,
+    ViewToolbarComponent,
     TraceIdComponent,
   ],
-  providers: [CategoryDialogs, TaxSectionDialogs, RibbonHost, DataTableToolbarOutlet],
+  providers: [CategoryDialogs, TaxSectionDialogs, DataTableToolbarOutlet],
 })
 export class CategoriesComponent {
   protected readonly i18n = inject(TranslationService);
@@ -110,10 +107,6 @@ export class CategoriesComponent {
   );
 
   protected readonly search: WritableSignal<string> = signal<string>('');
-  protected readonly searchActive: Signal<boolean> = computed((): boolean => this.search() !== '');
-  protected readonly searchState: Signal<string | null> = computed((): string | null =>
-    this.searchActive() ? `"${this.search()}"` : null,
-  );
   private readonly toolbarOutlet = viewChild(CdkPortalOutlet);
 
   constructor() {

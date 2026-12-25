@@ -46,6 +46,7 @@ describe('AccountsComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AccountsComponent);
     fixture.detectChanges();
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     el = fixture.nativeElement;
     flushLoad([account({ id: 4, type: null, bank_connection_id: null })], []);
   });

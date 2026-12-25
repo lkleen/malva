@@ -24,10 +24,10 @@ import { LogoComponent } from '../../../shared/components/logo/logo.component';
 import { NavIconComponent } from './nav-icon/nav-icon.component';
 import { ShellDrawerComponent, type NavLink } from './shell-drawer/shell-drawer.component';
 
-type ShellMode = 'expanded' | 'rail' | 'mobile';
+type ShellMode = 'rail' | 'mobile';
 
 /**
- * App shell with responsive navigation: expanded sidebar (≥1024px), icon rail (768-1023px),
+ * App shell with responsive navigation: a rail of labelled icons (≥768px),
  * and top bar + drawer (<768px). Uses container-driven layout via ResizeObserver to detect
  * available width — no media queries in component code.
  */
@@ -120,11 +120,7 @@ export class ShellComponent {
     const width = container.clientWidth;
     let detectedMode: ShellMode = 'mobile';
 
-    if (width >= 1024) {
-      detectedMode = 'expanded';
-    } else if (width >= 768) {
-      detectedMode = 'rail';
-    }
+    if (width >= 768) detectedMode = 'rail';
 
     if (this.mode() !== detectedMode) {
       this.mode.set(detectedMode);

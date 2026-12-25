@@ -1,0 +1,44 @@
+import type { ConnectionSyncState } from '@malva/shared/contracts/bank-connections';
+import { bankConnection, syncState } from '../bank-connections/bank-connections.fixture';
+import { bankStatus } from './bank-status';
+
+const NO_RUNS: ReadonlyMap<number, ConnectionSyncState> = new Map();
+
+describe('bankStatus', () => {
+  it('says when there is no connection', () => {
+    expect(bankStatus([], NO_RUNS)).toEqual({ kind: 'none', bank: null });
+  });
+
+  it('speaks of all connections only when every one is fine', () => {
+    const fine = bankConnection({ id: 1, last_sync_status: 'ok' });
+    expect(bankStatus([fine], NO_RUNS)).toEqual({ kind: 'ok', bank: null });
+    expect(bankStatus([fine, bankConnection({ id: 2, bank_name: 'Neue Bank' })], NO_RUNS)).toEqual({
+      kind: 'never',
+      bank: 'Neue Bank',
+    });
+  });
+
+  it.each([
+    [{ paused_reason: 'tan-required' as const }, 'tan'],
+    [{ paused_reason: 'consent-expired' as const }, 'tan'],
+    [{ paused_reason: 'pin-rejected' as const }, 'pin'],
+    [{ last_sync_status: 'tan-required' as const }, 'tan'],
+    [{ last_sync_status: 'failed' as const }, 'failed'],
+  ])('maps %o to %s', (overrides, kind) => {
+    expect(bankStatus([bankConnection(overrides)], NO_RUNS).kind).toBe(kind);
+  });
+
+  it('shows a running sync, and an open TAN before everything else', () => {
+    const failed = bankConnection({ id: 1, bank_name: 'A', last_sync_status: 'failed' });
+    const running = bankConnection({ id: 2, bank_name: 'B', last_sync_status: 'ok' });
+    expect(bankStatus([failed, running], new Map([[2, syncState()]]))).toEqual({
+      kind: 'syncing',
+      bank: 'B',
+    });
+    const challenge = { kind: 'decoupled', message: null, image: null } as const;
+    expect(bankStatus([failed, running], new Map([[2, syncState({ challenge })]]))).toEqual({
+      kind: 'tan',
+      bank: 'B',
+    });
+  });
+});

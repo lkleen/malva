@@ -1,7 +1,8 @@
-import { Injectable, computed, inject } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject } from '@angular/core';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
+import { ShownTransactions } from '../../core/finance/shown-transactions';
 import { TranslationService } from '../../core/services/translation.service';
 import { DateRange, isInRange } from '../../core/utils/date-range';
 import { quickFilterMatches } from '../../shared/components/data-table/data-table.defaults';
@@ -132,8 +133,8 @@ export class TransactionsStore {
   });
 
   /**
-   * The account selection as one line ("All accounts", "2 of 3 accounts", …): the Filter band's
-   * state text and the export's scope.
+   * The account selection as one line ("All accounts", "2 of 3 accounts", …) for the
+   * export's scope.
    */
   readonly accountsText = computed<string>((): string =>
     accountsSummary({
@@ -152,5 +153,6 @@ export class TransactionsStore {
 
   constructor() {
     this.finance.refresh();
+    inject(DestroyRef).onDestroy(inject(ShownTransactions).use(this.filteredTransactions));
   }
 }

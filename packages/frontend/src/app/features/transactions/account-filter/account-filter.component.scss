@@ -1,5 +1,5 @@
-// Same tokens as `<app-date-range-filter>` next to it, so the ribbon reads as one row. Sits in a
-// ribbon group, whose caption names it; the `<label>` stays for assistive technology only.
+// A toolbar control (`.toolbar-control`) with a panel of checkboxes; its `<label>` is there for
+// assistive technology only.
 // Structural rules only; every visual value is an `--account-filter-*` token defaulting to a global
 // token. The panel is rendered in a CDK overlay, outside `.account-filter`, so it declares its own.
 :host {
@@ -7,43 +7,10 @@
 }
 
 .account-filter {
-  --account-filter-field-bg: var(--surface-card);
-  --account-filter-field-color: var(--text-color);
-  --account-filter-field-border-color: var(--surface-border);
   --account-filter-label-color: var(--text-muted);
-  --account-filter-radius: var(--radius-base);
 
   display: flex;
   min-width: 0;
-}
-
-.account-filter__trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 11rem;
-  padding: 0.45rem 0.6rem;
-  border: 1px solid var(--account-filter-field-border-color);
-  border-radius: var(--account-filter-radius);
-  background: var(--account-filter-field-bg);
-  color: var(--account-filter-field-color);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  text-align: start;
-  cursor: pointer;
-
-  &[aria-expanded='true'] {
-    --account-filter-field-bg: var(--surface-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  @media (pointer: coarse) {
-    min-block-size: 2.75rem;
-  }
 }
 
 .account-filter__trigger-label {

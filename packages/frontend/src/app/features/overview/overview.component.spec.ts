@@ -88,16 +88,12 @@ describe('OverviewComponent', () => {
       .flush([{ id: 'a', name: 'My year', kind: 'fixed', from: '2026-01-01', to: '2026-12-31' }]);
     harness.detectChanges();
 
-    expect(root.querySelector('.overview__period')?.textContent).toBe(
-      'My year · 2026-01-01 – 2026-12-31',
-    );
     expect(root.querySelector('.month-summary__amount')?.textContent?.trim()).toBe('700.00');
     expect(root.querySelectorAll('.transaction-list__item').length).toBe(1);
 
     TestBed.inject(FilterStore).setRange({ from: '2025-01-01', to: '2025-12-31' });
     harness.detectChanges();
     expect(root.querySelector('.month-summary__amount')?.textContent?.trim()).toBe('50.00');
-    expect(root.querySelector('.overview__period')?.textContent).toBe('2025-01-01 – 2025-12-31');
   });
 
   it.each([TRACE_ID_A, undefined])(

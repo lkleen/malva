@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
+import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { TRACE_ID_A, serverError } from '../../../core/utils/testing/traced-response';
 import { DensityPickerComponent } from './density-picker.component';
 
@@ -18,12 +19,32 @@ describe('DensityPickerComponent', () => {
   let fixture: ComponentFixture<HostComponent>;
   let httpMock: HttpTestingController;
 
-  function radios(): HTMLInputElement[] {
-    const el: HTMLElement = fixture.nativeElement;
-    return Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+  function trigger(): HTMLButtonElement {
+    const el: HTMLButtonElement | null = (fixture.nativeElement as HTMLElement).querySelector(
+      'button',
+    );
+    if (!el) throw new Error('trigger not rendered');
+    return el;
+  }
+
+  /** Opens the menu and answers its entries. */
+  function open(): HTMLButtonElement[] {
+    trigger().click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+  }
+
+  function choose(label: string): void {
+    const option: HTMLButtonElement | undefined = open().find(
+      (el: HTMLButtonElement) => el.textContent?.trim() === label,
+    );
+    if (!option) throw new Error(`option "${label}" not rendered`);
+    option.click();
+    fixture.detectChanges();
   }
 
   beforeEach(() => {
+    installMutationObserverMock();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -35,32 +56,32 @@ describe('DensityPickerComponent', () => {
   });
 
   afterEach(() => {
+    fixture.destroy();
     httpMock.verify();
+    vi.unstubAllGlobals();
   });
 
-  it('renders one radio per density in a labelled radiogroup', () => {
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBeTruthy();
-    expect(radios().map((r: HTMLInputElement) => r.value)).toEqual([
-      'extra-compact',
-      'compact',
-      'normal',
-      'comfortable',
-      'spacious',
+  it('names the current density and offers all of them, the current one checked', () => {
+    expect(trigger().textContent?.trim()).toBe('Density: Compact');
+    const options: HTMLButtonElement[] = open();
+    expect(options.map((el: HTMLButtonElement) => el.textContent?.trim())).toEqual([
+      'Extra compact',
+      'Compact',
+      'Normal',
+      'Comfortable',
+      'Spacious',
+    ]);
+    expect(options.map((el: HTMLButtonElement) => el.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+      'false',
+      'false',
     ]);
   });
 
-  it('checks the current density of the view', () => {
-    const checked: HTMLInputElement | undefined = radios().find((r: HTMLInputElement) => r.checked);
-    expect(checked?.value).toBe('compact');
-  });
-
   it('saves the chosen density for the view as the whole map', () => {
-    const target: HTMLInputElement | undefined = radios().find(
-      (r: HTMLInputElement) => r.value === 'spacious',
-    );
-    if (!target) throw new Error('spacious radio missing');
-    target.click();
+    choose('Spacious');
 
     const req = httpMock.expectOne('/api/settings/table-densities');
     expect(req.request.method).toBe('PUT');
@@ -69,9 +90,7 @@ describe('DensityPickerComponent', () => {
   });
 
   it('says so when the choice was not saved', () => {
-    radios()
-      .find((r: HTMLInputElement) => r.value === 'spacious')
-      ?.click();
+    choose('Spacious');
     httpMock.expectOne('/api/settings/table-densities').flush('boom', serverError(TRACE_ID_A));
     fixture.detectChanges();
 

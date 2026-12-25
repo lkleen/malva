@@ -90,14 +90,6 @@
   border-inline-end-color: var(--color-rule);
 }
 
-:root.theme-private .shell__sidebar-header {
-  border-block-end-color: var(--color-rule);
-}
-
-:root.theme-private .shell__sidebar-footer {
-  border-block-start-color: var(--color-rule);
-}
-
 :root.theme-private .shell__topbar {
   border-block-end-color: var(--color-rule);
 }

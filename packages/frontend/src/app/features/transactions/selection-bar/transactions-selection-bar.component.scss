@@ -1,10 +1,27 @@
-// Sits in the ribbon's "Selection" group; the button look comes from the global filter bar styles.
 :host {
+  display: block;
+  flex: none;
+}
+
+.selection-bar {
+  --selection-bar-bg: var(--color-accent-subtle);
+  --selection-bar-radius: var(--radius-base);
+
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--selection-bar-bg);
+  border-radius: var(--selection-bar-radius);
+  font-size: var(--text-sm);
 }
 
 .selection-bar__count {
-  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.selection-bar__sum {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
 }

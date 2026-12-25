@@ -35,55 +35,69 @@
 
     <div class="user-menu__separator" role="separator"></div>
 
-    <button
-      type="button"
-      class="user-menu__item user-menu__theme-trigger"
-      cdkMenuItem
-      [cdkMenuTriggerFor]="themeMenu"
-      [cdkMenuPosition]="submenuPositions"
-    >
-      <span class="user-menu__item-lead">
-        <svg
-          class="user-menu__glyph"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+    <div cdkMenuGroup role="group" [attr.aria-label]="i18n.t('userMenu.theme')">
+      <span class="user-menu__heading" aria-hidden="true">{{ i18n.t('userMenu.theme') }}</span>
+      @for (option of themeOptions; track option) {
+        <button
+          type="button"
+          class="user-menu__item user-menu__theme-option"
+          cdkMenuItemRadio
+          [cdkMenuItemChecked]="theme() === option"
+          (cdkMenuItemTriggered)="setTheme(option)"
         >
-          <path d="m15 6-6 6 6 6" />
-        </svg>
-      </span>
-      <span class="user-menu__item-label">{{ i18n.t('userMenu.theme') }}</span>
-      <span class="user-menu__item-value">{{ themeLabel(theme()) }}</span>
-    </button>
+          <span class="user-menu__item-lead">
+            @if (theme() === option) {
+              <svg
+                class="user-menu__glyph"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            }
+          </span>
+          <span class="user-menu__item-label">{{ themeLabel(option) }}</span>
+        </button>
+      }
+    </div>
 
-    <button
-      type="button"
-      class="user-menu__item user-menu__language-trigger"
-      cdkMenuItem
-      [cdkMenuTriggerFor]="languageMenu"
-      [cdkMenuPosition]="submenuPositions"
-    >
-      <span class="user-menu__item-lead">
-        <svg
-          class="user-menu__glyph"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
+    <div class="user-menu__separator" role="separator"></div>
+
+    <div cdkMenuGroup role="group" [attr.aria-label]="i18n.t('userMenu.language')">
+      <span class="user-menu__heading" aria-hidden="true">{{ i18n.t('userMenu.language') }}</span>
+      @for (option of localeOptions; track option) {
+        <button
+          type="button"
+          class="user-menu__item user-menu__language-option"
+          cdkMenuItemRadio
+          [cdkMenuItemChecked]="locale() === option"
+          (cdkMenuItemTriggered)="setLocale(option)"
         >
-          <path d="m15 6-6 6 6 6" />
-        </svg>
-      </span>
-      <span class="user-menu__item-label">{{ i18n.t('userMenu.language') }}</span>
-      <span class="user-menu__item-value">{{ localeLabel(locale()) }}</span>
-    </button>
+          <span class="user-menu__item-lead">
+            @if (locale() === option) {
+              <svg
+                class="user-menu__glyph"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12.5 4.5 4.5L19 7.5" />
+              </svg>
+            }
+          </span>
+          <span class="user-menu__item-label">{{ localeLabel(option) }}</span>
+        </button>
+      }
+    </div>
 
     <div class="user-menu__separator" role="separator"></div>
 
@@ -95,69 +109,5 @@
       <span class="user-menu__item-lead"></span>
       <span class="user-menu__item-label">{{ i18n.t('userMenu.settings') }}</span>
     </a>
-  </div>
-</ng-template>
-
-<ng-template #themeMenu>
-  <div class="user-menu__panel" cdkMenu [attr.aria-label]="i18n.t('userMenu.theme')">
-    @for (option of themeOptions; track option) {
-      <button
-        type="button"
-        class="user-menu__item user-menu__theme-option"
-        cdkMenuItemRadio
-        [cdkMenuItemChecked]="theme() === option"
-        (cdkMenuItemTriggered)="setTheme(option)"
-      >
-        <span class="user-menu__item-lead">
-          @if (theme() === option) {
-            <svg
-              class="user-menu__glyph user-menu__glyph--check"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
-            </svg>
-          }
-        </span>
-        <span class="user-menu__item-label">{{ themeLabel(option) }}</span>
-      </button>
-    }
-  </div>
-</ng-template>
-
-<ng-template #languageMenu>
-  <div class="user-menu__panel" cdkMenu [attr.aria-label]="i18n.t('userMenu.language')">
-    @for (option of localeOptions; track option) {
-      <button
-        type="button"
-        class="user-menu__item user-menu__language-option"
-        cdkMenuItemRadio
-        [cdkMenuItemChecked]="locale() === option"
-        (cdkMenuItemTriggered)="setLocale(option)"
-      >
-        <span class="user-menu__item-lead">
-          @if (locale() === option) {
-            <svg
-              class="user-menu__glyph user-menu__glyph--check"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="m5 12.5 4.5 4.5L19 7.5" />
-            </svg>
-          }
-        </span>
-        <span class="user-menu__item-label">{{ localeLabel(option) }}</span>
-      </button>
-    }
   </div>
 </ng-template>

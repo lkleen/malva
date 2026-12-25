@@ -78,3 +78,8 @@
 :root.theme-telex .account-card__amount--positive .account-card__amount-signed::before {
   content: '+';
 }
+
+// The accent misses 4.5:1 on its own tint, which matters for the rail's small labels.
+:root.theme-telex:not(.dark-mode) .shell {
+  --shell-nav-link-color-active: var(--color-accent-hover);
+}

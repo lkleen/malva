@@ -1,0 +1,97 @@
+// The frame every page shares: the toolbar row's controls and the area below it.
+
+// A button, text field or select in `<app-view-toolbar>`. The border is the solid muted colour, not
+// the decorative `--surface-border`, so the controls keep a contrast of 3:1 in every theme.
+.toolbar-control {
+  --toolbar-control-bg: var(--surface-card);
+  --toolbar-control-color: var(--text-color);
+  --toolbar-control-border-color: var(--text-muted);
+  --toolbar-control-radius: var(--radius-base);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.125rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--toolbar-control-border-color);
+  border-radius: var(--toolbar-control-radius);
+  background: var(--toolbar-control-bg);
+  color: var(--toolbar-control-color);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    min-block-size: 2.75rem;
+  }
+}
+
+button.toolbar-control {
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &[aria-expanded='true'] {
+    --toolbar-control-bg: var(--surface-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.toolbar-control--search {
+  flex: 1 1 10rem;
+  min-width: 0;
+  max-inline-size: 21rem;
+}
+
+.toolbar-control--primary {
+  --toolbar-control-bg: var(--color-accent);
+  --toolbar-control-color: var(--text-on-accent);
+  --toolbar-control-border-color: var(--color-accent);
+
+  &:hover:not(:disabled) {
+    --toolbar-control-bg: var(--color-accent-hover);
+  }
+}
+
+.toolbar-control__icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+// What scrolls below the toolbar. Pages size their responsive layout against this area
+// (`@container`), not the viewport.
+.view-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: inline-size;
+  padding: 1.5rem var(--layout-padding-x);
+
+  > * {
+    max-inline-size: var(--layout-max-width);
+    margin-inline: auto;
+  }
+}
+
+// A table that scrolls inside itself fills the area instead.
+.view-body--fill {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.75rem;
+
+  > * {
+    max-inline-size: none;
+    margin-inline: 0;
+  }
+}

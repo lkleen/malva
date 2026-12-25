@@ -1,3 +1,5 @@
+import { CdkMenu, CdkMenuItemRadio, CdkMenuTrigger } from '@angular/cdk/menu';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { TableDensity, TableViewId } from '@malva/shared/contracts/user-settings';
 import type { TranslationKey } from '../../../core/models/translation.model';
@@ -5,13 +7,13 @@ import { TABLE_DENSITIES, TableDensityService } from '../../../core/services/tab
 import { TranslationService } from '../../../core/services/translation.service';
 import { TraceIdComponent } from '../trace-id/trace-id.component';
 
-/** A segmented control choosing the density of one table view; saved per user. */
+/** A toolbar menu choosing the density of one table view; saved per user. */
 @Component({
   selector: 'app-density-picker',
   templateUrl: './density-picker.component.html',
   styleUrl: './density-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TraceIdComponent],
+  imports: [CdkMenu, CdkMenuItemRadio, CdkMenuTrigger, TraceIdComponent],
 })
 export class DensityPickerComponent {
   protected readonly i18n = inject(TranslationService);
@@ -20,8 +22,10 @@ export class DensityPickerComponent {
   readonly view = input.required<TableViewId>();
 
   protected readonly options: readonly TableDensity[] = TABLE_DENSITIES;
-  /** Native radios in one group need a shared name; unique per instance. */
-  protected readonly groupName: string = `density-picker-${crypto.randomUUID()}`;
+  protected readonly menuPositions: ConnectedPosition[] = [
+    { originX: 'end', originY: 'bottom', overlayX: 'end', overlayY: 'top', offsetY: 4 },
+    { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
+  ];
   protected readonly current = computed((): TableDensity =>
     this.densities.densityFor(this.view())(),
   );

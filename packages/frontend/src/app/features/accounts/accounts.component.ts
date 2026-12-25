@@ -25,6 +25,8 @@ import { FinanceStore } from '../../core/finance/finance.store';
 import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { PeriodPickerComponent } from '../../shared/components/period-picker/period-picker.component';
+import { ViewToolbarComponent } from '../../shared/components/view-toolbar/view-toolbar.component';
 import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
 import { type RequestFailure, requestFailureOf, traceIdOf } from '../../core/utils/trace-id';
 import { ACCOUNT_TYPE_LABEL_KEYS } from '../bank-connections/account-types';
@@ -68,7 +70,14 @@ interface TypeFailure extends RequestFailure {
   templateUrl: './accounts.component.html',
   styleUrl: './accounts.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ConnectionActionsComponent, DatePipe, DecimalPipe, TraceIdComponent],
+  imports: [
+    ConnectionActionsComponent,
+    DatePipe,
+    DecimalPipe,
+    PeriodPickerComponent,
+    TraceIdComponent,
+    ViewToolbarComponent,
+  ],
   providers: [BankConnectionDialogs],
 })
 export class AccountsComponent {

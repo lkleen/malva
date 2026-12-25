@@ -1,27 +1,25 @@
-<div
-  class="density-picker"
-  role="radiogroup"
-  [attr.aria-label]="i18n.t('density.label')"
+<button
+  type="button"
+  class="toolbar-control"
+  [cdkMenuTriggerFor]="menu"
+  [cdkMenuPosition]="menuPositions"
+  [disabled]="!densities.loaded()"
   [attr.aria-busy]="densities.saving()"
 >
-  @for (id of options; track id) {
-    <label
-      class="density-picker__option"
-      [class.density-picker__option--selected]="id === current()"
-    >
-      <input
-        class="density-picker__input"
-        type="radio"
-        [name]="groupName"
-        [value]="id"
-        [checked]="id === current()"
-        [disabled]="!densities.loaded()"
-        (change)="choose(id)"
-      />
-      <span class="density-picker__label">{{ i18n.t(labelKey(id)) }}</span>
-    </label>
-  }
-</div>
+  {{ i18n.t('density.current', { density: i18n.t(labelKey(current())) }) }}
+  <svg
+    class="toolbar-control__icon"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+</button>
 @if (densities.loadError(); as failure) {
   <p class="density-picker__error" role="alert">
     {{ i18n.t('density.loadError') }}
@@ -33,3 +31,34 @@
     <app-trace-id [traceId]="failure.traceId" />
   </p>
 }
+
+<ng-template #menu>
+  <div class="density-picker__menu" cdkMenu [attr.aria-label]="i18n.t('density.label')">
+    @for (id of options; track id) {
+      <button
+        type="button"
+        class="density-picker__option"
+        cdkMenuItemRadio
+        [cdkMenuItemChecked]="id === current()"
+        (cdkMenuItemTriggered)="choose(id)"
+      >
+        <span class="density-picker__lead">
+          @if (id === current()) {
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m5 12.5 4.5 4.5L19 7.5" />
+            </svg>
+          }
+        </span>
+        {{ i18n.t(labelKey(id)) }}
+      </button>
+    }
+  </div>
+</ng-template>

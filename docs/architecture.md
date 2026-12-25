@@ -28,7 +28,7 @@
   fully expanded by default with expand-all/collapse-all controls (icon buttons with a tooltip at the end of the
   toolbar row; a page that owns the toolbar row, like the transactions shell, provides
   `DataTableToolbarOutlet` and the table attaches them, together with its projected
-  `[appDataTableToolbar]` content, to that page's `cdkPortalOutlet` instead (the ribbon's View band);
+  `[appDataTableToolbar]` content, to that page's `cdkPortalOutlet` instead;
   nodes are updated in place by row id when `value` changes, so expansion survives data changes); the quick filter is lenient
   (keeping ancestors of matches), sorting and resizing work, and pagination is not available.
   In tree mode a column may set `aggFunc: 'sum'`: group nodes then show and sort by the sum of their
@@ -277,7 +277,7 @@ defaults.
 spacious`; a missing view is `normal`). The backend stores the whole map under one `settings` key.
 The old single `table-density` setting is removed and never read. Frontend `TableDensityService` loads
 the map once at app startup, exposes `densityFor(view)` and `save(view, density)`, and does not touch
-`<html>`. The density is picked in the ribbon's View tab via `<app-density-picker [view]>`; each
+`<html>`. The density is picked in the page's toolbar via `<app-density-picker [view]>`; each
 `<app-data-table>` takes it as its `density` input (see the data table paragraph above).
 
 All settings services (date presets, table densities) share the load-once / serial-write-queue /
@@ -316,17 +316,11 @@ transaction table) and `categories` (a by-category report tree). Both paths are 
 tab's route segment with its `labelKey` for the i18n tab label, its `densityView` (the `TableViewId`
 whose density the table uses) and its `loadComponent` for lazy loading. The shell redirects the empty path to the first tab.
 
-**Ribbon.** Above the `<router-outlet>`, the shell renders a ribbon (see [Ribbon toolbar](#ribbon-toolbar))
-with three bands. **Filter**: search (debounced 300 ms via `searchInput` → `debouncedSearch` to avoid
-recomputing filters on every keystroke) and `<app-account-filter>` (dropdown with one checkbox per
-account, unchecked = excluded; session-only state is the set of unchecked account ids); its state is
-the accounts summary. **Period**: `<app-date-range-filter>` (filters on `booking_date`, starting on the user's
-first preset, session-only), split into Preset, Range and Step groups; its state is the range. **View**:
-the active tab's view controls. The by-category tab's tree expand/collapse-all buttons reach it through
-`DataTableToolbarOutlet`, whose `cdkPortalOutlet` sits in this band on that tab only; the density
-picker shows the density of the active tab's view (`densityView`). The list and by-category tabs each
-register a contextual **Selection** tab ("N selected", Clear selection) while rows are ticked, so the
-tables need no toolbar row of their own.
+**Toolbar.** The shell renders the view toolbar (see [View frame](#view-frame)): the period, the
+search (debounced 300 ms, so typing does not re-filter on every keystroke), `<app-account-filter>`
+(one checkbox per account, unchecked = excluded), "Export…" and the density of the active tab's view
+(`densityView`). The by-category tab's expand/collapse-all buttons join it through
+`DataTableToolbarOutlet`.
 
 **`TransactionsStore`.** What the tabs share on top of the shared stores (see [Shared data and
 filters](#shared-data-and-filters)): `transactionColumns` (list-tab column definitions, here because
@@ -334,7 +328,7 @@ the search needs them), `rowFilter` (computed predicate: accounts, booking date 
 `null` when nothing restricts) and `filteredTransactions` (all rows minus the filter).
 
 **List tab** (`TransactionsListComponent`). Today's table, now mounted on the shell's outlet. Loads
-`[value]="finance.transactions()"`, sets `[externalFilter]="store.rowFilter()"` (the ribbon's
+`[value]="finance.transactions()"`, sets `[externalFilter]="store.rowFilter()"` (the
 combined filter), uses `quickFilter: false` (search is the shell's, not per-row), and
 `autoSizeStrategy: fitCellContents` with an 82rem floor (cells single-line, table scrolls). Column
 definitions live in `transactionColumns` (store) and include `valueGetter` lambdas resolving
@@ -369,9 +363,9 @@ grouping logic only.
 **Selection and bulk assign (both tabs).** Each table has a checkbox column for multi-row selection
 (in the by-category tree only transaction rows are selectable). The header checkbox selects every row
 passing the shared filters, across all pages; Ctrl/Cmd-click toggles a row, and in the list Shift-click
-selects a range. The selection is pruned to the rows passing the filters whenever they change, and the
-active tab's contextual Selection tab shows "N selected" with a Clear action (the tab is absent
-while nothing is selected). Right-clicking a row inside a multi-row selection
+selects a range. The selection is pruned to the rows passing the filters whenever they change, and a bar
+below the table shows the count and sum with "Assign category…" and "Clear selection" (absent while
+nothing is selected). Right-clicking a row inside a multi-row selection
 disables View and Edit and makes Assign assign all selected rows in one request
 (`FinanceStore.assignCategory`, see the write scope above); right-clicking outside the selection
 opens the single-row menu. After a successful bulk assign the selection is cleared.
@@ -383,13 +377,13 @@ appear in the assignment patterns as-is, used as searchable fields in `core/util
 ### Categories page
 
 A `/:locale/categories` page in the navigation shows the entire `categories` tree as a
-table. Its ribbon has a Filter band (search, driving the tree through `quickFilterText`) and a View
-band (expand/collapse-all and the density for view `categories`). Every column is rendered as stored: `kind` is
+table. Its toolbar has the period, the search (driving the tree through `quickFilterText`), expand/collapse-all
+and the density for view `categories`. Every column is rendered as stored: `kind` is
 translated (expense, income, `NULL` = any), `account_id` is resolved to the account label via
 `/api/accounts`, the booleans `is_regex` and `skip_in_reports` show as yes/no, and the `color`
 column as a swatch. The "Tax section" column shows each category's effective
 tax section (inherited ones muted, "Not tax-relevant" for `St-0`). Right-clicking a category and choosing
-Edit opens the category dialog (below); the ribbon's "Tax sections…" button opens the tax sections
+Edit opens the category dialog (below); the toolbar's "Tax sections…" button opens the tax sections
 dialog. It reads the shared `FinanceStore`, whose transactions the dialog's preview uses.
 
 ### Category dialog
@@ -542,19 +536,26 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
 - **Single-process limits** — open TAN dialogs and running setups live in memory of one process;
   a restart loses them.
 
-## Ribbon toolbar
+## View frame
 
-`shared/components/ribbon/` is a generic MS-Office-style ribbon. A page provides `RibbonHost` and
-renders `<app-ribbon ribbonId="…">`. Bands are `<ng-template appRibbonBand="id" ribbonLabelKey …>`
-declared anywhere under the page, including routed child components, which is how a tab adds its
-contextual band. Each band is laid out as `<app-ribbon-group captionKey>` (caption below, separators).
-Each tab shows its band's state text and a dot when that band's settings restrict the rows. Contextual
-tabs are accent-marked and shown only while `ribbonShown`. All bands stay rendered and inactive ones are
-hidden, so band content keeps its state.
+Every page has the same frame:
 
-Three modes: full, tabs only (clicking the active tab collapses to tabs), and hidden (one slim line with
-the bands' state chips and a "Show toolbar" button). The active tab and mode are kept per ribbon in
-memory for the session (`RibbonStateStore`) and reset on reload.
+- **`<app-view-toolbar titleKey>`** (`shared/components/view-toolbar/`): one row with the page's title
+  and its controls; those in an element marked `viewToolbarEnd` go to the trailing end. The controls'
+  look is the global `.toolbar-control` (`styles/_view.scss`).
+- **`.view-body`** (same file): the area below, which scrolls and is the `@container` pages size
+  themselves against. `.view-body--fill` is for tables that scroll inside themselves.
+- **`<app-period-picker>`** (`shared/components/period-picker/`): the shared period of the
+  `FilterStore`, on every page but the settings. The arrows step by the chosen unit; the panel offers the presets with
+  their dates, all dates, free dates (either end may stay open) and the step unit. A range that is
+  exactly a month, quarter or year is called by its name.
+- **`<app-status-footer>`** (`features/status-footer/`, placed by `AppComponent`): number of
+  transactions, income and expenses (without categories skipped in reports), and the bank
+  connection that needs the user most (`bankStatus()`), linking to the accounts page. It counts the
+  shared period's transactions unless the open page narrows them down further (`ShownTransactions`,
+  used by the transactions page). Column filters of a table are not counted. It asks for the bank
+  connections whenever a page opens, because automatic syncs run on the server. Demo data shows its
+  badge instead. Hidden below 768 px.
 
 ## Multi-user
 
@@ -708,11 +709,10 @@ object per line to stdout through one pino logger, created in `server.ts` from t
 
 - **Shell** (`core/components/shell/`) wraps every page: the sync banner and the routed page sit in
   its content column. Its mode follows the shell's own measured width (ResizeObserver, no media
-  queries): an expanded sidebar from 1024 px (logo, navigation, footer with the demo badge,
-  dark-mode toggle and user menu), an icon rail from 768 px, and below that a top bar whose menu
-  button opens the navigation as a CDK overlay drawer (focus trap; Escape, backdrop and navigation
-  close it and return focus to the button). The shell is viewport-high and its content column
-  scrolls, so full-height pages (transactions, categories) keep their internally scrolling tables.
+  queries): from 768 px a rail of labelled icons (settings, dark-mode toggle and user menu at its
+  end), and below that a top bar whose menu button opens the navigation as a CDK overlay drawer (focus
+  trap; Escape, backdrop and navigation close it and return focus to the button). The shell is
+  viewport-high; each page scrolls its own `.view-body`.
   Navigation: Overview, Accounts, Transactions, Categories, Settings.
 - **Overview** (`features/overview/`, route `/:locale/overview`) is the landing page (the empty
   path and the fallback redirect there). It reads the shared `FinanceStore` and
@@ -746,7 +746,7 @@ user data and is shown as-is.
 - **Number formatting** passes the locale explicitly to `DecimalPipe` (`LOCALE_ID` is fixed at
   bootstrap and cannot follow a URL change); German locale data is registered in `app.config.ts`.
   Dates stay ISO (`yyyy-MM-dd`).
-- **Language switcher** is a submenu in the user menu, next to the theme submenu. It swaps the
+- **Language switcher** is a group of the user menu, next to the themes. It swaps the
   locale segment and keeps path, query params and fragment.
 
 Adding a locale: add it to `SUPPORTED_LOCALES` (`core/models/locale.model.ts`), create its
@@ -761,7 +761,7 @@ structure is: root shell component loads the active tab child route lazily. The 
 the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: three tabs. **Database** manages the
 user's own database (see Multi-user), **Import** imports a Hibiscus database (see Hibiscus
 import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. (The former
-Table density tab and its demo table were removed; density is chosen in each page's ribbon.)
+Table density tab and its demo table were removed; density is chosen in each page's toolbar.)
 
 ## Local development
 

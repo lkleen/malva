@@ -23,6 +23,10 @@
 }
 
 :host {
+  display: contents;
+}
+
+.accounts {
   display: flex;
   flex-direction: column;
   gap: 2rem;
@@ -102,20 +106,6 @@
   align-items: center;
   gap: 0.25rem;
   margin-inline-start: auto;
-}
-
-.accounts-toolbar {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.accounts-toolbar__add {
-  gap: 0.4rem;
-}
-
-.accounts-toolbar__icon {
-  inline-size: 1rem;
-  block-size: 1rem;
 }
 
 .account-list {

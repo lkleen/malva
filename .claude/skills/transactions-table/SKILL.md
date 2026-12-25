@@ -103,7 +103,7 @@ regex patterns are reported as a visible warning, never silently ignored.
   `limit`/`offset`, filter or sort parameters on `GET /api/transactions`. The frontend does not
   re-implement any of this with hand-rolled state.
 - **Date range filtering** and **account filtering** are the generic external filter mechanism:
-  `<app-date-range-filter>` and `<app-account-filter>` in the shell's toolbar manipulate the
+  `<app-period-picker>` and `<app-account-filter>` in the shell's toolbar manipulate the
   the shared `FilterStore`'s `range` and `excludedAccountIds` signals. `TransactionsStore`'s `rowFilter` computed
   (combining both, plus the search) is passed to both tabs' `externalFilter` input, filtering
   client-side. The date range picker starts on the user's first date preset and persists within the

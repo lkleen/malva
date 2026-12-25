@@ -84,6 +84,7 @@ describe('CategoriesComponent', () => {
     httpMock.expectOne('/api/accounts').flush(params.accounts ?? []);
     httpMock.expectOne('/api/categories').flush(categories);
     httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({});
     await settle();
   }
@@ -184,30 +185,14 @@ describe('CategoriesComponent', () => {
     expect(cellText(rowByName('b'), COL.color)).toBe('—');
   });
 
-  it('renders a ribbon with a Filter, a View and a Tax tab', async () => {
-    await load([categoryRow({ id: 1, name: 'Food' })]);
-
-    const tabs: string[] = Array.from(root.querySelectorAll('.ribbon__tab')).map(
-      (t) => t.firstChild?.textContent?.trim() ?? '',
-    );
-    expect(tabs).toEqual(['Filter', 'View', 'Tax']);
-  });
-
-  it("opens the tax sections dialog from the Tax band's button", async () => {
+  it('opens the tax sections dialog from the toolbar', async () => {
     await load([categoryRow({ id: 1, name: 'Food' })]);
     const dialogs: TaxSectionDialogs = fixture.debugElement.injector.get(TaxSectionDialogs);
     const open: MockInstance<TaxSectionDialogs['open']> = vi
       .spyOn(dialogs, 'open')
       .mockImplementation(() => undefined);
-    const taxTab: HTMLElement | undefined = Array.from(
-      root.querySelectorAll<HTMLElement>('.ribbon__tab'),
-    ).find((tab: HTMLElement): boolean => tab.firstChild?.textContent?.trim() === 'Tax');
-    if (!taxTab) throw new Error('Tax ribbon tab not rendered');
-    taxTab.click();
-    await settle();
-
     const button: HTMLButtonElement | undefined = Array.from(
-      root.querySelectorAll<HTMLButtonElement>('.ribbon__band .filters__action'),
+      root.querySelectorAll<HTMLButtonElement>('app-view-toolbar button'),
     ).find((b: HTMLButtonElement): boolean => b.textContent?.trim() === 'Tax sections…');
     if (!button) throw new Error('Tax sections… button not rendered');
     button.click();
@@ -215,7 +200,7 @@ describe('CategoriesComponent', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('filters the tree with the search field and shows the text as ribbon state', async () => {
+  it('filters the tree with the search field', async () => {
     await load([categoryRow({ id: 1, name: 'Food' }), categoryRow({ id: 2, name: 'Zoo' })]);
     const input: HTMLInputElement = root.querySelector<HTMLInputElement>('#categories-search')!;
 
@@ -224,18 +209,19 @@ describe('CategoriesComponent', () => {
     await settle();
 
     expect(bodyRows().map((r) => cellText(r, COL.name))).toEqual(['Zoo']);
-    expect(root.querySelector('.ribbon__state')?.textContent).toContain('"zoo"');
     expect(root.querySelector('#filter-search')).toBeNull();
   });
 
-  it('puts the expand/collapse buttons into the View band', async () => {
+  it('puts the expand/collapse buttons into the toolbar', async () => {
     await load([
       categoryRow({ id: 1, name: 'Food' }),
       categoryRow({ id: 2, name: 'Bakery', parent_id: 1 }),
     ]);
 
-    const band: HTMLElement | null = root.querySelector('#categories-panel-view');
-    expect(band?.querySelectorAll('button').length).toBeGreaterThanOrEqual(2);
+    const labels: (string | null)[] = Array.from(
+      root.querySelectorAll('app-view-toolbar .filters__action'),
+    ).map((button: Element) => button.getAttribute('aria-label'));
+    expect(labels).toEqual(['Expand all', 'Collapse all']);
   });
 
   it('applies the density from the service to the table', async () => {
@@ -251,6 +237,7 @@ describe('CategoriesComponent', () => {
     fixture.detectChanges();
     httpMock.expectOne('/api/accounts').flush([]);
     httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({});
     httpMock.expectOne('/api/tax-tags').flush([]);
     httpMock.expectOne('/api/tax-sections').flush([]);
@@ -271,6 +258,7 @@ describe('CategoriesComponent', () => {
     httpMock.expectOne('/api/accounts').flush([]);
     httpMock.expectOne('/api/categories').flush([categoryRow({ id: 1, name: 'Food' })]);
     httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({});
     await settle();
 
@@ -360,6 +348,7 @@ describe('CategoriesComponent', () => {
     httpMock.expectOne('/api/accounts').flush([]);
     httpMock.expectOne('/api/categories').flush([]);
     httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({});
     await settle();
 

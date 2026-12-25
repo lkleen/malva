@@ -5,6 +5,7 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
+import { ShownTransactions } from '../../core/finance/shown-transactions';
 import { account, transaction, transactionsResponse } from './testing/transaction-fixture';
 import { TransactionsStore } from './transactions.store';
 
@@ -79,6 +80,17 @@ describe('TransactionsStore', () => {
 
     filter.setRange({ from: '2026-01-01', to: '2026-01-31' });
     expect(shownIds()).toEqual([1]);
+  });
+
+  it('has the status footer count its rows while the page is open', () => {
+    load([], [transaction({ id: 1, account_id: 1 }), transaction({ id: 2, account_id: 2 })]);
+    const shown: ShownTransactions = TestBed.inject(ShownTransactions);
+    filter.excludedAccountIds.set(new Set([2]));
+    expect(shown.rows().length).toBe(1);
+
+    // The next page takes over: accounts and search no longer apply, the period does.
+    shown.use(finance.transactions)();
+    expect(shown.rows().length).toBe(2);
   });
 
   it('applies the search only after the debounce, over the table columns', () => {

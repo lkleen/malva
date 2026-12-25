@@ -17,11 +17,8 @@ import { LocaleService } from '../../core/services/locale.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { DataTableToolbarOutlet } from '../../shared/components/data-table/data-table-toolbar-outlet';
 import { DensityPickerComponent } from '../../shared/components/density-picker/density-picker.component';
-import { RibbonBandDirective } from '../../shared/components/ribbon/ribbon-band.directive';
-import { RibbonGroupComponent } from '../../shared/components/ribbon/ribbon-group.component';
-import { RibbonHost } from '../../shared/components/ribbon/ribbon-host';
-import { RibbonComponent } from '../../shared/components/ribbon/ribbon.component';
-import { DateRangeFilterComponent } from '../../shared/components/date-range-filter/date-range-filter.component';
+import { PeriodPickerComponent } from '../../shared/components/period-picker/period-picker.component';
+import { ViewToolbarComponent } from '../../shared/components/view-toolbar/view-toolbar.component';
 import { TabNavComponent } from '../../shared/components/tab-nav/tab-nav.component';
 import { AccountFilterComponent } from './account-filter/account-filter.component';
 import { CategoryDialogs } from '../categories/category-dialogs';
@@ -32,10 +29,9 @@ import { TransactionsStore } from './transactions.store';
 import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
 
 /**
- * The transactions page shell: tabs (child routes) over one shared ribbon (Filter, Period, View,
- * Export; the routed tab adds a contextual Selection band), whose View band also hosts the routed tab's
- * tree controls (via {@link DataTableToolbarOutlet}). The tabs share the
- * {@link TransactionsStore} provided here, so switching tabs never refetches.
+ * The transactions page shell: the toolbar (period, search, accounts, export, density and the
+ * routed tab's tree controls, via {@link DataTableToolbarOutlet}) over the tabs (child routes). The
+ * tabs share the {@link TransactionsStore} provided here, so switching tabs never refetches.
  */
 @Component({
   selector: 'app-transactions',
@@ -48,19 +44,16 @@ import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.comp
     TransactionsExport,
     CategoryDialogs,
     DataTableToolbarOutlet,
-    RibbonHost,
   ],
   imports: [
     CdkPortalOutlet,
     RouterOutlet,
     TabNavComponent,
     AccountFilterComponent,
-    DateRangeFilterComponent,
+    PeriodPickerComponent,
     DensityPickerComponent,
-    RibbonBandDirective,
-    RibbonComponent,
-    RibbonGroupComponent,
     TraceIdComponent,
+    ViewToolbarComponent,
   ],
 })
 export class TransactionsComponent {
@@ -72,8 +65,7 @@ export class TransactionsComponent {
   protected readonly exporter = inject(TransactionsExport);
   protected readonly tabs: readonly TransactionsTab[] = TRANSACTIONS_TABS;
   private readonly router: Router = inject(Router);
-  // Optional: the outlet only exists while the active tab has a tree.
-  private readonly toolbarOutlet = viewChild(CdkPortalOutlet);
+  private readonly toolbarOutlet = viewChild.required(CdkPortalOutlet);
 
   private readonly url: Signal<string> = toSignal(
     this.router.events.pipe(
@@ -93,11 +85,6 @@ export class TransactionsComponent {
     if (!fallback) throw new Error('TRANSACTIONS_TABS must contain at least one tab');
     return active ?? fallback;
   });
-
-  protected readonly filterActive: Signal<boolean> = computed(
-    (): boolean =>
-      this.filter.excludedAccountIds().size > 0 || this.filter.searchInput().trim() !== '',
-  );
 
   constructor() {
     const tableToolbar: DataTableToolbarOutlet = inject(DataTableToolbarOutlet);

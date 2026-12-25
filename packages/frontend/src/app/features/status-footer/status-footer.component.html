@@ -1,0 +1,40 @@
+@if (configured()) {
+  <footer class="status-footer" [attr.aria-label]="i18n.t('statusFooter.label')">
+    @if (totals(); as t) {
+      <span>{{
+        t.count === 1
+          ? i18n.t('statusFooter.countOne')
+          : i18n.t('statusFooter.countMany', {
+              count: (t.count | number: '1.0-0' : locale()) ?? '',
+            })
+      }}</span>
+      <span class="status-footer__muted">{{
+        i18n.t('statusFooter.income', { amount: (t.income | number: '1.2-2' : locale()) ?? '' })
+      }}</span>
+      <span class="status-footer__muted">{{
+        i18n.t('statusFooter.expenses', { amount: (t.expenses | number: '1.2-2' : locale()) ?? '' })
+      }}</span>
+      @if (skipsCategories()) {
+        <span class="status-footer__muted" [title]="i18n.t('statusFooter.withoutSkippedHint')">{{
+          i18n.t('statusFooter.withoutSkipped')
+        }}</span>
+      }
+    }
+    <span class="status-footer__end">
+      @if (me.isDemo()) {
+        <span class="status-footer__demo" role="status">{{ i18n.t('demo.badge') }}</span>
+      } @else if (bank(); as status) {
+        <a
+          class="status-footer__bank"
+          [class.status-footer__bank--urgent]="
+            status.kind === 'tan' || status.kind === 'pin' || status.kind === 'failed'
+          "
+          [routerLink]="['/', locale(), 'accounts']"
+        >
+          <span class="status-footer__dot" aria-hidden="true"></span>
+          {{ bankText() }}
+        </a>
+      }
+    </span>
+  </footer>
+}

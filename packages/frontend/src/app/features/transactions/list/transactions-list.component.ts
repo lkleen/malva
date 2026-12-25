@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   effect,
   inject,
   signal,
@@ -20,8 +21,6 @@ import type {
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { RibbonBandDirective } from '../../../shared/components/ribbon/ribbon-band.directive';
-import { RibbonGroupComponent } from '../../../shared/components/ribbon/ribbon-group.component';
 import { tabDensityView } from '../transactions-tabs';
 import { AmountCellComponent } from '../cells/amount-cell/amount-cell.component';
 import { TransactionsSelectionBarComponent } from '../selection-bar/transactions-selection-bar.component';
@@ -46,8 +45,6 @@ import { TransactionsExport } from '../export/transactions-export';
     DataTableCellDirective,
     AmountCellComponent,
     TransactionsSelectionBarComponent,
-    RibbonBandDirective,
-    RibbonGroupComponent,
   ],
 })
 export class TransactionsListComponent {
@@ -63,6 +60,12 @@ export class TransactionsListComponent {
   /** The ticked rows (ids); the table prunes it to the rows that pass the filters. */
   protected readonly selectedRowIds = signal<ReadonlySet<string | number>>(new Set());
 
+  protected readonly selectedRows = computed<readonly TransactionRow[]>(() => {
+    const ids: ReadonlySet<string | number> = this.selectedRowIds();
+    if (ids.size === 0) return [];
+    return this.finance.transactions().filter((row: TransactionRow): boolean => ids.has(row.id));
+  });
+
   /** The store's options plus selection and the row menu: View, Edit and Assign. */
   protected readonly options: DataTableOptions<TransactionRow> = {
     ...this.store.listOptions,
@@ -77,7 +80,7 @@ export class TransactionsListComponent {
   };
 
   constructor() {
-    // The Export band exports the table as shown: its visible columns, filters and sort, read
+    // The export writes the table as shown: its visible columns, filters and sort, read
     // from the table only when a document is built.
     const unregister: () => void = this.exporter.register({
       view: this.densityView,
@@ -109,6 +112,10 @@ export class TransactionsListComponent {
         this.table().refresh();
       });
     });
+  }
+
+  protected assignSelected(): void {
+    this.dialogs.openAssign(this.selectedRows(), (): void => this.clearSelection());
   }
 
   protected clearSelection(): void {

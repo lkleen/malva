@@ -1,5 +1,5 @@
-// Fills `.app-main` (a flex column) below the header; the routed tab (a sibling of the
-// router-outlet) takes the rest of the height, see its own `:host`.
+// Fills `.app-main` with the toolbar and the routed tab (a sibling of the router-outlet), which
+// takes the rest of the height, see its own `:host`.
 :host {
   display: flex;
   flex-direction: column;
@@ -13,4 +13,9 @@
   &--error {
     color: var(--color-danger);
   }
+}
+
+.tabs {
+  flex: none;
+  margin-block: -0.5rem -0.75rem;
 }
