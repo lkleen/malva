@@ -8,7 +8,8 @@ description: Dockable panel layouts in Angular with dockview-angular — one sha
 Conventions for user-arrangeable panels (dock, tab, split, float, pop out) built on
 `dockview-angular`.
 
-The API facts below were checked against `dockview-angular@8.3.1` / `dockview-core@8.3.1`. Check them
+The API facts below were checked against `dockview-angular@8.11.1` / `dockview-core@8.11.1`
+(sections 8 and 10 only against 8.3.1). Check them
 against the installed typings and source before relying on them with another version, and re-check this
 skill on every upgrade.
 
@@ -23,6 +24,10 @@ The examples use a view with a central `main` panel, a `list` on the left, and `
 - Use the docking library the project already has. If it has none, propose `dockview-angular`
   (MIT, official Angular binding, serialisable layouts, themed through CSS variables) and wait for
   confirmation before installing it.
+- **dockview is open core.** The options `keyboardNavigation`, `autoHideEdgeGroups`, `dockToEdgeGroups`,
+  `dndCompass`, `smartGuides`, `layoutHistory`, `pinnedTabs` and `overflow` (`wrap`, `maxRows`, `search`,
+  `mru`) need the separately licensed `dockview-enterprise`; without it they only log an error. Don't
+  plan with them unless the project has that licence.
 - Never hand-roll drop zones, split trees or popout windows on CDK `DragDrop`, and never add a second
   docking library next to the first.
 
@@ -106,6 +111,12 @@ export function createDefaultLayout(api: DockviewApi, titles: PanelTitles): void
   `main` if `details` is gone.
 - **`initialWidth` / `initialHeight` are only hints**, and every further `addPanel` redistributes the
   space. Apply the sizes again with `panel.api.setSize()` once all panels are in place.
+- **Add side panels with `renderer: 'always'`.** With the default, a panel's DOM is detached when it is
+  moved or its tab is hidden, and its scroll position is lost.
+- **A panel component that throws during creation makes `addPanel` throw**, which leaves the layout half
+  built. Check a new panel's component in the browser, not only the layout function.
+- `api.width` / `api.height` of a freshly floated group can still be the 100×0 placeholder; read
+  `group.api.boundingBox` instead.
 - There is no percentage API. Derive proportional sizes from `api.height` / `api.width`, with a fixed
   fallback in case they are still `0`.
 
@@ -123,7 +134,8 @@ takes two group-level settings together:
 Neither is enough alone: `locked` does not stop a panel from being dragged *out*. Don't replace this
 with a custom tab that intercepts the close button.
 
-The host's `togglePanel` and `popoutPanel` throw when given the main panel's id. This also protects
+Neither setting limits API calls: `removePanel()` does remove the main panel. The host's `togglePanel` and
+`popoutPanel` therefore throw when given the main panel's id. This also protects
 content that does not survive being moved to another DOM parent or document, such as WebGL canvases,
 diagram editors, maps or iframes.
 
@@ -139,9 +151,11 @@ reopens them. Keep that state in a signal fed by `onDidAddPanel` / `onDidRemoveP
 
 ### Hidden columns lose their size
 
-When every group in a column or row is hidden, dockview collapses it to its minimum size, and showing
-the groups again **does not restore it**. Both maximising and collapsing a side trigger this, and
-`toJSON()` does too while a group is maximised. Therefore:
+When every group in a column or row is hidden, showing the groups again **does not restore how the
+column was split** (8.11.1: a 600/250 split came back as 100/750). The freed space also goes to a
+neighbouring group, which can be another side panel instead of the main one. In 8.3.1 maximising and
+`toJSON()` while maximised had the same effect; in 8.11.1 both restored all sizes in a check with one
+and with two stacked side groups. Therefore:
 
 - **Maximise only through the host.** It records the size of every visible grid group, calls
   `api.maximizeGroup(panel)`, and re-applies the sizes when `onDidMaximizedGroupChange` reports
@@ -201,7 +215,10 @@ the default. Inject the `Storage` through a token so tests can replace it.
 
 - Define one project theme class and pass it as `[theme]` (`{ name, className, colorScheme }`). Don't
   use the stock `dockview-theme-*` classes: they hardcode colours unrelated to the project's tokens.
-- Import the structural stylesheet once, globally: `dockview-angular/dist/styles/dockview.css`.
+- Load the structural stylesheet `dockview-angular/dist/styles/dockview.css` once. It has about 160 kB
+  (mostly stock themes, 9 kB transferred), so when the initial bundle is tight, build it as its own file
+  (`{ "input": …, "bundleName": "dockview", "inject": false }` in `angular.json`) and let the host add the
+  `<link>` and wait for it before it renders `<dv-dockview>`.
 - Map every `--dv-*` variable to a design token. The full list by role is in
   `references/theme-variables.md`. Look the token names up in the project; never write them from memory.
 - Tokens already change with light and dark mode, so the theme class needs no dark variant.
@@ -258,6 +275,13 @@ export class DetailsPanel implements DockingPanelContext {
 - The host does everything from the `(ready)` output. Its methods throw while the API does not exist.
 - **Never call `api.dispose()`.** The Angular component does it. The host cleans up only its own
   subscriptions, observers, pending frames and the persistence watcher.
+
+### Keyboard access
+
+Tabs are focusable and follow the arrow keys, but the free packages offer no keyboard docking, and the
+splitters (`.dv-sash`) cannot be focused. Give every side panel a menu with move left/right/bottom, float,
+maximise and close (`panel.api.moveTo()`, `addFloatingGroup()`), and offer resizing through
+`group.api.setSize()`.
 
 ## 10. Resizable split inside a panel
 

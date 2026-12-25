@@ -1,6 +1,6 @@
 # dockview theme variables by role
 
-Every `--dv-*` variable used in the stylesheet of `dockview-angular@8.3.1`, without the `--dv-` prefix.
+Every `--dv-*` variable used in the stylesheet of `dockview-angular@8.11.1`, without the `--dv-` prefix.
 After an upgrade, list them again and compare:
 
 ```sh
@@ -27,7 +27,7 @@ Map each role to the matching token of the project's design system.
 | Small font size | `tab-font-size`, `tabs-and-actions-container-font-size`, `tab-group-chip-font-size` |
 | Duration (`0s` under reduced motion) | `transition-duration`, `active-sash-transition-duration`, `active-sash-transition-delay` |
 | Derived from other variables | `drag-over-border` (`2px solid var(--dv-drag-over-border-color)`), `tab-margin` (`var(--dv-tab-margin-block) var(--dv-tab-margin-inline)`) |
-| Fixed geometry, usually no token | `tabs-and-actions-container-height`, `floating-titlebar-height`, `wrap-vertical-tab-height`, `tab-close-icon-size`, `pinned-sticky-left`, `tab-group-line-height` |
+| Fixed geometry, usually no token | `tabs-and-actions-container-height`, `edge-drop-strip-size`, `floating-titlebar-height`, `wrap-vertical-tab-height`, `tab-close-icon-size`, `pinned-sticky-left`, `tab-group-line-height` |
 | Behaviour, no token | `overlay-z-index`, `max-tab-rows`, `floating-group-dragging-opacity`, `tab-group-line-opacity` |
 
 - Set `font-family` on the theme class itself; dockview inherits it.

@@ -108,7 +108,7 @@ arrangement; `LayoutPersistenceService` saves under `malva.layout.<view>`; one t
 data. `DockingHost` renders the narrow mode of decision 5 without dockview.
 
 **Without a mouse.** Dragging needs an alternative: each panel has a menu with "Move left / right /
-bottom", "Float", "Maximise" and "Close". Splitters react to the arrow keys.
+bottom", "Float", "Maximise" and "Close". Splitters react to the arrow keys. Both are our own code, see phase A.
 
 **Bundle.** The files `index.html` loads today add up to about 810 kB and the budget fails at 1 MB,
 while `dockview.css` alone has 161 kB. Neither the library nor its stylesheet may end up in the initial
@@ -124,9 +124,9 @@ the second bank is missing. Phase F moves exactly that UI, so the test should be
 
 ### Phase A — Spike: dockview 8.11 in Malva
 
-- **Status:** in progress
+- **Status:** done
 - **Started:** 2026-12-25 13:52
-- **Ended:**
+- **Ended:** 2026-12-25 14:05
 
 - The skill was checked against 8.3.1. Verify in a throwaway page: hidden header and lock of the main
   group, real size at `ready`, sizes after maximise and collapse, `fromJSON` with a broken layout,
@@ -138,6 +138,26 @@ the second bank is missing. Phase F moves exactly that UI, so the test should be
   to the user before anything is built on it.
 - Result: ADR 0005 (dockable layout with dockview, desktop only), skill facts updated in
   `../claude-config` and copied. The spike page is not committed.
+
+Findings (dockview 8.11.1, real `<app-data-table>`, 10,000 rows flat and a tree):
+
+- **Exit criterion passed.** The main table kept scroll position, selection and column widths through
+  docking, tabbing, floating, maximising and collapsing. The locked main group refuses drops in its
+  centre and accepts them at its edges. Filter and row menus appear above floating panels.
+- **dockview is open core.** Keyboard navigation and edge auto-hide belong to the paid
+  `dockview-enterprise`. Phase D builds the panel menu and focusable splitters itself; dockview's own
+  splitters cannot be focused.
+- Side panels need `renderer: 'always'`, otherwise they lose their scroll position when moved.
+- Maximising restores all sizes. Collapsing a side with stacked panels does not: the inner split is
+  lost, and the freed space can go to another side panel instead of the main panel. The host records
+  and re-applies the sizes.
+- `removePanel` on the main panel is not blocked by the lock, so the host must refuse it.
+- A panel component that throws while it is created leaves the layout half built.
+- The stylesheet is built as a separate file (`"inject": false` in `angular.json`) and linked by the
+  host on first use: 9 kB transferred. The initial bundle grows by 0.5 kB, 82 kB are loaded lazily.
+- `ng build` did not exit after finishing while the test components had inline `styles`; with them
+  removed it did. Panels use `styleUrl`, and phase D checks that the build ends.
+- Not covered: popout windows (not planned) and touch.
 
 ### Phase B — Shared data, filters and drafts
 
