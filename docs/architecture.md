@@ -286,11 +286,29 @@ and writes go through these services, which load settings once at app startup, q
 channel (so the server receives them in order), and only surface confirmed state to the UI
 (unsaved changes are not displayed).
 
+### Shared data and filters
+
+Two root services in `core/finance/` hold what every page works on:
+
+- **`FinanceStore`** is the only place that loads accounts, transactions and categories, and the only
+  one that saves edits to them. A page calls `refresh()` when it opens: data already there stays
+  visible while the new answer is on its way, so the pages also pick up what an automatic sync added.
+  The end of a sync followed by this client reloads it (`BankConnectionsService`). A transaction edit
+  mutates its row in place and bumps `revision`, because replacing rows would reset the table. A save
+  that succeeds while a load is on its way starts that load again, since its answer may predate the
+  save. It also derives what several pages need: `accountsById`, `categoriesById`,
+  `categoryPathsById` and `categoryAssignment`.
+- **`FilterStore`** holds the period, the excluded accounts and the search, for as long as the app is
+  open. The **period applies on every page** and is always the **booking date**, never the value date:
+  for tax, a payment counts when it is booked on the account. It starts on the user's first preset and
+  follows the chosen preset, also when that is changed in the settings; a typed or stepped range
+  belongs to no preset. Accounts and search apply to the transactions only.
+
 ### Transactions page
 
 The page at `/:locale/transactions` is a tabbed shell (`TransactionsComponent`) with a single
-`TransactionsStore` provided in its `providers`, so every tab shares the same loaded data and filter
-state. Switching tabs never refetches.
+`TransactionsStore` provided in its `providers`, so opening the page refreshes the shared data and
+switching tabs does not.
 
 **Shell and tabs.** The route is `/:locale/transactions` with two child-route tabs: `list` (the
 transaction table) and `categories` (a by-category report tree). Both paths are defined in
@@ -310,16 +328,13 @@ picker shows the density of the active tab's view (`densityView`). The list and 
 register a contextual **Selection** tab ("N selected", Clear selection) while rows are ticked, so the
 tables need no toolbar row of their own.
 
-**`TransactionsStore`.** Loaded once at shell creation via `forkJoin` (accounts, transactions,
-categories), it exposes: `accounts`, `transactions` (the raw 10,000 rows, about 530 KB on the wire;
-backend gzips), `categories`, `range`/`excludedAccountIds`/`search` signals (the filter inputs),
-`accountsById` (computed map), `transactionColumns` (list-tab column definitions, moved here because
-search needs them), `rowFilter` (computed predicate: account + date + search combined into one,
-`null` when nothing restricts), and `filteredTransactions` (computed, all rows minus the filter).
-Leaving `/transactions` destroys the store and coming back refetches; tab switches do not.
+**`TransactionsStore`.** What the tabs share on top of the shared stores (see [Shared data and
+filters](#shared-data-and-filters)): `transactionColumns` (list-tab column definitions, here because
+the search needs them), `rowFilter` (computed predicate: accounts, booking date and search combined,
+`null` when nothing restricts) and `filteredTransactions` (all rows minus the filter).
 
 **List tab** (`TransactionsListComponent`). Today's table, now mounted on the shell's outlet. Loads
-`[value]="store.transactions()"`, sets `[externalFilter]="store.rowFilter()"` (the ribbon's
+`[value]="finance.transactions()"`, sets `[externalFilter]="store.rowFilter()"` (the ribbon's
 combined filter), uses `quickFilter: false` (search is the shell's, not per-row), and
 `autoSizeStrategy: fitCellContents` with an 82rem floor (cells single-line, table scrolls). Column
 definitions live in `transactionColumns` (store) and include `valueGetter` lambdas resolving
@@ -327,7 +342,7 @@ definitions live in `transactionColumns` (store) and include `valueGetter` lambd
 Sorts by value date (`value_date`) ascending by default, ties broken by id ascending. Columns
 start with value date, amount, balance and purpose. The row context menu offers View, Edit and
 Assign (tooltip): Edit and Assign open dialogs (`TransactionDialogs`, one at a time, closed with
-the shell) that save through `TransactionsStore.saveTransaction`; Assign picks a category in the
+the shell) that save through `FinanceStore.saveTransaction`; Assign picks a category in the
 shared `<app-category-picker>` tree and saves at once.
 
 **By-category tab** (`TransactionsByCategoryComponent`). Reproduces Hibiscus's "Umsätze nach
@@ -358,7 +373,7 @@ selects a range. The selection is pruned to the rows passing the filters wheneve
 active tab's contextual Selection tab shows "N selected" with a Clear action (the tab is absent
 while nothing is selected). Right-clicking a row inside a multi-row selection
 disables View and Edit and makes Assign assign all selected rows in one request
-(`TransactionsStore.assignCategory`, see the write scope above); right-clicking outside the selection
+(`FinanceStore.assignCategory`, see the write scope above); right-clicking outside the selection
 opens the single-row menu. After a successful bulk assign the selection is cleared.
 
 **Served but not displayed.** Four columns are served for category matching but not shown in either
@@ -375,8 +390,7 @@ translated (expense, income, `NULL` = any), `account_id` is resolved to the acco
 column as a swatch. The "Tax section" column shows each category's effective
 tax section (inherited ones muted, "Not tax-relevant" for `St-0`). Right-clicking a category and choosing
 Edit opens the category dialog (below); the ribbon's "Tax sections…" button opens the tax sections
-dialog. The page has its own `CategoriesStore` (`features/categories/categories.store.ts`),
-which also loads the transactions for the dialog's preview.
+dialog. It reads the shared `FinanceStore`, whose transactions the dialog's preview uses.
 
 ### Category dialog
 
@@ -393,7 +407,7 @@ account scope match, updated as you type (debounced 300 ms). Its status column s
 shows an inline error and disables saving.
 
 Nothing is saved until Create (new category) or Apply (edit). Saves go through a `CategoryEditSource`,
-implemented by `TransactionsStore` and `CategoriesStore`, which puts the stored row into its
+implemented by `FinanceStore`, which puts the stored row into its
 `categories` signal so the trees and the assignments recompute. Edits are protected by `expected` and
 `409`, like transaction edits.
 
@@ -701,13 +715,13 @@ object per line to stdout through one pino logger, created in `server.ts` from t
   scrolls, so full-height pages (transactions, categories) keep their internally scrolling tables.
   Navigation: Overview, Accounts, Transactions, Categories, Settings.
 - **Overview** (`features/overview/`, route `/:locale/overview`) is the landing page (the empty
-  path and the fallback redirect there). It loads accounts, transactions and categories through
-  `ApiService` itself, like the stores do (no shared cache), and computes everything client-side in
+  path and the fallback redirect there). It reads the shared `FinanceStore` and
+  `FilterStore` and computes everything client-side in
   pure helpers (`overview-aggregations.ts`): total balance per currency (accounts without a balance
-  are left out and counted), account cards, this calendar month's income and expenses and its top
-  five expense categories (by `value_date`; category assignment via `assignCategories()`; categories
-  skipped in reports are left out, uncategorised transactions count), and the ten most recent
-  transactions. Amounts are shown signed. No backend route or contract was added for it.
+  are left out and counted), account cards, income and expenses of the shared period and its
+  top five expense categories (by `booking_date`; category assignment via `assignCategories()`; categories
+  skipped in reports are left out, uncategorised transactions count), and the ten most recent transactions of
+  the period. Amounts are shown signed. No backend route or contract was added for it.
 - **Themes and fonts.** Six identities; `malva` is the fallback when nothing is stored (see
   `theme-resolution.ts` and its copy in `index.html`). Fonts are self-hosted from `@fontsource`
   packages (latin and latin-ext subsets, weights 400–700) imported in `styles.scss`; the app makes

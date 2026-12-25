@@ -96,6 +96,7 @@ describe('TransactionsListComponent', () => {
   async function load({ accounts = [], items = [], categories = [] }: Loaded = {}): Promise<void> {
     fixture.detectChanges();
     httpMock.expectOne('/api/accounts').flush(accounts);
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({ [DENSITY_VIEW]: 'compact' });
     httpMock.expectOne('/api/transactions').flush(transactionsResponse(items));
     httpMock.expectOne('/api/categories').flush(categories);

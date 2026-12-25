@@ -50,8 +50,15 @@ describe('AccountsComponent', () => {
     flushLoad([account({ id: 4, type: null, bank_connection_id: null })], []);
   });
 
-  function flushLoad(accounts: AccountRow[], connections: BankConnection[]): void {
+  /** The shared data: the page shows the accounts, the rest is for the other pages. */
+  function flushFinance(accounts: AccountRow[]): void {
     httpMock.expectOne('/api/accounts').flush(accounts);
+    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/categories').flush([]);
+  }
+
+  function flushLoad(accounts: AccountRow[], connections: BankConnection[]): void {
+    flushFinance(accounts);
     httpMock.expectOne('/api/bank-connections').flush(connections);
     fixture.detectChanges();
   }
@@ -181,7 +188,7 @@ describe('AccountsComponent', () => {
       fixture = TestBed.createComponent(AccountsComponent);
       fixture.detectChanges();
       el = fixture.nativeElement;
-      httpMock.expectOne('/api/accounts').flush([]);
+      flushFinance([]);
       httpMock
         .expectOne('/api/bank-connections')
         .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
@@ -215,7 +222,7 @@ describe('AccountsComponent', () => {
     fixture = TestBed.createComponent(AccountsComponent);
     fixture.detectChanges();
     el = fixture.nativeElement;
-    httpMock.expectOne('/api/accounts').flush([]);
+    flushFinance([]);
     httpMock.expectOne('/api/bank-connections').flush('boom', serverError(TRACE_ID_A));
     fixture.detectChanges();
     expect(el.querySelector('.status-text--error')?.textContent).toContain(TRACE_ID_A);
@@ -289,7 +296,7 @@ describe('AccountsComponent', () => {
       httpMock
         .expectOne('/api/bank-connections')
         .flush([connection({ id: 1, last_sync_status: 'ok' })]);
-      httpMock.expectOne('/api/accounts').flush([account({ id: 1, bank_connection_id: 1 })]);
+      flushFinance([account({ id: 1, bank_connection_id: 1 })]);
       fixture.detectChanges();
 
       expect(el.querySelector('.account-group__chip--ok')).not.toBeNull();
@@ -351,7 +358,7 @@ describe('AccountsComponent', () => {
         .expectOne('/api/bank-connections/1/sync')
         .flush({ running: false, run_id: 8, challenge: null });
       httpMock.expectOne('/api/bank-connections').flush([connection({ id: 1 })]);
-      httpMock.expectOne('/api/accounts').flush([account({ id: 1, bank_connection_id: 1 })]);
+      flushFinance([account({ id: 1, bank_connection_id: 1 })]);
     });
 
     it('opens the settings from the menu and reloads when they close', async () => {

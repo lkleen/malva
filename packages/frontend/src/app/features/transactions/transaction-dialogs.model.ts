@@ -4,16 +4,13 @@ import type {
   TransactionRow,
 } from '@malva/shared/contracts/transactions';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
-import type { TransactionsStore } from './transactions.store';
+import type { FinanceStore } from '../../core/finance/finance.store';
 import { type RequestFailure } from '../../core/utils/trace-id';
 
-/**
- * What `TransactionDialogs` hands to a dialog. The store goes through `DIALOG_DATA`, not the
- * injector: a dialog's injector descends from the root, not from the shell that provides the store.
- */
+/** What `TransactionDialogs` hands to a dialog. */
 export interface TransactionDialogData {
   readonly row: TransactionRow;
-  readonly store: TransactionsStore;
+  readonly store: FinanceStore;
 }
 
 /**
@@ -23,7 +20,7 @@ export interface TransactionDialogData {
  */
 export interface TransactionAssignDialogData {
   readonly rows: readonly TransactionRow[];
-  readonly store: TransactionsStore;
+  readonly store: FinanceStore;
   readonly onAssigned?: () => void;
 }
 

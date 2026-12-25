@@ -74,20 +74,21 @@
       }
     </section>
 
-    <!-- This month's income and expenses -->
+    <!-- Income and expenses in the period -->
     <section class="overview__section">
-      <h2 class="overview__heading">{{ i18n.t('overview.thisMonth') }}</h2>
+      <h2 class="overview__heading">{{ i18n.t('overview.incomeAndExpenses') }}</h2>
+      <p class="overview__period">{{ periodText() }}</p>
       <div class="month-summary">
         <div class="month-summary__item">
           <span class="month-summary__label">{{ i18n.t('overview.income') }}</span>
           <span class="month-summary__amount amount amount--2xl amount--positive">
-            {{ currentMonthSummary().income | number: '1.2-2' : locale() }}
+            {{ periodSummary().income | number: '1.2-2' : locale() }}
           </span>
         </div>
         <div class="month-summary__item">
           <span class="month-summary__label">{{ i18n.t('overview.expenses') }}</span>
           <span class="month-summary__amount amount amount--2xl amount--negative">
-            {{ currentMonthSummary().expenses | number: '1.2-2' : locale() }}
+            {{ periodSummary().expenses | number: '1.2-2' : locale() }}
           </span>
         </div>
       </div>
@@ -96,6 +97,7 @@
     <!-- Top expense categories -->
     <section class="overview__section">
       <h2 class="overview__heading">{{ i18n.t('overview.topCategories') }}</h2>
+      <p class="overview__period">{{ periodText() }}</p>
       @if (topCategories().length === 0) {
         <p class="overview__empty">{{ i18n.t('overview.noExpenses') }}</p>
       } @else {
@@ -115,13 +117,14 @@
     <!-- Recent transactions -->
     <section class="overview__section">
       <h2 class="overview__heading">{{ i18n.t('overview.recentTransactions') }}</h2>
+      <p class="overview__period">{{ periodText() }}</p>
       @if (recentRows().length === 0) {
         <p class="overview__empty">{{ i18n.t('overview.noTransactions') }}</p>
       } @else {
         <div class="transaction-list">
           @for (transaction of recentRows(); track transaction.id) {
             <a [routerLink]="['/', locale(), 'transactions']" class="transaction-list__item">
-              <span class="transaction-list__date">{{ transaction.value_date }}</span>
+              <span class="transaction-list__date">{{ transaction.booking_date }}</span>
               <span class="transaction-list__counterparty">
                 {{ counterpartyOrPurpose(transaction) }}
               </span>

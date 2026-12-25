@@ -5,17 +5,14 @@ import {
   Component,
   ElementRef,
   Signal,
-  WritableSignal,
   computed,
   effect,
   inject,
-  linkedSignal,
-  model,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import type { DatePreset, DatePresetUnit } from '@malva/shared/contracts/user-settings';
+import { FilterStore } from '../../../core/finance/filter.store';
 import { DatePresetService } from '../../../core/services/date-preset.service';
 import { TranslationKey } from '../../../core/models/translation.model';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -23,9 +20,9 @@ import { RibbonGroupComponent } from '../ribbon/ribbon-group.component';
 import {
   DATE_PRESET_UNITS,
   DateRange,
-  adjacentPeriod,
   formatRange,
   resolvePreset,
+  sameRange,
 } from '../../../core/utils/date-range';
 import { TraceIdComponent } from '../trace-id/trace-id.component';
 import { type RequestFailure } from '../../../core/utils/trace-id';
@@ -42,11 +39,8 @@ let nextId = 0;
 /**
  * Period picker for a ribbon band (renders the groups preset, range and step): a preset dropdown (CDK menu, same vocabulary as the user menu) plus From/To date
  * inputs. Every preset row shows the dates it resolves to today, so a relative preset is never a
- * guess. Selection is session-only state of the parent via `range`; the presets themselves are the
- * user's, from `DatePresetService`.
- *
- * Until the user touches the picker, it follows the first preset: once the presets have loaded it
- * adopts that preset's range — unless the parent already provided one.
+ * guess. The period itself lives in the {@link FilterStore}, shared by all pages; the presets are
+ * the user's, from `DatePresetService`.
  */
 @Component({
   selector: 'app-date-range-filter',
@@ -59,14 +53,10 @@ export class DateRangeFilterComponent {
   private readonly presetService = inject(DatePresetService);
   protected readonly i18n = inject(TranslationService);
 
-  readonly range = model<DateRange | null>(null);
+  protected readonly filter = inject(FilterStore);
 
   protected readonly id: string = `date-range-filter-${nextId++}`;
   protected readonly loadError: Signal<RequestFailure | null> = this.presetService.loadError;
-
-  protected readonly selectedPresetId = signal<string | null>(null);
-  private readonly touched = signal<boolean>(false);
-  private readonly initialised = signal<boolean>(false);
 
   /** Captured when the menu opens, so the previews can't go stale across midnight. */
   private readonly today = signal<Date>(new Date());
@@ -82,35 +72,11 @@ export class DateRangeFilterComponent {
     },
   );
 
-  protected readonly selectedPreset: Signal<DatePreset | null> = computed(
-    (): DatePreset | null =>
-      this.presetService.presets().find((p: DatePreset) => p.id === this.selectedPresetId()) ??
-      null,
-  );
-
-  /** Unit of the previous/next buttons: follows a relative preset, otherwise keeps its last value. */
-  protected readonly stepUnit: WritableSignal<DatePresetUnit> = linkedSignal<
-    DatePreset | null,
-    DatePresetUnit
-  >({
-    source: this.selectedPreset,
-    computation: (preset: DatePreset | null, previous): DatePresetUnit =>
-      preset?.kind === 'relative' ? preset.unit : (previous?.value ?? 'month'),
-  });
-
   protected readonly units: readonly DatePresetUnit[] = DATE_PRESET_UNITS;
 
   protected readonly allDatesSelected: Signal<boolean> = computed(
-    (): boolean => this.range() === null && this.selectedPreset() === null,
+    (): boolean => this.filter.range() === null && this.filter.selectedPreset() === null,
   );
-
-  protected readonly triggerLabel: Signal<string> = computed((): string => {
-    const selected: DatePreset | null = this.selectedPreset();
-    if (selected) return this.presetService.label(selected);
-    return this.i18n.t(
-      this.range() === null ? 'dateRangeFilter.allDates' : 'dateRangeFilter.custom',
-    );
-  });
 
   protected readonly panelPositions: ConnectedPosition[] = [
     { originX: 'start', originY: 'bottom', overlayX: 'start', overlayY: 'top', offsetY: 4 },
@@ -133,25 +99,12 @@ export class DateRangeFilterComponent {
     // Mirrors every range that did not come from typing (preset, All dates, the parent) into the
     // fields, including their mutual `min`/`max`.
     effect((): void => {
-      const range: DateRange | null = this.range();
-      if (range === this.typedRange) return;
+      const range: DateRange | null = this.filter.range();
+      if (this.typedRange !== undefined && sameRange(range, this.typedRange)) return;
       this.writeField(this.fromInput().nativeElement, range?.from ?? null);
       this.writeField(this.toInput().nativeElement, range?.to ?? null);
       this.fromInput().nativeElement.max = range?.to ?? '';
       this.toInput().nativeElement.min = range?.from ?? '';
-    });
-
-    // The initial preset is decided exactly once, when the presets arrive. After that — or once
-    // the user touched the picker, or the parent set a range — nothing here may overwrite it.
-    effect((): void => {
-      if (!this.presetService.loaded() || this.initialised()) return;
-      untracked((): void => {
-        this.initialised.set(true);
-        const first: DatePreset | undefined = this.presetService.presets()[0];
-        if (this.touched() || this.range() !== null || !first) return;
-        this.selectedPresetId.set(first.id);
-        this.range.set(resolvePreset(first, new Date()));
-      });
     });
   }
 
@@ -160,25 +113,18 @@ export class DateRangeFilterComponent {
   }
 
   protected selectPreset(preset: DatePreset): void {
-    this.touched.set(true);
-    this.selectedPresetId.set(preset.id);
     this.typedRange = undefined;
-    this.range.set(resolvePreset(preset, new Date()));
+    this.filter.selectPreset(preset);
   }
 
   protected selectAllDates(): void {
-    this.touched.set(true);
-    this.selectedPresetId.set(null);
     this.typedRange = undefined;
-    this.range.set(null);
+    this.filter.setRange(null);
   }
 
-  /** Moves the range to the whole period before/after the current one, in the chosen unit. */
   protected step(direction: -1 | 1): void {
-    this.touched.set(true);
-    this.selectedPresetId.set(null);
     this.typedRange = undefined;
-    this.range.set(adjacentPeriod(this.range(), { unit: this.stepUnit(), direction }, new Date()));
+    this.filter.step(direction);
   }
 
   protected onStepUnitChange(event: Event): void {
@@ -188,7 +134,7 @@ export class DateRangeFilterComponent {
       (u: DatePresetUnit): boolean => u === target.value,
     );
     if (!unit) throw new Error(`unknown step unit: ${target.value}`);
-    this.stepUnit.set(unit);
+    this.filter.stepUnit.set(unit);
   }
 
   protected unitLabel(unit: DatePresetUnit): string {
@@ -201,23 +147,21 @@ export class DateRangeFilterComponent {
     if (from === undefined) return;
     // Only the *other* field's limit is updated: touching the field being typed in would reset it.
     this.toInput().nativeElement.min = from ?? '';
-    this.editRange({ from, to: this.range()?.to ?? null });
+    this.editRange({ from, to: this.filter.range()?.to ?? null });
   }
 
   protected onToInput(event: Event): void {
     const to: string | null | undefined = this.valueOf(event);
     if (to === undefined) return;
     this.fromInput().nativeElement.max = to ?? '';
-    this.editRange({ from: this.range()?.from ?? null, to });
+    this.editRange({ from: this.filter.range()?.from ?? null, to });
   }
 
   /** A hand-edited range belongs to no preset; clearing both ends is the same as no range. */
   private editRange(range: DateRange): void {
-    this.touched.set(true);
-    this.selectedPresetId.set(null);
     const next: DateRange | null = range.from === null && range.to === null ? null : range;
     this.typedRange = next;
-    this.range.set(next);
+    this.filter.setRange(next);
   }
 
   /**

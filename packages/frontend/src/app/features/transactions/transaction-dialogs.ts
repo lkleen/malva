@@ -5,6 +5,7 @@ import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,
 } from '../../shared/dialog/dialog-classes';
+import { FinanceStore } from '../../core/finance/finance.store';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
 import { CategoryDialogs } from '../categories/category-dialogs';
 import { categoryDraftFrom } from '../categories/category-draft';
@@ -23,17 +24,16 @@ import type {
   TransactionDialogData,
   TransactionMenuParams,
 } from './transaction-dialogs.model';
-import { TransactionsStore } from './transactions.store';
 
 /**
- * Opens the edit dialog for a transaction and the assign dialog for one or several. Provided in the shell next to the
- * {@link TransactionsStore} they save through, so the dialogs close with the shell and at most one
+ * Opens the edit dialog for a transaction and the assign dialog for one or several. Provided in the shell, so the
+ * dialogs close with it and at most one
  * of them is open at a time.
  */
 @Injectable()
 export class TransactionDialogs {
   private readonly dialog = inject(Dialog);
-  private readonly store = inject(TransactionsStore);
+  private readonly store = inject(FinanceStore);
   private readonly categoryDialogs = inject(CategoryDialogs);
   private ref: DialogRef<void> | null = null;
 

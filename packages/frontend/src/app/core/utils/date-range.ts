@@ -136,3 +136,8 @@ export function formatRange(range: DateRange): string {
   }
   return `${range.from} – ${range.to}`;
 }
+
+/** Same dates, whichever way they were chosen. */
+export function sameRange(a: DateRange | null, b: DateRange | null): boolean {
+  return a === b || (a !== null && b !== null && a.from === b.from && a.to === b.to);
+}

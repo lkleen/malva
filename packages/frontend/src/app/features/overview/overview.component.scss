@@ -27,6 +27,12 @@
   letter-spacing: var(--heading-letter-spacing);
 }
 
+.overview__period {
+  margin: -0.75rem 0 1rem;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
 .overview__empty {
   color: var(--text-muted);
 }

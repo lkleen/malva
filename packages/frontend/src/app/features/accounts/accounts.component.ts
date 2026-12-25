@@ -19,10 +19,9 @@ import type {
   ConnectionSyncState,
   SyncInterval,
 } from '@malva/shared/contracts/bank-connections';
-import { forkJoin } from 'rxjs';
 import type { TranslationKey } from '../../core/models/translation.model';
 import { accountLabel } from '../../core/utils/account-label';
-import { ApiService } from '../../core/services/api.service';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -73,7 +72,7 @@ interface TypeFailure extends RequestFailure {
   providers: [BankConnectionDialogs],
 })
 export class AccountsComponent {
-  private readonly api = inject(ApiService);
+  private readonly finance = inject(FinanceStore);
   protected readonly i18n = inject(TranslationService);
   protected readonly locale = inject(LocaleService).locale;
   private readonly destroyRef = inject(DestroyRef);
@@ -89,7 +88,7 @@ export class AccountsComponent {
   ) as AccountType[];
   protected readonly typeLabelKeys: Record<AccountType, TranslationKey> = ACCOUNT_TYPE_LABEL_KEYS;
   protected readonly unset: string = UNSET;
-  protected readonly accounts = signal<AccountRow[]>([]);
+  protected readonly accounts = this.finance.accounts;
   protected readonly connections = computed<readonly BankConnection[]>(
     () => this.bankConnections.connections() ?? [],
   );
@@ -108,7 +107,7 @@ export class AccountsComponent {
    * without a connection. Without any connection a single header-less group.
    */
   protected readonly groups = computed<AccountGroup[]>(() => {
-    const accounts: AccountRow[] = this.accounts();
+    const accounts: readonly AccountRow[] = this.accounts();
     const connections: readonly BankConnection[] = this.connections();
     const unlinked: AccountRow[] = accounts.filter(
       (account: AccountRow) => account.bank_connection_id === null,
@@ -123,14 +122,22 @@ export class AccountsComponent {
     return groups;
   });
   protected readonly hasHeaders = computed<boolean>(() => this.connections().length > 0);
-  protected readonly loading = signal(true);
-  protected readonly error = signal<RequestFailure | null>(null);
+  private readonly connectionsError = signal<RequestFailure | null>(null);
+  protected readonly error = computed<RequestFailure | null>(
+    () => this.finance.error() ?? this.connectionsError(),
+  );
+  protected readonly loading = computed<boolean>(
+    () =>
+      this.error() === null &&
+      (this.finance.loading() || this.bankConnections.connections() === null),
+  );
   /** Accounts whose type is being saved; their select is disabled so no second write can race. */
   protected readonly savingIds = signal<ReadonlySet<number>>(new Set<number>());
   protected readonly typeMessage = signal<TypeFailure | null>(null);
 
   constructor() {
-    this.load();
+    this.finance.refresh();
+    this.loadConnections();
     this.bankConnections.runEnded
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((id: number): void => this.onRunEnded(id));
@@ -181,7 +188,7 @@ export class AccountsComponent {
     this.dialogs
       .openSettings(connection, confirmRemove)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((): void => this.load());
+      .subscribe((): void => this.reload());
   }
 
   protected addConnection(): void {
@@ -192,7 +199,7 @@ export class AccountsComponent {
         if (id === undefined) return;
         // The first sync started with the setup; follow it like "Sync now".
         this.bankConnections.watch(id);
-        this.load();
+        this.reload();
       });
   }
 
@@ -220,7 +227,6 @@ export class AccountsComponent {
   }
 
   private onRunEnded(id: number): void {
-    this.reloadAccounts();
     const connection: BankConnection | undefined = this.connections().find(
       (c: BankConnection): boolean => c.id === id,
     );
@@ -249,23 +255,18 @@ export class AccountsComponent {
     const next: AccountType | null = select.value === UNSET ? null : (select.value as AccountType);
     this.typeMessage.set(null);
     this.setSaving(account.id, true);
-    this.api
-      .updateAccountType(account.id, { expected: account.type, next })
+    this.finance
+      .saveAccountType(account, next)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.setSaving(account.id, false);
-          this.accounts.update((rows: AccountRow[]) =>
-            rows.map((row: AccountRow) => (row.id === account.id ? { ...row, type: next } : row)),
-          );
-        },
+        next: () => this.setSaving(account.id, false),
         error: (failure: unknown) => {
           this.setSaving(account.id, false);
           // The bound value did not change, so Angular would not put the old one back itself.
           select.value = account.type ?? UNSET;
           if (failure instanceof HttpErrorResponse && failure.status === 409) {
             this.typeMessage.set({ key: 'accounts.type.conflict', traceId: traceIdOf(failure) });
-            this.load();
+            this.reload();
             return;
           }
           this.typeMessage.set({ key: 'accounts.type.saveError', traceId: traceIdOf(failure) });
@@ -282,28 +283,18 @@ export class AccountsComponent {
     });
   }
 
-  private reloadAccounts(): void {
-    this.api
-      .getAccounts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (accounts: AccountRow[]): void => this.accounts.set(accounts),
-        error: (failure: unknown): void => this.error.set(requestFailureOf(failure)),
-      });
+  private reload(): void {
+    this.finance.reload();
+    this.loadConnections();
   }
 
-  private load(): void {
-    forkJoin({ accounts: this.api.getAccounts(), connections: this.bankConnections.refresh() })
+  private loadConnections(): void {
+    this.connectionsError.set(null);
+    this.bankConnections
+      .refresh()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (result: { accounts: AccountRow[]; connections: readonly BankConnection[] }) => {
-          this.accounts.set(result.accounts);
-          this.loading.set(false);
-        },
-        error: (failure: unknown) => {
-          this.error.set(requestFailureOf(failure));
-          this.loading.set(false);
-        },
+        error: (failure: unknown): void => this.connectionsError.set(requestFailureOf(failure)),
       });
   }
 }

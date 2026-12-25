@@ -1,8 +1,8 @@
 <app-data-table
-  [value]="store.transactions()"
+  [value]="finance.transactions()"
   [columns]="store.transactionColumns"
   [options]="options"
-  [loading]="store.loading()"
+  [loading]="finance.loading()"
   [externalFilter]="store.rowFilter()"
   [density]="densities.densityFor(densityView)()"
   [(selectedRowIds)]="selectedRowIds"

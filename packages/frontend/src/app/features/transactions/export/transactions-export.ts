@@ -8,6 +8,7 @@ import {
   APP_DIALOG_PANEL_CLASS,
   APP_DIALOG_PANEL_WIDE_CLASS,
 } from '../../../shared/dialog/dialog-classes';
+import { FilterStore } from '../../../core/finance/filter.store';
 import { TransactionsStore } from '../transactions.store';
 import {
   EXPORT_DIALOG_TITLE_ID,
@@ -66,6 +67,7 @@ function defaultOptions(source: ExportSource): ExportOptions {
 export class TransactionsExport {
   private readonly dialog = inject(Dialog);
   private readonly store = inject(TransactionsStore);
+  private readonly filter = inject(FilterStore);
   private readonly remembered: Map<TableViewId, ExportOptions> = new Map<
     TableViewId,
     ExportOptions
@@ -75,9 +77,9 @@ export class TransactionsExport {
 
   /** What every export covers: period, accounts and search, as shown in the ribbon. */
   readonly scope: Signal<ExportScope> = computed((): ExportScope => {
-    const search: string = this.store.search().trim();
+    const search: string = this.filter.search().trim();
     return {
-      period: this.store.periodText(),
+      period: this.filter.periodText(),
       accounts: this.store.accountsText(),
       search: search === '' ? null : search,
     };
@@ -108,7 +110,7 @@ export class TransactionsExport {
     const data: ExportDialogData = {
       source,
       scope: this.scope,
-      range: this.store.range,
+      range: this.filter.range,
       initial: { ...initial, depth: clampDepth(initial.depth, source.maxDepth?.() ?? null) },
       remember: (options: ExportOptions): void => {
         this.remembered.set(source.view, options);

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { BankConnectionsService, SYNC_POLL_MS } from './bank-connections.service';
 import { bankConnection, syncState } from './bank-connections.fixture';
 
@@ -43,6 +44,23 @@ describe('BankConnectionsService', () => {
     expect(service.connections()?.map((c) => c.id)).toEqual([3]);
     expect(service.connection(3).bank_name).toBe('Testbank');
     expect(() => service.connection(4)).toThrow();
+  });
+
+  it('reloads the shared data when a sync ends, once a page has used it', async () => {
+    TestBed.inject(FinanceStore).refresh();
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/categories').flush([]);
+
+    service.watch(1);
+    await tick(0);
+    expectPoll(1).flush(syncState({ running: false }));
+
+    httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+    httpMock.expectOne('/api/accounts').flush([]);
+    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/categories').flush([]);
+    expect(ended).toEqual([1]);
   });
 
   it('starts a sync, polls it while it runs and reloads the list when it ends', async () => {

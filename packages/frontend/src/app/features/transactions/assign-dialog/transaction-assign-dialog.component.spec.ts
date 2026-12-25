@@ -14,7 +14,7 @@ import { installMutationObserverMock } from '../../../core/utils/testing/mutatio
 import { TransactionDialogs } from '../transaction-dialogs';
 import { CategoryDialogs } from '../../categories/category-dialogs';
 import { account, transaction, transactionsResponse } from '../testing/transaction-fixture';
-import { TransactionsStore } from '../transactions.store';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { TRACE_ID_A, serverError } from '../../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
@@ -32,13 +32,13 @@ describe('TransactionAssignDialogComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        TransactionsStore,
         TransactionDialogs,
         CategoryDialogs,
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     service = TestBed.inject(TransactionDialogs);
+    TestBed.inject(FinanceStore).refresh();
     appRef = TestBed.inject(ApplicationRef);
     httpMock.expectOne('/api/accounts').flush([account()]);
     httpMock.expectOne('/api/transactions').flush(transactionsResponse(rows));
@@ -64,7 +64,7 @@ describe('TransactionAssignDialogComponent', () => {
   }
 
   function storeRow(index = 0): TransactionRow {
-    return TestBed.inject(TransactionsStore).transactions()[index];
+    return TestBed.inject(FinanceStore).transactions()[index];
   }
 
   async function open(onAssigned?: () => void, count = 1): Promise<HTMLElement> {

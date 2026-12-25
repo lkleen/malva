@@ -4,7 +4,6 @@ import type { CategoryAssignment } from '../../core/utils/category-matching';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { account, transaction } from '../transactions/testing/transaction-fixture';
 import {
-  currentMonthRange,
   periodIncomeAndExpenses,
   recentTransactions,
   topExpenseCategories,
@@ -72,47 +71,15 @@ describe('overview-aggregations', () => {
     });
   });
 
-  describe('currentMonthRange', () => {
-    it('returns the first and last day of the current month', () => {
-      const today: Date = new Date(2026, 11, 15); // December 15, 2026
-      const result = currentMonthRange(today);
-      expect(result).toEqual({ from: '2026-12-01', to: '2026-12-31' });
-    });
-
-    it('handles February in a leap year', () => {
-      const today: Date = new Date(2024, 1, 10); // February 10, 2024
-      const result = currentMonthRange(today);
-      expect(result).toEqual({ from: '2024-02-01', to: '2024-02-29' });
-    });
-
-    it('handles February in a non-leap year', () => {
-      const today: Date = new Date(2026, 1, 10); // February 10, 2026
-      const result = currentMonthRange(today);
-      expect(result).toEqual({ from: '2026-02-01', to: '2026-02-28' });
-    });
-
-    it('handles January', () => {
-      const today: Date = new Date(2026, 0, 20); // January 20, 2026
-      const result = currentMonthRange(today);
-      expect(result).toEqual({ from: '2026-01-01', to: '2026-01-31' });
-    });
-
-    it('handles December', () => {
-      const today: Date = new Date(2026, 11, 1); // December 1, 2026
-      const result = currentMonthRange(today);
-      expect(result).toEqual({ from: '2026-12-01', to: '2026-12-31' });
-    });
-  });
-
   describe('periodIncomeAndExpenses', () => {
     const range = { from: '2026-12-01', to: '2026-12-31' };
 
     it('sums income and expenses within the range', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: 1000 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
-        transaction({ id: 3, value_date: '2026-12-15', amount: 500 }),
-        transaction({ id: 4, value_date: '2026-12-20', amount: -100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: 1000 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 3, booking_date: '2026-12-15', amount: 500 }),
+        transaction({ id: 4, booking_date: '2026-12-20', amount: -100 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
       const categoriesById = new Map<number, CategoryRow>();
@@ -126,9 +93,9 @@ describe('overview-aggregations', () => {
 
     it('excludes transactions outside the range', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-11-30', amount: 1000 }),
-        transaction({ id: 2, value_date: '2026-12-05', amount: 500 }),
-        transaction({ id: 3, value_date: '2027-01-01', amount: 300 }),
+        transaction({ id: 1, booking_date: '2026-11-30', amount: 1000 }),
+        transaction({ id: 2, booking_date: '2026-12-05', amount: 500 }),
+        transaction({ id: 3, booking_date: '2027-01-01', amount: 300 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
       const categoriesById = new Map<number, CategoryRow>();
@@ -142,8 +109,8 @@ describe('overview-aggregations', () => {
 
     it('includes transactions on range boundaries', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-01', amount: 100 }),
-        transaction({ id: 2, value_date: '2026-12-31', amount: -50 }),
+        transaction({ id: 1, booking_date: '2026-12-01', amount: 100 }),
+        transaction({ id: 2, booking_date: '2026-12-31', amount: -50 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
       const categoriesById = new Map<number, CategoryRow>();
@@ -169,8 +136,8 @@ describe('overview-aggregations', () => {
 
     it('ignores zero-amount transactions', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: 0 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: 100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: 0 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: 100 }),
       ];
       const assignment: CategoryAssignment = { byTransactionId: new Map(), invalidPatterns: [] };
       const categoriesById = new Map<number, CategoryRow>();
@@ -185,8 +152,8 @@ describe('overview-aggregations', () => {
     it('excludes transactions in categories flagged skip-in-reports', () => {
       const category1: CategoryRow = categoryRow({ id: 1, skip_in_reports: true }); // Skip flag
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -100 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -100 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -208,8 +175,8 @@ describe('overview-aggregations', () => {
       const parent: CategoryRow = categoryRow({ id: 1, parent_id: null, skip_in_reports: true });
       const child: CategoryRow = categoryRow({ id: 2, parent_id: 1, skip_in_reports: false });
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -100 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -100 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -233,8 +200,8 @@ describe('overview-aggregations', () => {
     it('includes uncategorised transactions even when other categories are skipped', () => {
       const category1: CategoryRow = categoryRow({ id: 1, skip_in_reports: true });
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -100 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -100 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -261,10 +228,10 @@ describe('overview-aggregations', () => {
 
     it('returns top N expense categories by amount', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -150 }),
-        transaction({ id: 3, value_date: '2026-12-15', amount: -50 }),
-        transaction({ id: 4, value_date: '2026-12-20', amount: -100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -150 }),
+        transaction({ id: 3, booking_date: '2026-12-15', amount: -50 }),
+        transaction({ id: 4, booking_date: '2026-12-20', amount: -100 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -294,9 +261,9 @@ describe('overview-aggregations', () => {
 
     it('respects the topN limit', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
-        transaction({ id: 3, value_date: '2026-12-15', amount: -100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 3, booking_date: '2026-12-15', amount: -100 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -323,8 +290,8 @@ describe('overview-aggregations', () => {
 
     it('includes uncategorised when transactions have no category', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -100 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -347,8 +314,8 @@ describe('overview-aggregations', () => {
 
     it('excludes income transactions (positive betrag)', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: 1000 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: 1000 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -371,9 +338,9 @@ describe('overview-aggregations', () => {
 
     it('filters by date range', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-11-30', amount: -500 }),
-        transaction({ id: 2, value_date: '2026-12-05', amount: -200 }),
-        transaction({ id: 3, value_date: '2027-01-01', amount: -300 }),
+        transaction({ id: 1, booking_date: '2026-11-30', amount: -500 }),
+        transaction({ id: 2, booking_date: '2026-12-05', amount: -200 }),
+        transaction({ id: 3, booking_date: '2027-01-01', amount: -300 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -399,8 +366,8 @@ describe('overview-aggregations', () => {
         skip_in_reports: true,
       });
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -500 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -500 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -425,8 +392,8 @@ describe('overview-aggregations', () => {
       const parent: CategoryRow = categoryRow({ id: 10, parent_id: null, skip_in_reports: true });
       const child: CategoryRow = categoryRow({ id: 11, parent_id: 10, skip_in_reports: false });
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -200 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -200 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -451,8 +418,8 @@ describe('overview-aggregations', () => {
     it('includes uncategorised even when categories are skipped', () => {
       const skippedCategory: CategoryRow = categoryRow({ id: 4, skip_in_reports: true });
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-05', amount: -300 }),
-        transaction({ id: 2, value_date: '2026-12-10', amount: -100 }),
+        transaction({ id: 1, booking_date: '2026-12-05', amount: -300 }),
+        transaction({ id: 2, booking_date: '2026-12-10', amount: -100 }),
       ];
       const assignment: CategoryAssignment = {
         byTransactionId: new Map([
@@ -472,27 +439,39 @@ describe('overview-aggregations', () => {
   });
 
   describe('recentTransactions', () => {
+    it('leaves out what was booked outside the range', () => {
+      const rows: TransactionRow[] = [
+        transaction({ id: 1, booking_date: '2026-11-30' }),
+        transaction({ id: 2, booking_date: '2026-12-01' }),
+      ];
+      const recent: readonly TransactionRow[] = recentTransactions(rows, {
+        range: { from: '2026-12-01', to: null },
+        count: 10,
+      });
+      expect(recent.map((row: TransactionRow) => row.id)).toEqual([2]);
+    });
+
     it('returns the N most recent transactions sorted by valuta desc', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-01' }),
-        transaction({ id: 2, value_date: '2026-12-15' }),
-        transaction({ id: 3, value_date: '2026-12-10' }),
-        transaction({ id: 4, value_date: '2026-12-20' }),
+        transaction({ id: 1, booking_date: '2026-12-01' }),
+        transaction({ id: 2, booking_date: '2026-12-15' }),
+        transaction({ id: 3, booking_date: '2026-12-10' }),
+        transaction({ id: 4, booking_date: '2026-12-20' }),
       ];
-      const result = recentTransactions(transactions, 3);
+      const result = recentTransactions(transactions, { range: null, count: 3 });
       expect(result.length).toBe(3);
-      expect(result[0].value_date).toBe('2026-12-20');
-      expect(result[1].value_date).toBe('2026-12-15');
-      expect(result[2].value_date).toBe('2026-12-10');
+      expect(result[0].booking_date).toBe('2026-12-20');
+      expect(result[1].booking_date).toBe('2026-12-15');
+      expect(result[2].booking_date).toBe('2026-12-10');
     });
 
     it('breaks ties by id descending', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-15' }),
-        transaction({ id: 2, value_date: '2026-12-15' }),
-        transaction({ id: 3, value_date: '2026-12-15' }),
+        transaction({ id: 1, booking_date: '2026-12-15' }),
+        transaction({ id: 2, booking_date: '2026-12-15' }),
+        transaction({ id: 3, booking_date: '2026-12-15' }),
       ];
-      const result = recentTransactions(transactions, 3);
+      const result = recentTransactions(transactions, { range: null, count: 3 });
       expect(result[0].id).toBe(3);
       expect(result[1].id).toBe(2);
       expect(result[2].id).toBe(1);
@@ -500,16 +479,16 @@ describe('overview-aggregations', () => {
 
     it('returns all transactions when count exceeds length', () => {
       const transactions: TransactionRow[] = [
-        transaction({ id: 1, value_date: '2026-12-01' }),
-        transaction({ id: 2, value_date: '2026-12-02' }),
+        transaction({ id: 1, booking_date: '2026-12-01' }),
+        transaction({ id: 2, booking_date: '2026-12-02' }),
       ];
-      const result = recentTransactions(transactions, 10);
+      const result = recentTransactions(transactions, { range: null, count: 10 });
       expect(result.length).toBe(2);
     });
 
     it('returns empty array for empty input', () => {
       const transactions: TransactionRow[] = [];
-      const result = recentTransactions(transactions, 5);
+      const result = recentTransactions(transactions, { range: null, count: 5 });
       expect(result).toEqual([]);
     });
   });

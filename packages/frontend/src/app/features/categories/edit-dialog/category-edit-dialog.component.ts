@@ -1,4 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { editableFieldsOf, type CategorySave } from '../../../core/finance/category-save';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -44,11 +45,9 @@ import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import { AmountCellComponent } from '../../transactions/cells/amount-cell/amount-cell.component';
 import { CategoryPickerComponent } from '../../transactions/category-picker/category-picker.component';
 import {
-  editableFieldsOf,
   toCategorySaveError,
   type CategoryEditDialogData,
   type CategoryEditSource,
-  type CategorySave,
   type CategorySaveFailure,
 } from './category-edit-dialog.model';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';

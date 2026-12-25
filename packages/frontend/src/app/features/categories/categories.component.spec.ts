@@ -13,12 +13,12 @@ import type {
   DataTableMenuItem,
   DataTableOptions,
 } from '../../shared/components/data-table/data-table.model';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { TableDensityService } from '../../core/services/table-density.service';
 import type { TableDensity } from '@malva/shared/contracts/user-settings';
 import { account } from '../transactions/testing/transaction-fixture';
 import { CategoriesComponent } from './categories.component';
 import { CategoryDialogs } from './category-dialogs';
-import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../core/utils/testing/traced-response';
 
@@ -327,7 +327,7 @@ describe('CategoriesComponent', () => {
     const options: DataTableOptions<CategoryRow> = fixture.componentInstance['options'];
     if (!options.getContextMenuItems) throw new Error('getContextMenuItems is not set');
     const dialogs: CategoryDialogs = fixture.debugElement.injector.get(CategoryDialogs);
-    const store: CategoriesStore = fixture.debugElement.injector.get(CategoriesStore);
+    const store: FinanceStore = TestBed.inject(FinanceStore);
     const openEdit: MockInstance<CategoryDialogs['openEdit']> = vi
       .spyOn(dialogs, 'openEdit')
       .mockImplementation(() => undefined);

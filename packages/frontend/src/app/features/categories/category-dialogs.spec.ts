@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { editableFieldsOf } from '../../core/finance/category-save';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
@@ -9,10 +10,7 @@ import { TaxTagsService } from '../../core/services/tax-tags.service';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { CategoryDialogs } from './category-dialogs';
-import {
-  editableFieldsOf,
-  type CategoryEditSource,
-} from './edit-dialog/category-edit-dialog.model';
+import { type CategoryEditSource } from './edit-dialog/category-edit-dialog.model';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));

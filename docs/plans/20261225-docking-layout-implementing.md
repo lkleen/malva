@@ -161,9 +161,9 @@ Findings (dockview 8.11.1, real `<app-data-table>`, 10,000 rows flat and a tree)
 
 ### Phase B — Shared data, filters and drafts
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-25 14:10
+- **Ended:** 2026-12-25 14:21
 
 - `FinanceStore`, `FilterStore`, `SelectionStore`, `DraftGuard`; move overview, accounts, transactions
   and categories onto them and delete `TransactionsStore` and `CategoriesStore`.
@@ -171,6 +171,20 @@ Findings (dockview 8.11.1, real `<app-data-table>`, 10,000 rows flat and a tree)
   aggregations take the shared range and `booking_date` (decision 2).
 - Looks the same as before, except for decision 2. Specs: load once, reload after sync, the
   save/reload race, ids that disappear, dirty drafts.
+
+Deviations and additions:
+
+- `SelectionStore`, `DraftGuard` and the sums per month move to **phase E**, where their first users
+  are. Until then they would be unused code.
+- `TransactionsStore` stays, reduced to the table's columns and the row filter, which depend on the
+  table component and therefore do not belong into `core/`.
+- The period's whole state (preset, step unit) moved into `FilterStore`, so it survives leaving the
+  page and follows a preset that is changed in the settings.
+- Opening a page still fetches fresh data, now with the old data visible meanwhile. Loading only once
+  would hide what an automatic sync adds.
+- The overview shows the period's dates; the period itself is chosen on the transactions page until
+  phase C brings the picker to every view.
+- Done by the main session instead of agents: it had read all affected files already.
 
 ### Phase C — Frame: rail, toolbar, period picker, footer
 
@@ -202,6 +216,7 @@ Findings (dockview 8.11.1, real `<app-data-table>`, 10,000 rows flat and a tree)
 - **Started:**
 - **Ended:**
 
+- `SelectionStore`, `DraftGuard` and the sums per month (moved here from phase B).
 - Panels: accounts filter, category filter with sums, edit transaction (also "Edit transactions" for
   several ticked rows), history chart (12 months or the range, months in the period highlighted; load
   the `dataviz` skill first).
@@ -254,7 +269,7 @@ Findings (dockview 8.11.1, real `<app-data-table>`, 10,000 rows flat and a tree)
 | Step                                    | Agent             | Model/effort  | Wave | Write set                                                                     | Reads                                             |
 | --------------------------------------- | ----------------- | ------------- | ---- | ----------------------------------------------------------------------------- | ------------------------------------------------- |
 | A Spike, ADR 0005, skill facts          | main session      | —             | 1    | `docs/adr/0005-*`, `../claude-config/skills/angular-docking-layout/`          | dockview typings, docking skill                   |
-| B1 Stores and `DraftGuard`              | implementer       | opus/medium   | 2    | `core/finance/*`                                                              | `transactions.store.ts`, `categories.store.ts`    |
+| B1 Stores                               | implementer       | opus/medium   | 2    | `core/finance/*`                                                              | `transactions.store.ts`, `categories.store.ts`    |
 | B2 Aggregations                         | implementer-light | haiku/low     | 2    | `overview-aggregations.ts`, `core/utils/monthly-totals.ts` (+specs)           | `date-range.ts`                                   |
 | B3 Transactions and export on stores    | implementer       | sonnet/medium | 3    | `features/transactions/*`                                                     | B1                                                |
 | B4 Other pages on stores                | implementer       | sonnet/medium | 3    | `features/{overview,accounts,categories}/*`                                   | B1, B2                                            |

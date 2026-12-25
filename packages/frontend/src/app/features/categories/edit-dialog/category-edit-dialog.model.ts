@@ -6,28 +6,13 @@ import type {
   CategoryEditableFields,
   CategoryRow,
 } from '@malva/shared/contracts/categories';
-import type { TaxTagCode, TaxTagUpdate } from '@malva/shared/contracts/tax-tags';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { Observable } from 'rxjs';
+import type { CategorySave } from '../../../core/finance/category-save';
 import { type RequestFailure } from '../../../core/utils/trace-id';
 
-/** A save from the category dialog: a new category, or an edit of a stored one. */
-export type CategorySave =
-  | {
-      readonly kind: 'create';
-      readonly fields: CategoryEditableFields;
-      readonly taxTag: TaxTagCode | null;
-    }
-  | {
-      readonly kind: 'update';
-      readonly category: CategoryRow;
-      readonly next: CategoryEditableFields;
-      readonly taxTag: TaxTagUpdate;
-    };
-
 /**
- * What the category dialog reads and saves through: the transactions shell's store or the
- * categories page's store. `saveCategory` answers the row as stored and, on success, has already
+ * What the category dialog reads and saves through (the `FinanceStore`). `saveCategory` answers the row as stored and, on success, has already
  * put it into `categories`.
  */
 export interface CategoryEditSource {
@@ -40,8 +25,7 @@ export interface CategoryEditSource {
 }
 
 /**
- * What `CategoryDialogs` hands to the dialog. The source goes through `DIALOG_DATA`, not the
- * injector: a dialog's injector descends from the root, not from the page that provides the store.
+ * What `CategoryDialogs` hands to the dialog.
  */
 export type CategoryEditDialogData =
   | {
@@ -65,21 +49,4 @@ export function toCategorySaveError(cause: unknown): CategorySaveError {
   const body: Partial<CategoryCycleError> | null =
     cause.error as Partial<CategoryCycleError> | null;
   return cause.status === 400 && body?.error === 'cycle' ? 'cycle' : 'generic';
-}
-
-/** A category without its id; listed field by field, so a new column fails to compile here. */
-export function editableFieldsOf(category: CategoryRow): CategoryEditableFields {
-  return {
-    name: category.name,
-    number: category.number,
-    pattern: category.pattern,
-    is_regex: category.is_regex,
-    kind: category.kind,
-    parent_id: category.parent_id,
-    color: category.color,
-    comment: category.comment,
-    account_id: category.account_id,
-    account_category: category.account_category,
-    skip_in_reports: category.skip_in_reports,
-  };
 }

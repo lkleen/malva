@@ -16,6 +16,7 @@ import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { accountLabel } from '../../core/utils/account-label';
 import { TaxCodeComponent } from '../../core/tax/tax-code/tax-code.component';
 import { effectiveTaxSection, type EffectiveTaxSection } from '../../core/tax/tax-sections';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { TaxDataService } from '../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../core/services/tax-tags.service';
@@ -38,7 +39,6 @@ import {
 } from '../../shared/components/data-table/data-table.model';
 import { ColorCellComponent } from './cells/color-cell/color-cell.component';
 import { CategoryDialogs } from './category-dialogs';
-import { CategoriesStore } from './categories.store';
 import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
 import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
 import type { RequestFailure } from '../../core/utils/trace-id';
@@ -64,17 +64,11 @@ import type { RequestFailure } from '../../core/utils/trace-id';
     RibbonGroupComponent,
     TraceIdComponent,
   ],
-  providers: [
-    CategoriesStore,
-    CategoryDialogs,
-    TaxSectionDialogs,
-    RibbonHost,
-    DataTableToolbarOutlet,
-  ],
+  providers: [CategoryDialogs, TaxSectionDialogs, RibbonHost, DataTableToolbarOutlet],
 })
 export class CategoriesComponent {
   protected readonly i18n = inject(TranslationService);
-  protected readonly store = inject(CategoriesStore);
+  protected readonly store = inject(FinanceStore);
   protected readonly densities = inject(TableDensityService);
   protected readonly taxSectionDialogs = inject(TaxSectionDialogs);
   private readonly categoryDialogs = inject(CategoryDialogs);
@@ -125,6 +119,7 @@ export class CategoriesComponent {
   constructor() {
     const tableToolbar: DataTableToolbarOutlet = inject(DataTableToolbarOutlet);
     effect((): void => tableToolbar.outlet.set(this.toolbarOutlet()));
+    this.store.refresh();
     inject(TaxDataService).ensureLoaded();
   }
 

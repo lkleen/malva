@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
+import { FilterStore } from '../../../core/finance/filter.store';
 import { DateRange } from '../../../core/utils/date-range';
 import { DateRangeFilterComponent } from './date-range-filter.component';
 import { TRACE_ID_A, serverError } from '../../../core/utils/testing/traced-response';
@@ -19,6 +20,7 @@ describe('DateRangeFilterComponent', () => {
   let fixture: ComponentFixture<DateRangeFilterComponent>;
   let httpMock: HttpTestingController;
   let root: HTMLElement;
+  let filter: FilterStore;
 
   beforeEach(() => {
     installMutationObserverMock();
@@ -27,6 +29,7 @@ describe('DateRangeFilterComponent', () => {
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     httpMock = TestBed.inject(HttpTestingController);
+    filter = TestBed.inject(FilterStore);
     fixture = TestBed.createComponent(DateRangeFilterComponent);
     root = fixture.nativeElement as HTMLElement;
   });
@@ -94,16 +97,16 @@ describe('DateRangeFilterComponent', () => {
 
   it('applies the first preset once the presets have loaded', async () => {
     await loadPresets();
-    expect(fixture.componentInstance.range()).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+    expect(filter.range()).toEqual({ from: '2026-01-01', to: '2026-12-31' });
     expect(trigger().textContent).toContain('Everything this year');
     expect(input('from').value).toBe('2026-01-01');
   });
 
-  it('does not overwrite a range the parent set', async () => {
+  it('does not overwrite a range that was set already', async () => {
     const range: DateRange = { from: '2025-01-01', to: null };
-    fixture.componentRef.setInput('range', range);
+    filter.setRange(range);
     await loadPresets();
-    expect(fixture.componentInstance.range()).toEqual(range);
+    expect(filter.range()).toEqual(range);
     expect(trigger().textContent).toContain('Custom range');
   });
 
@@ -113,7 +116,7 @@ describe('DateRangeFilterComponent', () => {
     httpMock.expectOne(URL).flush(PRESETS);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.componentInstance.range()).toEqual({ from: '2026-03-01', to: null });
+    expect(filter.range()).toEqual({ from: '2026-03-01', to: null });
   });
 
   it('shows the dates each preset resolves to today in the menu', async () => {
@@ -130,7 +133,7 @@ describe('DateRangeFilterComponent', () => {
     const items: HTMLButtonElement[] = await openMenu();
     items[1].click();
     fixture.detectChanges();
-    const range: DateRange | null = fixture.componentInstance.range();
+    const range: DateRange | null = filter.range();
     expect(range?.from).toMatch(/-01$/);
     expect(trigger().textContent).toContain('Current month');
   });
@@ -138,7 +141,7 @@ describe('DateRangeFilterComponent', () => {
   it('switches to a custom range when a date is edited and treats a cleared input as open', async () => {
     await loadPresets();
     type(input('to'), '');
-    expect(fixture.componentInstance.range()).toEqual({ from: '2026-01-01', to: null });
+    expect(filter.range()).toEqual({ from: '2026-01-01', to: null });
     expect(trigger().textContent).toContain('Custom range');
     expect(input('from').max).toBe('');
   });
@@ -168,15 +171,15 @@ describe('DateRangeFilterComponent', () => {
     fixture.detectChanges();
     // Only the test's own four writes — none from the component.
     expect(writes).toEqual(['0002-06-01', '0020-06-01', '0202-06-01', '2025-06-01']);
-    expect(fixture.componentInstance.range()).toEqual({ from: '2025-06-01', to: '2026-12-31' });
+    expect(filter.range()).toEqual({ from: '2025-06-01', to: '2026-12-31' });
   });
 
   it('does not filter on a year that is still being typed', async () => {
     await loadPresets();
     type(input('to'), '0002-12-31');
-    expect(fixture.componentInstance.range()).toEqual({ from: '2026-01-01', to: '2026-12-31' });
+    expect(filter.range()).toEqual({ from: '2026-01-01', to: '2026-12-31' });
     type(input('to'), '2025-12-31');
-    expect(fixture.componentInstance.range()).toEqual({ from: '2026-01-01', to: '2025-12-31' });
+    expect(filter.range()).toEqual({ from: '2026-01-01', to: '2025-12-31' });
     expect(input('from').max).toBe('2025-12-31');
   });
 
@@ -197,7 +200,7 @@ describe('DateRangeFilterComponent', () => {
     const items: HTMLButtonElement[] = await openMenu();
     items[2].click();
     fixture.detectChanges();
-    expect(fixture.componentInstance.range()).toBeNull();
+    expect(filter.range()).toBeNull();
     expect(trigger().textContent).toContain('All dates');
   });
 
@@ -240,7 +243,7 @@ describe('DateRangeFilterComponent', () => {
       expect(stepSelect().value).toBe('month');
       stepButton('previous').click();
       fixture.detectChanges();
-      expect(fixture.componentInstance.range()).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+      expect(filter.range()).toEqual({ from: '2026-09-01', to: '2026-09-30' });
       expect(input('from').value).toBe('2026-09-01');
       expect(input('to').value).toBe('2026-09-30');
       expect(trigger().textContent).toContain('Custom range');
@@ -250,7 +253,7 @@ describe('DateRangeFilterComponent', () => {
       await loadAtFixedToday();
       stepButton('next').click();
       fixture.detectChanges();
-      expect(fixture.componentInstance.range()).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+      expect(filter.range()).toEqual({ from: '2026-11-01', to: '2026-11-30' });
     });
 
     it('uses the unit chosen in the select', async () => {
@@ -260,7 +263,7 @@ describe('DateRangeFilterComponent', () => {
       fixture.detectChanges();
       stepButton('previous').click();
       fixture.detectChanges();
-      expect(fixture.componentInstance.range()).toEqual({ from: '2025-01-01', to: '2025-12-31' });
+      expect(filter.range()).toEqual({ from: '2025-01-01', to: '2025-12-31' });
     });
 
     it('anchors on today after All dates', async () => {
@@ -270,7 +273,7 @@ describe('DateRangeFilterComponent', () => {
       fixture.detectChanges();
       stepButton('previous').click();
       fixture.detectChanges();
-      expect(fixture.componentInstance.range()).toEqual({ from: '2026-09-01', to: '2026-09-30' });
+      expect(filter.range()).toEqual({ from: '2026-09-01', to: '2026-09-30' });
     });
   });
 

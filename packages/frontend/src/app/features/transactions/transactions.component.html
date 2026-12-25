@@ -24,13 +24,16 @@
         id="transactions-search"
         type="search"
         [placeholder]="i18n.t('table.searchPlaceholder')"
-        [value]="store.searchInput()"
+        [value]="filter.searchInput()"
         (input)="onSearchInput($event)"
       />
     </div>
   </app-ribbon-group>
   <app-ribbon-group captionKey="ribbon.group.accounts">
-    <app-account-filter [accounts]="store.accounts()" [(excludedIds)]="store.excludedAccountIds" />
+    <app-account-filter
+      [accounts]="finance.accounts()"
+      [(excludedIds)]="filter.excludedAccountIds"
+    />
   </app-ribbon-group>
 </ng-template>
 
@@ -38,9 +41,9 @@
   appRibbonBand="period"
   ribbonLabelKey="ribbon.tab.period"
   [ribbonOrder]="1"
-  [ribbonState]="store.periodText()"
+  [ribbonState]="filter.periodText()"
 >
-  <app-date-range-filter [(range)]="store.range" />
+  <app-date-range-filter />
 </ng-template>
 
 <ng-template appRibbonBand="view" ribbonLabelKey="ribbon.tab.view" [ribbonOrder]="2">
@@ -65,7 +68,7 @@
 
 <router-outlet />
 
-@if (store.error(); as failure) {
+@if (finance.error(); as failure) {
   <p class="status-text status-text--error" role="alert">
     {{ i18n.t('transactions.error') }}
     <app-trace-id [traceId]="failure.traceId" />

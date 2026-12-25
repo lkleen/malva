@@ -3,7 +3,7 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { CategoryAssignment } from '../../core/utils/category-matching';
 import { isSkippedInReports } from '../../core/utils/category-report-flags';
-import { toIsoDate } from '../../core/utils/date-range';
+import { type DateRange, isInRange } from '../../core/utils/date-range';
 
 /** Total balance per currency. Null balance means excluded and is not included in the total. */
 export interface CurrencyBalance {
@@ -48,26 +48,15 @@ export function totalBalancesByCurrency(accounts: readonly AccountRow[]): Curren
     .sort((a: CurrencyBalance, b: CurrencyBalance): number => a.currency.localeCompare(b.currency));
 }
 
-/**
- * Returns the ISO date range for the current calendar month (`YYYY-MM-DD`). `today` is passed in
- * for testability.
- */
-export function currentMonthRange(today: Date): { from: string; to: string } {
-  const year: number = today.getFullYear();
-  const month: number = today.getMonth();
-  const from: Date = new Date(year, month, 1);
-  const to: Date = new Date(year, month + 1, 0); // day 0 = last day of previous month
-  return { from: toIsoDate(from), to: toIsoDate(to) };
-}
-
 export interface PeriodSummaryOptions {
   readonly assignment: CategoryAssignment;
   readonly categoriesById: ReadonlyMap<number, CategoryRow>;
-  readonly range: { from: string; to: string };
+  /** Booking dates; `null` = all. */
+  readonly range: DateRange | null;
 }
 
 /**
- * Sums income and expenses for transactions whose `value_date` falls within the given date range
+ * Sums income and expenses for transactions whose `booking_date` falls within the given date range
  * (inclusive on both ends). Positive `amount` = income, negative = expense. Transactions whose
  * assigned category (or any ancestor) is flagged "skip in reports" are excluded; uncategorised
  * transactions are included.
@@ -80,7 +69,7 @@ export function periodIncomeAndExpenses(
   let income = 0;
   let expenses = 0;
   for (const t of transactions) {
-    if (t.value_date < range.from || t.value_date > range.to) continue;
+    if (range !== null && !isInRange(t.booking_date, range)) continue;
     const category: CategoryRow | null | undefined = assignment.byTransactionId.get(t.id);
     if (category !== null && category !== undefined && isSkippedInReports(category, categoriesById))
       continue;
@@ -91,7 +80,8 @@ export function periodIncomeAndExpenses(
 }
 
 export interface TopCategoriesOptions {
-  readonly range: { from: string; to: string };
+  /** Booking dates; `null` = all. */
+  readonly range: DateRange | null;
   readonly topN: number;
   readonly categoriesById: ReadonlyMap<number, CategoryRow>;
 }
@@ -113,7 +103,7 @@ export function topExpenseCategories(
   let uncategorisedTotal = 0;
 
   for (const t of transactions) {
-    if (t.value_date < range.from || t.value_date > range.to) continue;
+    if (range !== null && !isInRange(t.booking_date, range)) continue;
     if (t.amount >= 0) continue; // Only expenses
     const amount: number = Math.abs(t.amount);
     const category: CategoryRow | null | undefined = assignment.byTransactionId.get(t.id);
@@ -142,17 +132,18 @@ export function topExpenseCategories(
 }
 
 /**
- * Returns the N most recent transactions, sorted by `value_date` descending (most recent first), ties
- * broken by `id` descending. Only returns non-empty arrays; when there are no transactions at all,
- * returns an empty array.
+ * Returns the N most recent transactions booked within `range` (`null` = all dates), the latest
+ * `booking_date` first, ties broken by `id` descending.
  */
 export function recentTransactions(
   transactions: readonly TransactionRow[],
-  count: number,
+  options: { readonly range: DateRange | null; readonly count: number },
 ): readonly TransactionRow[] {
-  return [...transactions]
+  const { range, count } = options;
+  return transactions
+    .filter((t: TransactionRow): boolean => range === null || isInRange(t.booking_date, range))
     .sort((a: TransactionRow, b: TransactionRow): number => {
-      const byDate: number = b.value_date.localeCompare(a.value_date);
+      const byDate: number = b.booking_date.localeCompare(a.booking_date);
       return byDate !== 0 ? byDate : b.id - a.id;
     })
     .slice(0, count);

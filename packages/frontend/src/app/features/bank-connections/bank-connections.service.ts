@@ -6,6 +6,7 @@ import type {
   TanAnswerRequest,
 } from '@malva/shared/contracts/bank-connections';
 import { Observable, Subject, Subscription, defer, switchMap, tap, timer } from 'rxjs';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { ApiService } from '../../core/services/api.service';
 import { bankConnectionErrorOf } from './bank-connection-errors';
 
@@ -25,6 +26,7 @@ const STARTING: ConnectionSyncState = { running: true, run_id: null, challenge: 
 @Injectable({ providedIn: 'root' })
 export class BankConnectionsService {
   private readonly api = inject(ApiService);
+  private readonly finance = inject(FinanceStore);
   private readonly list = signal<readonly BankConnection[] | null>(null);
   private readonly states = signal<ReadonlyMap<number, ConnectionSyncState>>(
     new Map<number, ConnectionSyncState>(),
@@ -144,6 +146,8 @@ export class BankConnectionsService {
       next.delete(id);
       return next;
     });
+    // The run may have added transactions and changed balances.
+    this.finance.reloadIfUsed();
     // Top level of a background chain: a failed reload is shown through `refreshError`.
     this.refresh().subscribe({
       next: (): void => this.ended.next(id),

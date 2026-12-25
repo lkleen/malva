@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { editableFieldsOf, type CategorySave } from '../../../core/finance/category-save';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ApplicationRef, NgZone, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -13,11 +14,7 @@ import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account, transaction } from '../../transactions/testing/transaction-fixture';
 import { CategoryDialogs } from '../category-dialogs';
-import {
-  editableFieldsOf,
-  type CategoryEditSource,
-  type CategorySave,
-} from './category-edit-dialog.model';
+import { type CategoryEditSource } from './category-edit-dialog.model';
 import {
   TRACE_ID_A,
   failedRequest,

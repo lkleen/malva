@@ -18,8 +18,8 @@ import type {
 } from './edit-dialog/category-edit-dialog.model';
 
 /**
- * Opens the category dialog to create or edit a category. Provided by the page that owns the
- * {@link CategoryEditSource}, so the dialog closes with the page and at most one is open.
+ * Opens the category dialog to create or edit a category. Provided by the page that offers
+ * it, so the dialog closes with the page and at most one is open.
  */
 @Injectable()
 export class CategoryDialogs {

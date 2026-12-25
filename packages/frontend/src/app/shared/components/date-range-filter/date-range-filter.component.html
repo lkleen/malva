@@ -13,7 +13,7 @@
     [cdkMenuPosition]="panelPositions"
     (cdkMenuOpened)="onMenuOpened()"
   >
-    <span class="date-range-filter__trigger-label">{{ triggerLabel() }}</span>
+    <span class="date-range-filter__trigger-label">{{ filter.periodName() }}</span>
     <svg
       class="date-range-filter__chevron"
       viewBox="0 0 24 24"
@@ -78,7 +78,9 @@
       (change)="onStepUnitChange($event)"
     >
       @for (unit of units; track unit) {
-        <option [value]="unit" [selected]="unit === stepUnit()">{{ unitLabel(unit) }}</option>
+        <option [value]="unit" [selected]="unit === filter.stepUnit()">
+          {{ unitLabel(unit) }}
+        </option>
       }
     </select>
     <button
@@ -120,11 +122,11 @@
         type="button"
         class="date-range-filter__item"
         cdkMenuItemRadio
-        [cdkMenuItemChecked]="selectedPreset()?.id === item.preset.id"
+        [cdkMenuItemChecked]="filter.selectedPreset()?.id === item.preset.id"
         (cdkMenuItemTriggered)="selectPreset(item.preset)"
       >
         <span class="date-range-filter__item-lead">
-          @if (selectedPreset()?.id === item.preset.id) {
+          @if (filter.selectedPreset()?.id === item.preset.id) {
             <svg
               class="date-range-filter__glyph"
               viewBox="0 0 24 24"

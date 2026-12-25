@@ -10,7 +10,9 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { filter as filterEvents, map } from 'rxjs';
+import { FilterStore } from '../../core/finance/filter.store';
+import { FinanceStore } from '../../core/finance/finance.store';
 import { LocaleService } from '../../core/services/locale.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { DataTableToolbarOutlet } from '../../shared/components/data-table/data-table-toolbar-outlet';
@@ -32,9 +34,8 @@ import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.comp
 /**
  * The transactions page shell: tabs (child routes) over one shared ribbon (Filter, Period, View,
  * Export; the routed tab adds a contextual Selection band), whose View band also hosts the routed tab's
- * tree controls (via {@link DataTableToolbarOutlet}). Data and filters live
- * in the {@link TransactionsStore} provided here, so every tab sees the same loaded rows and
- * switching tabs never refetches.
+ * tree controls (via {@link DataTableToolbarOutlet}). The tabs share the
+ * {@link TransactionsStore} provided here, so switching tabs never refetches.
  */
 @Component({
   selector: 'app-transactions',
@@ -66,6 +67,8 @@ export class TransactionsComponent {
   protected readonly i18n = inject(TranslationService);
   protected readonly locale = inject(LocaleService).locale;
   protected readonly store = inject(TransactionsStore);
+  protected readonly finance = inject(FinanceStore);
+  protected readonly filter = inject(FilterStore);
   protected readonly exporter = inject(TransactionsExport);
   protected readonly tabs: readonly TransactionsTab[] = TRANSACTIONS_TABS;
   private readonly router: Router = inject(Router);
@@ -74,7 +77,7 @@ export class TransactionsComponent {
 
   private readonly url: Signal<string> = toSignal(
     this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      filterEvents((event): event is NavigationEnd => event instanceof NavigationEnd),
       map((event: NavigationEnd): string => event.urlAfterRedirects),
     ),
     { initialValue: this.router.url },
@@ -93,7 +96,7 @@ export class TransactionsComponent {
 
   protected readonly filterActive: Signal<boolean> = computed(
     (): boolean =>
-      this.store.excludedAccountIds().size > 0 || this.store.searchInput().trim() !== '',
+      this.filter.excludedAccountIds().size > 0 || this.filter.searchInput().trim() !== '',
   );
 
   constructor() {
@@ -104,6 +107,6 @@ export class TransactionsComponent {
   protected onSearchInput(event: Event): void {
     const target: EventTarget | null = event.target;
     if (!(target instanceof HTMLInputElement)) throw new Error('expected an input event');
-    this.store.searchInput.set(target.value);
+    this.filter.searchInput.set(target.value);
   }
 }

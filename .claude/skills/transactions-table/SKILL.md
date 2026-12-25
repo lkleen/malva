@@ -77,7 +77,7 @@ tabs; `transactions-tabs.ts` is the single source for both tab definitions).
 - Multi-row selection (checkbox column, `<app-data-table>` `rowSelection: { mode: 'multiple' }`) works
   in both tabs; in the by-category tree only transaction rows are selectable. Right-clicking a row in
   a multi-row selection disables View and Edit, and Assign assigns the whole selection through
-  `TransactionsStore.assignCategory` (one request). Right-clicking outside the selection gives the
+  `FinanceStore.assignCategory` (one request). Right-clicking outside the selection gives the
   single-row menu. Never assign or edit a row that is not selected and visible.
 
 ## 2.5. Category assignment (documented exception)
@@ -104,7 +104,7 @@ regex patterns are reported as a visible warning, never silently ignored.
   re-implement any of this with hand-rolled state.
 - **Date range filtering** and **account filtering** are the generic external filter mechanism:
   `<app-date-range-filter>` and `<app-account-filter>` in the shell's toolbar manipulate the
-  `TransactionsStore`'s `range` and `excludedAccountIds` signals. The store's `rowFilter` computed
+  the shared `FilterStore`'s `range` and `excludedAccountIds` signals. `TransactionsStore`'s `rowFilter` computed
   (combining both, plus the search) is passed to both tabs' `externalFilter` input, filtering
   client-side. The date range picker starts on the user's first date preset and persists within the
   session only (no persistence between sessions); the account filter's state is the set of unchecked

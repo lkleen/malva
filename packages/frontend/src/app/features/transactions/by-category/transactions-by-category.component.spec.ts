@@ -7,6 +7,7 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxTag } from '@malva/shared/contracts/tax-tags';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { RibbonHost } from '../../../shared/components/ribbon/ribbon-host';
@@ -106,6 +107,7 @@ describe('TransactionsByCategoryComponent', () => {
   }: Loaded = {}): Promise<void> {
     fixture.detectChanges();
     httpMock.expectOne('/api/accounts').flush(accounts);
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({ [DENSITY_VIEW]: 'compact' });
     httpMock.expectOne('/api/transactions').flush(transactionsResponse(items));
     httpMock.expectOne('/api/categories').flush(categories);
@@ -264,7 +266,7 @@ describe('TransactionsByCategoryComponent', () => {
       ],
     });
     const dialogs: CategoryDialogs = TestBed.inject(CategoryDialogs);
-    const store: TransactionsStore = TestBed.inject(TransactionsStore);
+    const store: FinanceStore = TestBed.inject(FinanceStore);
     const openEdit: MockInstance<CategoryDialogs['openEdit']> = vi
       .spyOn(dialogs, 'openEdit')
       .mockImplementation(() => undefined);
@@ -361,6 +363,7 @@ describe('TransactionsByCategoryComponent', () => {
     it('throws for a filter before the tags and sections are loaded', () => {
       fixture.detectChanges();
       httpMock.expectOne('/api/accounts').flush([account({ id: 1 })]);
+      httpMock.expectOne('/api/settings/date-presets').flush([]);
       httpMock.expectOne('/api/settings/table-densities').flush({});
       httpMock.expectOne('/api/transactions').flush(transactionsResponse([]));
       httpMock.expectOne('/api/categories').flush([]);

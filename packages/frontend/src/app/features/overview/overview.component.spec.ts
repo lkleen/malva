@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { FilterStore } from '../../core/finance/filter.store';
 import {
   account,
   transaction,
@@ -32,6 +33,7 @@ describe('OverviewComponent', () => {
   });
 
   function flushData(): void {
+    httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/accounts').flush([account()]);
     httpMock.expectOne('/api/transactions').flush(transactionsResponse([transaction()]));
     httpMock.expectOne('/api/categories').flush([]);
@@ -64,10 +66,45 @@ describe('OverviewComponent', () => {
     expect(sections.length).toBeGreaterThan(0);
   });
 
+  it('sums and lists what was booked in the shared period, not what was valued in it', async () => {
+    await harness.navigateByUrl('/en', OverviewComponent);
+    httpMock.expectOne('/api/accounts').flush([account()]);
+    httpMock
+      .expectOne('/api/transactions')
+      .flush(
+        transactionsResponse([
+          transaction({ id: 1, amount: 700, booking_date: '2026-01-02', value_date: '2025-12-31' }),
+          transaction({ id: 2, amount: 50, booking_date: '2025-12-31', value_date: '2026-01-02' }),
+        ]),
+      );
+    httpMock.expectOne('/api/categories').flush([]);
+    harness.detectChanges();
+    const root: HTMLElement = harness.routeNativeElement as HTMLElement;
+    // Until the period is known the figures would be those of all dates.
+    expect(root.querySelector('.month-summary')).toBeNull();
+
+    httpMock
+      .expectOne('/api/settings/date-presets')
+      .flush([{ id: 'a', name: 'My year', kind: 'fixed', from: '2026-01-01', to: '2026-12-31' }]);
+    harness.detectChanges();
+
+    expect(root.querySelector('.overview__period')?.textContent).toBe(
+      'My year · 2026-01-01 – 2026-12-31',
+    );
+    expect(root.querySelector('.month-summary__amount')?.textContent?.trim()).toBe('700.00');
+    expect(root.querySelectorAll('.transaction-list__item').length).toBe(1);
+
+    TestBed.inject(FilterStore).setRange({ from: '2025-01-01', to: '2025-12-31' });
+    harness.detectChanges();
+    expect(root.querySelector('.month-summary__amount')?.textContent?.trim()).toBe('50.00');
+    expect(root.querySelector('.overview__period')?.textContent).toBe('2025-01-01 – 2025-12-31');
+  });
+
   it.each([TRACE_ID_A, undefined])(
     'shows the trace id of a failed load exactly when answered (%s)',
     async (traceId: string | undefined) => {
       await harness.navigateByUrl('/en', OverviewComponent);
+      httpMock.expectOne('/api/settings/date-presets').flush([]);
       httpMock.expectOne('/api/accounts').flush([]);
       httpMock.expectOne('/api/transactions').flush(transactionsResponse([]));
       httpMock.expectOne('/api/categories').flush('boom', serverError(traceId));

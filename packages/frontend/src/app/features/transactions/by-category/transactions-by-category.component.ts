@@ -11,6 +11,7 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import type { TableViewId } from '@malva/shared/contracts/user-settings';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
@@ -67,6 +68,7 @@ import {
 })
 export class TransactionsByCategoryComponent {
   protected readonly store = inject(TransactionsStore);
+  protected readonly finance = inject(FinanceStore);
   protected readonly i18n = inject(TranslationService);
   protected readonly densities: TableDensityService = inject(TableDensityService);
   protected readonly densityView: TableViewId = tabDensityView('categories');
@@ -88,13 +90,13 @@ export class TransactionsByCategoryComponent {
   protected readonly rows = computed<CategoryReportRow[]>(() =>
     buildCategoryReport({
       transactions: this.store.filteredTransactions(),
-      assignment: this.store.categoryAssignment().byTransactionId,
-      categories: this.store.categories(),
+      assignment: this.finance.categoryAssignment().byTransactionId,
+      categories: this.finance.categories(),
     }),
   );
 
   protected readonly invalidPatternNames = computed<string>(() =>
-    this.store
+    this.finance
       .categoryAssignment()
       .invalidPatterns.map((category: CategoryRow) => category.name)
       .join(', '),
@@ -129,7 +131,7 @@ export class TransactionsByCategoryComponent {
       filter: false,
       valueGetter: (row) => {
         if (row.kind === 'category') return null;
-        const account: AccountRow | undefined = this.store
+        const account: AccountRow | undefined = this.finance
           .accountsById()
           .get(row.transaction.account_id);
         if (!account) {
@@ -173,7 +175,7 @@ export class TransactionsByCategoryComponent {
         return [
           {
             nameKey: 'categories.menuEdit',
-            action: (): void => this.categoryDialogs.openEdit(this.store, category),
+            action: (): void => this.categoryDialogs.openEdit(this.finance, category),
           },
         ];
       }
@@ -226,7 +228,7 @@ export class TransactionsByCategoryComponent {
       sections.map((section: TaxSection): [string, TaxSection] => [section.code, section]),
     );
     const byId = new Map<number, CategoryRow>(
-      this.store
+      this.finance
         .categories()
         .map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
     );

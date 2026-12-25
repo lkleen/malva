@@ -17,6 +17,7 @@ import type {
   DataTableOptions,
   DataTableVisibleColDef,
 } from '../../../shared/components/data-table/data-table.model';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { RibbonBandDirective } from '../../../shared/components/ribbon/ribbon-band.directive';
@@ -51,6 +52,7 @@ import { TransactionsExport } from '../export/transactions-export';
 })
 export class TransactionsListComponent {
   protected readonly store = inject(TransactionsStore);
+  protected readonly finance = inject(FinanceStore);
   protected readonly i18n = inject(TranslationService);
   protected readonly densities: TableDensityService = inject(TableDensityService);
   protected readonly densityView: TableViewId = tabDensityView('list');
@@ -95,12 +97,12 @@ export class TransactionsListComponent {
     });
     inject(DestroyRef).onDestroy(unregister);
 
-    // A saved edit mutates its row in place (see `TransactionsStore.saveTransaction`), so the
+    // A saved edit mutates its row in place (see `FinanceStore.saveTransaction`), so the
     // table only needs a repaint, which keeps its page and filters. The first run is skipped:
     // nothing has been edited yet.
-    let seenRevision: number = this.store.revision();
+    let seenRevision: number = this.finance.revision();
     effect((): void => {
-      const revision: number = this.store.revision();
+      const revision: number = this.finance.revision();
       untracked((): void => {
         if (revision === seenRevision) return;
         seenRevision = revision;

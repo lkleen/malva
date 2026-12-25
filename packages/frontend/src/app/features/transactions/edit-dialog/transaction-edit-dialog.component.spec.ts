@@ -11,7 +11,7 @@ import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account, transaction, transactionsResponse } from '../testing/transaction-fixture';
-import { TransactionsStore } from '../transactions.store';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { TransactionDialogs } from '../transaction-dialogs';
 import { CategoryDialogs } from '../../categories/category-dialogs';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
@@ -32,13 +32,13 @@ describe('TransactionEditDialogComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        TransactionsStore,
         TransactionDialogs,
         CategoryDialogs,
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     service = TestBed.inject(TransactionDialogs);
+    TestBed.inject(FinanceStore).refresh();
     appRef = TestBed.inject(ApplicationRef);
     row = transaction({ id: 7, comment: 'Old note', category_id: 2, purpose: 'Rent' });
     httpMock.expectOne('/api/accounts').flush([account()]);
@@ -66,7 +66,7 @@ describe('TransactionEditDialogComponent', () => {
 
   /** The row the store holds (the raw one the dialog edits). */
   function storeRow(): TransactionRow {
-    return TestBed.inject(TransactionsStore).transactions()[0];
+    return TestBed.inject(FinanceStore).transactions()[0];
   }
 
   async function open(): Promise<HTMLElement> {
