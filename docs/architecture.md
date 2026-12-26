@@ -23,8 +23,7 @@
   `normal`) renders as a `table-density-<id>` host class that `_primeng-table.scss` maps to the table
   tokens; tables without a chosen density (pickers, dialog previews) are Normal. With the
   `rowActivation` option one row can be the active one, apart from the ticked rows: a click or Enter
-  emits `rowActivated`, the arrow keys move between the rows, and `activeRowId` marks it (not in tree
-  mode). Features are added to the component, never implemented per table. Theming goes
+  emits `rowActivated`, the arrow keys move between the rows, and `activeRowId` marks it. Features are added to the component, never implemented per table. Theming goes
   through the CSS bridge in `styles/_primeng-table.scss`. The component optionally renders a tree
   via the `treeData` option (self-referencing parent-id style, built by `buildTree`); it renders
   PrimeNG's `p-treetable` instead of `p-table` and shares all column models and lambdas. Trees are
@@ -308,7 +307,7 @@ Root services in `core/finance/` hold what every page works on:
   preset and follows the chosen preset, also when that is changed in the settings; a typed or stepped
   range belongs to no preset. Accounts, category and search apply to the transactions only. The category
   is an id, which includes its subcategories, `'none'` for transactions without one, or `null`.
-- **`SelectionStore`** holds the chosen account, bank connection and transaction (the ones panels show)
+- **`SelectionStore`** holds the chosen account, bank connection, category and transaction (those panels show)
   and the ticked transactions. The active and the ticked transactions are apart: a click activates a row, its checkbox ticks it.
 
 `category-sums.ts` (sums per category, subcategories included) and `history.ts` (income and expenses per
@@ -416,38 +415,48 @@ other. `BankSyncs` holds no PIN and no TAN.
 
 ### Categories page
 
-A `/:locale/categories` page in the navigation shows the entire `categories` tree as a
-table. Its toolbar has the period, the search (driving the tree through `quickFilterText`), expand/collapse-all
-and the density for view `categories`. Every column is rendered as stored: `kind` is
-translated (expense, income, `NULL` = any), `account_id` is resolved to the account label via
-`/api/accounts`, the booleans `is_regex` and `skip_in_reports` show as yes/no, and the `color`
-column as a swatch. The "Tax section" column shows each category's effective
-tax section (inherited ones muted, "Not tax-relevant" for `St-0`). Right-clicking a category and choosing
-Edit opens the category dialog (below); the toolbar's "Tax sections…" button opens the tax sections
-dialog. It reads the shared `FinanceStore`, whose transactions the dialog's preview uses.
+`/:locale/categories` is a [docked view](#docked-views) (`CATEGORIES_LAYOUT`). The main panel
+(`CategoriesTableComponent`) shows the entire `categories` tree as a table, with the number and the sum of
+each category's transactions in the period, those of its subcategories included (`CategoriesStore`). Every
+other column is rendered as stored: `kind` is translated (expense, income, `NULL` = any), `account_id`
+is resolved to the account label, the booleans `is_regex` and `skip_in_reports` show as yes/no, and the
+`color` column as a swatch. The "Tax section" column shows each category's effective tax section
+(inherited ones muted, "Not tax-relevant" for `St-0`). The toolbar has the period, the search (driving the
+tree through `quickFilterText`), expand/collapse-all, the density for view `categories` and the Panels
+menu. A click, or Edit in the row menu, chooses a category for the panels around it:
 
-### Category dialog
+- **Edit category** (`category-panel/`): the category's form. `CategoryEditor`, provided by the view, holds
+  it: untouched, the form follows what is stored; once changed it keeps the values it started from as
+  `expected`. On `409` the input stays, and the current values can be loaded instead.
+- **Transactions** (`category-transactions-panel/`): the recent transactions of the category, or the
+  transactions its pattern matches. It turns to the matches when the form is changed.
+- **Tax sections** (`tax-sections-panel/`), see [Tax sections and tags](#tax-sections-and-tags).
 
-`CategoryEditDialogComponent` (`features/categories/edit-dialog/`), opened by `CategoryDialogs`, creates
-or edits a category and covers every `categories` column: name, parent (`<app-category-picker>`, which
-excludes the category itself and its descendants), pattern with the regex flag, type, account, account
-category, number, colour, comment, the skip-in-reports flag, and the tax section ("As parent category",
-a section, or "Not tax-relevant", with the chosen section's guidance underneath).
+The category and the tax section being edited are separate drafts of `DraftGuard`: leaving one asks only
+about that one, leaving the page about both.
 
-A live preview table (`<app-data-table>`) lists every transaction that the draft's pattern, type and
-account scope match, updated as you type (debounced 300 ms). Its status column shows "assigned here",
-"stored as ‹category›" or "claimed first by ‹earlier category›"; the last is computed by running
-`assignCategories()` over the hits with the draft in place of the stored category. An invalid regex
-shows an inline error and disables saving.
+### Category form
 
-Nothing is saved until Create (new category) or Apply (edit). Saves go through a `CategoryEditSource`,
-implemented by `FinanceStore`, which puts the stored row into its
-`categories` signal so the trees and the assignments recompute. Edits are protected by `expected` and
-`409`, like transaction edits.
+`CategoryFormState` (`features/categories/category-form/`) is one category being created or edited, apart
+from the component that shows it; `CategoryForms` makes it. `<app-category-form>` covers every
+`categories` column: name, parent (without the category itself and its descendants), pattern with the
+regex flag, type, account, account category, number, colour, comment, the skip-in-reports flag, and the
+tax section ("As parent category", a section, or "Not tax-relevant", with the chosen section's guidance
+underneath).
 
-Entry points: Edit in the categories tree, and "Create category" in the transactions table's row menu (single-row menu only; disabled in the bulk menu). It opens the dialog prefilled from the
-transaction (`categoryDraftFrom`, `features/categories/category-draft.ts`): name and pattern are the
-counterparty name with commas escaped, and the type follows the amount's sign.
+`<app-category-matches>` lists every transaction that the form's pattern, type and account scope match,
+updated as you type (debounced 300 ms). Its status column shows "assigned here", "stored as ‹category›" or
+"claimed first by ‹earlier category›"; the last is computed by running `assignCategories()` over the
+hits with the form in place of the stored category (`matchesOf`). An invalid regex shows an inline error
+and disables saving.
+
+Both are used by the panels above and by the "New category" dialog (`CategoryDialogs`), which "Create
+category" in the transactions table's row menu opens (single-row menu only), prefilled from the transaction
+(`categoryDraftFrom`): name and pattern are the counterparty name with commas escaped, and the type
+follows the amount's sign.
+
+Saves go through `FinanceStore`, which puts the stored row into its `categories` signal so the trees and
+the assignments recompute. Edits are protected by `expected` and `409`, like transaction edits.
 
 ### Tax sections and tags
 
@@ -463,7 +472,7 @@ tagged ancestor's (`effectiveTaxSection`, `core/tax/tax-sections.ts`).
 defaults (`packages/backend/src/tax/tax-section-defaults.ts`) exactly once, so a deleted section
 never comes back. The `St-0` row always
 exists as the foreign key target and is never served, edited or deleted. The sections are maintained in
-the tax sections dialog (`features/categories/tax-section-dialog/`) through `TaxSectionsService`
+the tax sections panel (`features/categories/tax-sections-panel/`) through `TaxSectionsService`
 (`core/services/tax-sections.service.ts`) and `/api/tax-sections`.
 
 Integrity is enforced by the DB: `category_id` references `categories(id)` with `ON DELETE
@@ -471,10 +480,10 @@ CASCADE` (a deleted category takes its tag along), and `code` references `tax_se
 `ON UPDATE CASCADE` (renaming a section's code carries its tags along) and `ON DELETE RESTRICT` (a
 section in use cannot be deleted; the API answers `409` `in-use`).
 
-A tag is saved only together with its category, in the category dialog: `POST`/`PUT
+A tag is saved only together with its category, in the category form: `POST`/`PUT
 /api/categories` write the category and the tag in one DB transaction, and the update is guarded by
-the tag the dialog opened with (`taxTag.expected`, read `FOR UPDATE`), so a tag changed elsewhere
-answers `409` and nothing is saved. After a save the dialog updates `TaxTagsService`
+the tag the edit started from (`taxTag.expected`, read `FOR UPDATE`), so a tag changed elsewhere
+answers `409` and nothing is saved (a section renamed in the panel next to the form is followed). After a save the form updates `TaxTagsService`
 (`core/services/tax-tags.service.ts`, read via `GET /api/tax-tags`).
 
 **Export filter.** The by-category export can be limited to chosen tax sections ("Only tax-relevant
@@ -600,8 +609,7 @@ Every page has the same frame:
 
 `shared/docking/` lets a view arrange panels around a fixed main panel: dock, tab, split, float,
 maximise, hide a side. It wraps `dockview-angular` ([ADR 0005](adr/0005-dockable-desktop-layout-with-dockview.md));
-no code outside this folder touches dockview. The overview, the accounts and
-the transactions page use it.
+no code outside this folder touches dockview. All pages but the settings use it.
 
 - **A view describes itself** with a `DockingLayout` (storage key, main panel, side panels with id,
   title key, component, side and size), passes it to `provideDocking(layout)` in its `providers`, and

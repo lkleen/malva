@@ -1,0 +1,12 @@
+<p class="category-matches__summary" aria-live="polite">{{ summary() }}</p>
+<app-data-table [value]="rows()" [columns]="columns" [options]="options">
+  <ng-template appDataTableCell="status" let-row let-label="value">
+    <span class="category-matches__status category-matches__status--{{ row.status }}">
+      <span class="category-matches__marker" aria-hidden="true"></span>
+      {{ asText(label) }}
+    </span>
+  </ng-template>
+  <ng-template appDataTableCell="amount" let-value="value">
+    <app-transaction-amount-cell [amount]="asAmount(value)" />
+  </ng-template>
+</app-data-table>

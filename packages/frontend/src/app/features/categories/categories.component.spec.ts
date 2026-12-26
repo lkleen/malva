@@ -1,25 +1,24 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import type { MockInstance } from 'vitest';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { TaxSection, TaxTag } from '@malva/shared/contracts/tax-tags';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
-import type {
-  DataTableContextMenuParams,
-  DataTableMenuItem,
-  DataTableOptions,
-} from '../../shared/components/data-table/data-table.model';
-import { FinanceStore } from '../../core/finance/finance.store';
+import { SelectionStore } from '../../core/finance/selection.store';
+import { DockingStylesheet } from '../../shared/docking/docking-stylesheet.service';
 import { TableDensityService } from '../../core/services/table-density.service';
 import type { TableDensity } from '@malva/shared/contracts/user-settings';
-import { account } from '../transactions/testing/transaction-fixture';
+import {
+  account,
+  transaction,
+  transactionsResponse,
+} from '../transactions/testing/transaction-fixture';
 import { CategoriesComponent } from './categories.component';
-import { CategoryDialogs } from './category-dialogs';
-import { TaxSectionDialogs } from './tax-section-dialog/tax-section-dialogs';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
@@ -29,16 +28,18 @@ function wait(ms: number): Promise<void> {
 // Column order in the rendered table (the hidden `id` column has no cell).
 const COL = {
   name: 0,
-  number: 1,
-  taxSection: 2,
-  type: 3,
-  pattern: 4,
-  isRegex: 5,
-  color: 6,
-  comment: 7,
-  flags: 8,
-  account: 9,
-  accountCategory: 10,
+  count: 1,
+  sum: 2,
+  taxSection: 3,
+  number: 4,
+  type: 5,
+  pattern: 6,
+  isRegex: 7,
+  color: 8,
+  comment: 9,
+  flags: 10,
+  account: 11,
+  accountCategory: 12,
 } as const;
 
 describe('CategoriesComponent', () => {
@@ -50,7 +51,12 @@ describe('CategoriesComponent', () => {
     installMutationObserverMock();
     TestBed.configureTestingModule({
       imports: [CategoriesComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: DockingStylesheet, useValue: { load: (): Promise<void> => Promise.resolve() } },
+      ],
     });
     fixture = TestBed.createComponent(CategoriesComponent);
     httpMock = TestBed.inject(HttpTestingController);
@@ -70,20 +76,28 @@ describe('CategoriesComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The view measures itself first, then shows the table. */
+  async function start(): Promise<void> {
+    fixture.detectChanges();
+    await wait(20);
+    fixture.detectChanges();
+  }
+
   async function load(
     categories: CategoryRow[],
     params: {
       readonly accounts?: AccountRow[];
       readonly tags?: TaxTag[];
       readonly sections?: TaxSection[];
+      readonly transactions?: TransactionRow[];
     } = {},
   ): Promise<void> {
-    fixture.detectChanges();
+    await start();
     httpMock.expectOne('/api/tax-tags').flush(params.tags ?? []);
     httpMock.expectOne('/api/tax-sections').flush(params.sections ?? []);
     httpMock.expectOne('/api/accounts').flush(params.accounts ?? []);
     httpMock.expectOne('/api/categories').flush(categories);
-    httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
+    httpMock.expectOne('/api/transactions').flush(transactionsResponse(params.transactions ?? []));
     httpMock.expectOne('/api/settings/date-presets').flush([]);
     httpMock.expectOne('/api/settings/table-densities').flush({});
     await settle();
@@ -185,21 +199,6 @@ describe('CategoriesComponent', () => {
     expect(cellText(rowByName('b'), COL.color)).toBe('—');
   });
 
-  it('opens the tax sections dialog from the toolbar', async () => {
-    await load([categoryRow({ id: 1, name: 'Food' })]);
-    const dialogs: TaxSectionDialogs = fixture.debugElement.injector.get(TaxSectionDialogs);
-    const open: MockInstance<TaxSectionDialogs['open']> = vi
-      .spyOn(dialogs, 'open')
-      .mockImplementation(() => undefined);
-    const button: HTMLButtonElement | undefined = Array.from(
-      root.querySelectorAll<HTMLButtonElement>('app-view-toolbar button'),
-    ).find((b: HTMLButtonElement): boolean => b.textContent?.trim() === 'Tax sections…');
-    if (!button) throw new Error('Tax sections… button not rendered');
-    button.click();
-
-    expect(open).toHaveBeenCalledTimes(1);
-  });
-
   it('filters the tree with the search field', async () => {
     await load([categoryRow({ id: 1, name: 'Food' }), categoryRow({ id: 2, name: 'Zoo' })]);
     const input: HTMLInputElement = root.querySelector<HTMLInputElement>('#categories-search')!;
@@ -234,7 +233,7 @@ describe('CategoriesComponent', () => {
   });
 
   it('shows an error when the categories cannot be loaded', async () => {
-    fixture.detectChanges();
+    await start();
     httpMock.expectOne('/api/accounts').flush([]);
     httpMock.expectOne('/api/transactions').flush({ columns: [], rows: [] });
     httpMock.expectOne('/api/settings/date-presets').flush([]);
@@ -252,7 +251,7 @@ describe('CategoriesComponent', () => {
   });
 
   it('shows an error and leaves the tax column empty when the tax tags cannot be loaded', async () => {
-    fixture.detectChanges();
+    await start();
     httpMock.expectOne('/api/tax-tags').flush('boom', { status: 500, statusText: 'err' });
     httpMock.expectOne('/api/tax-sections').flush([]);
     httpMock.expectOne('/api/accounts').flush([]);
@@ -310,39 +309,48 @@ describe('CategoriesComponent', () => {
     expect(cellText(rowByName('Food'), COL.taxSection)).toBe('—');
   });
 
-  it('offers Edit in the row menu, opening its dialog for that row', async () => {
+  it('shows how many transactions a category has in the period, and their sum', async () => {
+    await load(
+      [categoryRow({ id: 1, name: 'Food' }), categoryRow({ id: 2, name: 'Bakery', parent_id: 1 })],
+      {
+        accounts: [account({ id: 1 })],
+        transactions: [
+          transaction({ id: 1, category_id: 1, amount: -10 }),
+          transaction({ id: 2, category_id: 2, amount: -5 }),
+        ],
+      },
+    );
+    expect(cellText(rowByName('Food'), COL.count)).toBe('2');
+    expect(cellText(rowByName('Food'), COL.sum)).toContain('-15.00');
+    expect(cellText(rowByName('Bakery'), COL.count)).toBe('1');
+  });
+
+  it('makes a clicked category the one being edited', async () => {
+    await load([categoryRow({ id: 1, name: 'Food' }), categoryRow({ id: 2, name: 'Zoo' })]);
+    rowByName('Zoo').click();
+    await settle();
+    expect(TestBed.inject(SelectionStore).categoryId()).toBe(2);
+    expect(rowByName('Zoo').getAttribute('aria-current')).toBe('true');
+  });
+
+  it('offers Edit in the row menu, which opens the panel at the name', async () => {
     await load([categoryRow({ id: 1, name: 'Food' })]);
-    const options: DataTableOptions<CategoryRow> = fixture.componentInstance['options'];
-    if (!options.getContextMenuItems) throw new Error('getContextMenuItems is not set');
-    const dialogs: CategoryDialogs = fixture.debugElement.injector.get(CategoryDialogs);
-    const store: FinanceStore = TestBed.inject(FinanceStore);
-    const openEdit: MockInstance<CategoryDialogs['openEdit']> = vi
-      .spyOn(dialogs, 'openEdit')
-      .mockImplementation(() => undefined);
-    const row: CategoryRow = categoryRow({ id: 1, name: 'Food' });
-    // The menu reads only `row`; the other params are not needed for this assertion.
-    const params: DataTableContextMenuParams<CategoryRow> = {
-      row,
-      selectedRows: [],
-    } as unknown as DataTableContextMenuParams<CategoryRow>;
-
-    const items: readonly DataTableMenuItem[] = options.getContextMenuItems(params);
-
-    expect(items.length).toBe(1);
-    const [edit]: DataTableMenuItem[] = [...items];
-    if (
-      typeof edit === 'string' ||
-      !('nameKey' in edit) ||
-      edit.nameKey !== 'categories.menuEdit'
-    ) {
-      throw new Error('expected the Edit entry');
-    }
-    edit.action();
-    expect(openEdit).toHaveBeenCalledWith(store, row);
+    document.body.append(root);
+    rowByName('Food').children[COL.name].dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    const items: HTMLElement[] = Array.from(document.querySelectorAll('[cdkMenuItem]'));
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['Edit']);
+    items[0].click();
+    await settle();
+    await settle();
+    expect(document.activeElement).toBe(root.querySelector('#category-edit-name'));
+    root.remove();
   });
 
   it('shows one trace id when both tax requests fail', async () => {
-    fixture.detectChanges();
+    await start();
     httpMock.expectOne('/api/tax-tags').flush('boom', serverError(TRACE_ID_A));
     httpMock.expectOne('/api/tax-sections').flush('boom', serverError(TRACE_ID_B));
     httpMock.expectOne('/api/accounts').flush([]);

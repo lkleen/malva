@@ -1,0 +1,11 @@
+@if (problem(); as shown) {
+  <div class="app-dialog__error" role="alert">
+    {{ i18n.t(shown.key) }}
+    <app-trace-id [traceId]="shown.traceId" />
+    @if (shown.retry) {
+      <button type="button" class="app-dialog__button" (click)="taxData.ensureLoaded()">
+        {{ i18n.t('categories.taxSections.retry') }}
+      </button>
+    }
+  </div>
+}

@@ -44,6 +44,19 @@ describe('categorySums', () => {
     expect(sums([])).toEqual([]);
   });
 
+  it('counts the transactions, those of the subcategories included', () => {
+    const [living] = categorySums({
+      transactions: [transaction({ id: 1 }), transaction({ id: 2 }), transaction({ id: 3 })],
+      assignment: new Map([
+        [1, LIVING],
+        [2, RENT],
+        [3, RENT],
+      ]),
+      categories: CATEGORIES,
+    });
+    expect([living.count, living.children[0].count]).toEqual([3, 2]);
+  });
+
   it('throws for a transaction the assignment does not know', () => {
     expect(() =>
       categorySums({ transactions: [transaction()], assignment: new Map(), categories: [] }),

@@ -52,10 +52,13 @@ export class DraftGuard {
     return (): void => void this.drafts.delete(draft);
   }
 
-  /** Whether the edited record may be left: nothing is open, or the user saved or discarded it. */
-  mayLeave(): Promise<boolean> {
+  /**
+   * Whether the edited record may be left: nothing is open, or the user saved or discarded it. Asks
+   * about every open draft, or only about `draft` when the others stay as they are.
+   */
+  mayLeave(draft?: Draft): Promise<boolean> {
     // A second click while the question is open gets the same answer.
-    this.asking ??= this.settleAll().finally((): void => {
+    this.asking ??= this.settleAll(draft).finally((): void => {
       this.asking = null;
     });
     return this.asking;
@@ -65,8 +68,9 @@ export class DraftGuard {
     return [...this.drafts].filter((draft: Draft): boolean => draft.dirty());
   }
 
-  private async settleAll(): Promise<boolean> {
+  private async settleAll(only?: Draft): Promise<boolean> {
     for (const draft of this.open()) {
+      if (only !== undefined && draft !== only) continue;
       if (draft.saving() && (await draft.save())) continue;
       if (!(await this.ask(draft))) return false;
     }

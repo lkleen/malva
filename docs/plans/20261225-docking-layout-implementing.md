@@ -299,14 +299,30 @@ Notes:
 
 ### Phase G — Categories view
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-26 20:46
+- **Ended:** 2026-12-26 20:54
 
 - Category form out of `CategoryEditDialogComponent`, used by the panel and by "Create category"; the
   matching preview becomes the Transactions panel while a draft is open.
 - Tax sections panel out of `TaxSectionDialogComponent`; its own "unsaved changes" question moves to
   `DraftGuard`.
+
+Notes:
+
+- The table shows the number and the sum of the period's transactions, like the mockup; before, the period
+  had no effect on this page. Every column it had is still there.
+- The Transactions panel switches between the category's transactions and those its pattern matches, so
+  that the matches can be seen without changing anything.
+- Leaving a tax section asks only about that section, not about an unsaved category next to it.
+- A tax section renamed while a category with it is being edited no longer leads to a conflict.
+- "Create category" on the transactions page stays a dialog, made of the same form and matches.
+- The toolbar's "Tax sections…" button is gone; the panel has a tab and is in the Panels menu.
+- Fixed on the way: in trees the zebra stripe hid the active row's background; red amounts on the active
+  row were too faint in two dark themes.
+- Checked in the browser with demo data: editing, saving, unsaved questions, matches, parent picker, tax
+  sections, creating from a transaction, keyboard, narrow window, themes with measured contrast.
+- Not checked: touch, and a screen reader.
 
 ### Phase H — Settings, docs, final check
 

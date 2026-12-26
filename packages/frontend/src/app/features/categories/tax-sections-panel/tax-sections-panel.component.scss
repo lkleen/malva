@@ -1,10 +1,30 @@
-// The sheet, header, body, footer, buttons, hints, labels, controls and errors come from the
-// shared dialog styles (`styles/_dialog.scss`); this file adds only the expanding rows.
+:host {
+  // Buttons, hints, labels, controls and errors are those of the dialogs (`styles/_dialog.scss`),
+  // which set these tokens.
+  --app-dialog-control-bg: var(--surface-card);
+  --app-dialog-control-border-color: var(--text-muted);
+  --app-dialog-control-radius: var(--radius-base);
 
-// The body is the query container: the head's extra columns and the editor's field grid appear
-// once the dialog itself is wide enough, whatever the viewport.
+  display: block;
+  block-size: 100%;
+  overflow: auto;
+}
+
+// The panel is the query container: the head's extra columns and the editor's field grid appear once
+// it is wide enough.
 .tax-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   container-type: inline-size;
+  padding: 0.75rem;
+}
+
+.tax-sections__intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .tax-sections__list,
@@ -37,7 +57,7 @@
   --tax-sections-row-border-color: var(--color-accent);
 }
 
-// Code | name | form | usage | chevron; the form and usage drop out on a narrow dialog.
+// Code | name | form | usage | chevron; the form and usage drop out in a narrow panel.
 .tax-sections__head {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -228,9 +248,4 @@ textarea.tax-sections__control {
 
 .tax-sections__delete {
   --app-dialog-button-color: var(--color-danger);
-}
-
-.tax-sections__new {
-  gap: 0.4rem;
-  margin-inline-end: auto;
 }

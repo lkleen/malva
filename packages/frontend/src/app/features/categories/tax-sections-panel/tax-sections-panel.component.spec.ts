@@ -1,7 +1,7 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { ApplicationRef, signal, type WritableSignal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { signal, type WritableSignal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type {
   TaxSection,
   TaxSectionCode,
@@ -9,10 +9,12 @@ import type {
   TaxTagCode,
 } from '@malva/shared/contracts/tax-tags';
 import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
+import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
-import { TaxSectionDialogs } from './tax-section-dialogs';
+import { TaxSectionEditor } from './tax-section-editor';
+import { TaxSectionsPanelComponent } from './tax-sections-panel.component';
 import { TRACE_ID_A, TRACE_ID_B, traceparentOf } from '../../../core/utils/testing/traced-response';
 
 function wait(ms: number): Promise<void> {
@@ -39,7 +41,7 @@ function conflict(kind: string, traceId?: string): HttpErrorResponse {
   });
 }
 
-describe('TaxSectionDialogComponent', () => {
+describe('TaxSectionsPanelComponent', () => {
   let sections: WritableSignal<readonly TaxSection[] | null>;
   let tags: WritableSignal<ReadonlyMap<number, TaxTagCode> | null>;
   let create: ReturnType<typeof vi.fn<(s: TaxSection) => Observable<TaxSection>>>;
@@ -49,7 +51,7 @@ describe('TaxSectionDialogComponent', () => {
   let remove: ReturnType<typeof vi.fn<(code: TaxSectionCode) => Observable<void>>>;
   let load: ReturnType<typeof vi.fn<() => Observable<void>>>;
   let loadTags: ReturnType<typeof vi.fn<() => Observable<void>>>;
-  let appRef: ApplicationRef;
+  let fixture: ComponentFixture<TaxSectionsPanelComponent>;
 
   beforeEach(() => {
     installMutationObserverMock();
@@ -71,36 +73,46 @@ describe('TaxSectionDialogComponent', () => {
     loadTags = vi.fn<() => Observable<void>>(() => EMPTY);
     TestBed.configureTestingModule({
       providers: [
-        TaxSectionDialogs,
+        TaxSectionEditor,
         { provide: TaxTagsService, useValue: { tags, load: loadTags } },
         { provide: TaxSectionsService, useValue: { sections, load, create, update, remove } },
       ],
     });
-    appRef = TestBed.inject(ApplicationRef);
   });
 
-  afterEach(() => TestBed.inject(Dialog).closeAll());
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
 
   async function settle(): Promise<void> {
-    appRef.tick();
+    TestBed.tick();
     await wait(20);
-    appRef.tick();
+    TestBed.tick();
   }
 
   async function open(): Promise<void> {
-    TestBed.inject(TaxSectionDialogs).open();
+    // The view asks for the data.
+    TestBed.inject(TaxDataService).ensureLoaded();
+    fixture = TestBed.createComponent(TaxSectionsPanelComponent);
+    // Rendered together with everything else, as in the app; the focus depends on that order.
+    fixture.autoDetectChanges();
+    document.body.append(fixture.nativeElement as HTMLElement);
     await settle();
   }
 
   function dialog(): HTMLElement {
-    const el: HTMLElement | null = document.querySelector('app-tax-section-dialog');
-    if (!el) throw new Error('tax section dialog not rendered');
-    return el;
+    return fixture.nativeElement as HTMLElement;
   }
 
-  function button(label: string): HTMLButtonElement {
+  function question(): HTMLElement | null {
+    return document.querySelector('app-unsaved-dialog');
+  }
+
+  function button(label: string, root: HTMLElement = dialog()): HTMLButtonElement {
     const found: HTMLButtonElement | undefined = Array.from(
-      dialog().querySelectorAll<HTMLButtonElement>('button'),
+      root.querySelectorAll<HTMLButtonElement>('button'),
     ).find((el: HTMLButtonElement) => el.textContent?.trim() === label);
     if (!found) throw new Error(`button "${label}" not rendered`);
     return found;
@@ -172,7 +184,7 @@ describe('TaxSectionDialogComponent', () => {
     const stored: TaxSection = { ...section('St-KI', 'Childcare'), form: 'Anlage Kind' };
     create.mockReturnValue(of(stored));
     await open();
-    await click(button('+ New section'));
+    await click(button('New section'));
 
     const heads: HTMLButtonElement[] = Array.from(
       dialog().querySelectorAll<HTMLButtonElement>('.tax-sections__head'),
@@ -261,44 +273,38 @@ describe('TaxSectionDialogComponent', () => {
     await type('tax-section-name', 'Changed');
     await click(head('St-VA'));
 
-    expect(text()).toContain('Discard your unsaved changes?');
+    expect(question()?.textContent).toContain('Changed');
+    await click(button('Keep editing', question() as HTMLElement));
     expect(head('St-WK').getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement?.textContent?.trim()).toBe('Keep editing');
-
-    await click(button('Keep editing'));
-    expect(text()).not.toContain('Discard your unsaved changes?');
     expect(field('tax-section-name').value).toBe('Changed');
 
     await click(head('St-VA'));
-    await click(button('Discard'));
+    await click(button('Discard', question() as HTMLElement));
     expect(head('St-VA').getAttribute('aria-expanded')).toBe('true');
-    expect(head('St-WK').getAttribute('aria-expanded')).toBe('false');
     expect(field('tax-section-name').value).toBe('Insurance');
   });
 
-  it('asks before Escape closes the dialog with unsaved changes', async () => {
+  it('saves from the question and goes on', async () => {
+    update.mockReturnValue(of(undefined));
     await open();
     await click(head('St-WK'));
     await type('tax-section-name', 'Changed');
-
-    dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    await settle();
-    expect(text()).toContain('Discard your unsaved changes?');
-
-    await click(button('Discard'));
-    expect(document.querySelector('app-tax-section-dialog')).toBeNull();
+    await click(button('New section'));
+    await click(button('Save', question() as HTMLElement));
+    expect(update).toHaveBeenCalledTimes(1);
+    await vi.waitFor((): void => {
+      TestBed.tick();
+      expect(document.activeElement).toBe(field('tax-section-code'));
+    });
   });
 
-  it('closes with Done when nothing is unsaved, and with the providing scope', async () => {
+  it('keeps unsaved input when the panel is closed and opened again', async () => {
     await open();
-    await click(button('Done'));
-    expect(document.querySelector('app-tax-section-dialog')).toBeNull();
-
+    await click(head('St-WK'));
+    await type('tax-section-name', 'Changed');
+    fixture.destroy();
     await open();
-    TestBed.resetTestingModule();
-    // No `settle()`: the reset destroyed the ApplicationRef it would tick.
-    await wait(20);
-    expect(document.querySelector('app-tax-section-dialog')).toBeNull();
+    expect(field('tax-section-name').value).toBe('Changed');
   });
 
   it('shows the server trace id under the duplicate code, and none for a browser check', async () => {

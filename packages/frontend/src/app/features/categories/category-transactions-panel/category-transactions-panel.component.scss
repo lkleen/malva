@@ -1,0 +1,35 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+
+.category-transactions__choice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.category-transactions__button[aria-pressed='true'] {
+  --toolbar-control-bg: var(--color-accent-subtle);
+  --toolbar-control-border-color: var(--color-accent);
+}
+
+.category-transactions__matches,
+.category-transactions__recent {
+  flex: 1;
+  min-block-size: 0;
+}
+
+.category-transactions__matches {
+  padding: 0 0.75rem 0.5rem;
+}
+
+.category-transactions__empty {
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

@@ -53,7 +53,7 @@
   // `--color-accent-subtle` alone is too close to the hover tint in some themes.
   --app-table-row-selected-bg: color-mix(in srgb, var(--app-table-accent) 22%, var(--app-table-bg));
   // The active row (`options.rowActivation`), quieter than a ticked one.
-  --app-table-row-active-bg: color-mix(in srgb, var(--app-table-accent) 12%, var(--app-table-bg));
+  --app-table-row-active-bg: color-mix(in srgb, var(--app-table-accent) 8%, var(--app-table-bg));
   --app-table-radius: var(--radius-base);
   --app-table-font-family: var(--font-sans);
   --app-table-font-size: var(--text-sm);
@@ -230,7 +230,8 @@ app-data-table .data-table.data-table--activatable {
     }
   }
 
-  tbody > tr.data-table__row--active {
+  // The attribute makes it outweigh the tree's zebra stripe and hover (`data-table.component.scss`).
+  tbody > tr.data-table__row--active[aria-current] {
     background: var(--app-table-row-active-bg);
 
     > td:first-child {
@@ -238,7 +239,7 @@ app-data-table .data-table.data-table--activatable {
     }
   }
 
-  tbody > tr.data-table__row--active.data-table__row--selected {
+  tbody > tr.data-table__row--active[aria-current].data-table__row--selected {
     background: var(--app-table-row-selected-bg);
   }
 }

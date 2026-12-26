@@ -1,0 +1,41 @@
+// The sheet, header, body and footer come from the shared dialog styles (`styles/_dialog.scss`).
+
+// The body is the query container: the form and the matches sit side by side once the dialog
+// itself is wide enough, whatever the viewport.
+.category-create {
+  container-type: inline-size;
+}
+
+.category-create__layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  @container (min-width: 44rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+}
+
+.category-create__matches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  min-width: 0;
+}
+
+.category-create__heading {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.category-create__table {
+  block-size: 26rem;
+}
+
+.category-create__problem {
+  flex: 1 1 12rem;
+  min-width: 0;
+}

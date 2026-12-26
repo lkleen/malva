@@ -30,6 +30,7 @@
     [class.data-table--fit-contents]="fitContents()"
     [class.data-table--striped]="striped()"
     [class.data-table--row-hover]="rowHover()"
+    [class.data-table--activatable]="rowActivationEnabled()"
     [class.data-table--selectable]="rowSelectionEnabled()"
     [class.data-table--multi]="multiSelectionEnabled()"
     [style.--data-table-tree-max-height]="treeMaxHeight()"
@@ -120,6 +121,9 @@
         [class.data-table__row--selected]="
           multiSelectionEnabled() && isRowChecked(serialized.node.data)
         "
+        [class.data-table__row--active]="isRowActive(serialized.node.data)"
+        [attr.aria-current]="isRowActive(serialized.node.data) ? 'true' : null"
+        (keydown)="onRowKeydown($event, serialized.node.data)"
         (click)="onRowClick($event, serialized.node.data)"
         (mousedown)="onRowMouseDown($event)"
       >

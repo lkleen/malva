@@ -1,0 +1,25 @@
+@if (editor.state(); as state) {
+  <div
+    class="category-transactions__choice"
+    role="group"
+    [attr.aria-label]="i18n.t('categories.transactions.label')"
+  >
+    @for (choice of choices; track choice.content) {
+      <button
+        type="button"
+        class="toolbar-control category-transactions__button"
+        [attr.aria-pressed]="content() === choice.content"
+        (click)="content.set(choice.content)"
+      >
+        {{ i18n.t(choice.labelKey) }}
+      </button>
+    }
+  </div>
+  @if (content() === 'matches') {
+    <app-category-matches class="category-transactions__matches" [state]="state" />
+  } @else {
+    <app-recent-panel class="category-transactions__recent" />
+  }
+} @else {
+  <p class="category-transactions__empty">{{ i18n.t('categories.panelEmpty') }}</p>
+}

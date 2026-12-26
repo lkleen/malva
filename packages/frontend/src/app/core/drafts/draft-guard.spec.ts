@@ -70,6 +70,13 @@ describe('DraftGuard', () => {
     expect(draft.discard).toHaveBeenCalledTimes(discarded);
   });
 
+  it('asks only about the draft that is left when the others stay', async () => {
+    const other: Draft = { ...draft, subject: signal('Food'), dirty: signal(false) };
+    guard.register(other);
+    await expect(guard.mayLeave(other)).resolves.toBe(true);
+    expect(dialog()).toBeNull();
+  });
+
   it('stays when saving fails', async () => {
     draft.save.mockResolvedValue(false);
     const answer: Promise<boolean> = guard.mayLeave();

@@ -37,7 +37,7 @@
     [attr.aria-label]="label()"
   >
     <app-category-picker
-      [categories]="finance.categories()"
+      [categories]="categories() ?? finance.categories()"
       [selectedId]="value() ?? null"
       (picked)="pick($event)"
     />
@@ -47,7 +47,7 @@
       [disabled]="value() === null"
       (click)="pick(null)"
     >
-      {{ i18n.t('transactions.edit.noCategory') }}
+      {{ i18n.t(noneKey()) }}
     </button>
   </div>
 </ng-template>

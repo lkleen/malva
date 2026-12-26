@@ -10,7 +10,8 @@ import { TaxTagsService } from '../../core/services/tax-tags.service';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { CategoryDialogs } from './category-dialogs';
-import { type CategoryEditSource } from './edit-dialog/category-edit-dialog.model';
+import { FinanceStore } from '../../core/finance/finance.store';
+import { type CategoryEditSource } from './category-form/category-form.model';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -31,6 +32,7 @@ describe('CategoryDialogs', () => {
     TestBed.configureTestingModule({
       providers: [
         CategoryDialogs,
+        { provide: FinanceStore, useValue: source },
         {
           provide: TaxTagsService,
           useValue: { tags: signal(new Map<number, TaxTagCode>()), load: () => EMPTY },
@@ -51,16 +53,16 @@ describe('CategoryDialogs', () => {
     TestBed.inject(ApplicationRef).tick();
   }
 
-  it('opens at most one dialog, titled for create or edit, in a wide panel', async () => {
+  it('opens at most one dialog, in a wide panel', async () => {
     const service: CategoryDialogs = TestBed.inject(CategoryDialogs);
     const row: CategoryRow = categoryRow({ id: 1, name: 'Living' });
 
-    service.openEdit(source, row);
+    service.openCreate(editableFieldsOf(row));
     await settle();
-    service.openCreate(source, editableFieldsOf(row));
+    service.openCreate(editableFieldsOf(row));
     await settle();
 
-    expect(document.querySelectorAll('app-category-edit-dialog')).toHaveLength(1);
+    expect(document.querySelectorAll('app-category-create-dialog')).toHaveLength(1);
     expect(document.querySelector('h2')?.textContent?.trim()).toBe('New category');
     expect(document.querySelector('.app-dialog-panel.app-dialog-panel--wide')).not.toBeNull();
     expect(document.querySelector('.app-dialog-backdrop')).not.toBeNull();
@@ -72,7 +74,7 @@ describe('CategoryDialogs', () => {
     const emitted: (CategoryRow | undefined)[] = [];
 
     service
-      .openCreate(source, editableFieldsOf(created))
+      .openCreate(editableFieldsOf(created))
       .subscribe((row: CategoryRow | undefined) => emitted.push(row));
     await settle();
     TestBed.inject(Dialog).openDialogs[0].close(created);
@@ -82,12 +84,12 @@ describe('CategoryDialogs', () => {
   });
 
   it('closes the dialog when the providing scope is destroyed', async () => {
-    TestBed.inject(CategoryDialogs).openEdit(source, categoryRow({ id: 1, name: 'Living' }));
+    TestBed.inject(CategoryDialogs).openCreate(editableFieldsOf(categoryRow({ name: 'Living' })));
     await settle();
 
     TestBed.resetTestingModule();
     await settle();
 
-    expect(document.querySelector('app-category-edit-dialog')).toBeNull();
+    expect(document.querySelector('app-category-create-dialog')).toBeNull();
   });
 });

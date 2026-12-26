@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
-import { FinanceStore } from '../../core/finance/finance.store';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
 import { CategoryDialogs } from '../categories/category-dialogs';
 import { categoryDraftFrom } from '../categories/category-draft';
@@ -15,7 +14,6 @@ export interface TransactionMenuParams {
 /** The row menu of the transactions table. Provided by the view. */
 @Injectable()
 export class TransactionMenu {
-  private readonly finance = inject(FinanceStore);
   private readonly categoryDialogs = inject(CategoryDialogs);
   private readonly editor = inject(TransactionEditor);
 
@@ -48,7 +46,7 @@ export class TransactionMenu {
         tooltipKey: 'transactions.menuCreateCategoryTooltip',
         disabled: bulk,
         action: (): void => {
-          this.categoryDialogs.openCreate(this.finance, categoryDraftFrom(row));
+          this.categoryDialogs.openCreate(categoryDraftFrom(row));
         },
       },
     ];

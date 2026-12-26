@@ -1,0 +1,48 @@
+<app-data-table
+  [value]="finance.categories()"
+  [columns]="columns"
+  [options]="options"
+  [loading]="finance.loading() || store.taxPending()"
+  [quickFilterText]="store.search()"
+  [density]="densities.densityFor('categories')()"
+  [activeRowId]="selection.categoryId()"
+  (rowActivated)="editor.activate($event.id)"
+>
+  <ng-template appDataTableCell="amount" let-value="value">
+    <app-transaction-amount-cell [amount]="asAmount(value)" />
+  </ng-template>
+  <ng-template appDataTableCell="color" let-row let-value="value">
+    <app-category-color-cell [cssColor]="asCssColor(value)" [stored]="row.color" />
+  </ng-template>
+  <ng-template appDataTableCell="taxSection" let-row>
+    @let tax = taxOf(row);
+    @if (tax === null) {
+      <!-- The tax tags are still loading; the table shows its loading state. -->
+    } @else if (tax.section) {
+      <span class="tax-cell">
+        <app-tax-code [code]="tax.section.code" [inherited]="tax.inherited" />
+        <span class="tax-cell__name">{{ sectionName(tax) }}</span>
+        @if (tax.inherited) {
+          <span class="tax-cell__note">{{ i18n.t('categories.taxInherited') }}</span>
+        }
+      </span>
+    } @else if (tax.sourceCategoryId !== null) {
+      <span class="tax-cell__note">{{ i18n.t('tax.section.excluded') }}</span>
+    } @else {
+      <span class="tax-cell__note">—</span>
+    }
+  </ng-template>
+</app-data-table>
+
+@if (finance.error(); as failure) {
+  <p class="status-text status-text--error" role="alert">
+    {{ i18n.t('categories.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}
+@if (store.taxError(); as failure) {
+  <p class="status-text status-text--error" role="alert">
+    {{ i18n.t('categories.taxTagsError') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}

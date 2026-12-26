@@ -226,8 +226,7 @@ interface DataTableOptionsBase<Row> {
    * One row at a time can be the active one, e.g. the record a neighbouring panel shows. A plain
    * click, or Enter on a focused row, emits `(rowActivated)`; the caller answers through
    * `activeRowId`, so it can refuse. The rows take the focus, and the up and down keys move it.
-   * Independent of `rowSelection: 'multiple'` and its checkboxes. Off when unset; flat tables only
-   * (a tree has `rowSelection: 'single'`).
+   * Independent of `rowSelection: 'multiple'` and its checkboxes. Off when unset.
    */
   readonly rowActivation?: boolean;
   /** ag-Grid's `getContextMenuItems`: the entries of the row context menu (right-click), called

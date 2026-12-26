@@ -1,0 +1,31 @@
+@if (editor.state(); as state) {
+  <div class="category-panel">
+    <app-category-form [state]="state" />
+    <app-category-problem [state]="state" />
+    <div class="category-panel__actions">
+      @if (state.error()?.kind === 'conflict') {
+        <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
+          {{ i18n.t('transactionPanel.loadCurrent') }}
+        </button>
+      }
+      <button
+        type="button"
+        class="toolbar-control toolbar-control--primary"
+        [disabled]="!state.canSave()"
+        (click)="editor.save()"
+      >
+        {{ i18n.t('categories.edit.apply') }}
+      </button>
+      <button
+        type="button"
+        class="toolbar-control"
+        [disabled]="!state.changed() || state.saving()"
+        (click)="editor.discard()"
+      >
+        {{ i18n.t('categories.edit.cancel') }}
+      </button>
+    </div>
+  </div>
+} @else {
+  <p class="category-panel__empty">{{ i18n.t('categories.panelEmpty') }}</p>
+}

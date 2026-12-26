@@ -7,6 +7,8 @@ export interface CategorySum {
   /** `null` for the transactions without a category. */
   readonly category: CategoryRow | null;
   readonly sum: number;
+  /** How many transactions that are. */
+  readonly count: number;
   readonly children: readonly CategorySum[];
 }
 
@@ -15,6 +17,17 @@ export interface CategorySumsInput {
   /** Every transaction id → its category, or null when unassigned (see `assignCategories`). */
   readonly assignment: ReadonlyMap<number, CategoryRow | null>;
   readonly categories: readonly CategoryRow[];
+}
+
+interface OwnTransactions {
+  readonly sum: number;
+  readonly count: number;
+}
+
+const NOTHING: OwnTransactions = { sum: 0, count: 0 };
+
+function plus(own: OwnTransactions, transaction: TransactionRow): OwnTransactions {
+  return { sum: own.sum + transaction.amount, count: own.count + 1 };
 }
 
 function compareCategories(a: CategoryRow, b: CategoryRow): number {
@@ -29,24 +42,28 @@ function compareCategories(a: CategoryRow, b: CategoryRow): number {
  * in reports: they can be looked at, too.
  */
 export function categorySums(input: CategorySumsInput): readonly CategorySum[] {
-  const own = new Map<number, number>();
-  let unassigned: number | null = null;
+  const own = new Map<number, OwnTransactions>();
+  let unassigned: OwnTransactions = NOTHING;
   for (const transaction of input.transactions) {
     const category: CategoryRow | null | undefined = input.assignment.get(transaction.id);
     if (category === undefined) {
       throw new Error(`transaction ${transaction.id} is missing from the category assignment`);
     }
-    if (category === null) unassigned = (unassigned ?? 0) + transaction.amount;
-    else own.set(category.id, (own.get(category.id) ?? 0) + transaction.amount);
+    if (category === null) unassigned = plus(unassigned, transaction);
+    else own.set(category.id, plus(own.get(category.id) ?? NOTHING, transaction));
   }
 
   const toSum = (branch: TreeBranch<CategoryRow>): CategorySum | null => {
     const children: CategorySum[] = toSums(branch.children);
-    const direct: number | undefined = own.get(branch.row.id);
-    if (direct === undefined && children.length === 0) return null;
+    const direct: OwnTransactions = own.get(branch.row.id) ?? NOTHING;
+    if (direct.count === 0 && children.length === 0) return null;
     return {
       category: branch.row,
-      sum: children.reduce((sum: number, child: CategorySum) => sum + child.sum, direct ?? 0),
+      sum: children.reduce((sum: number, child: CategorySum) => sum + child.sum, direct.sum),
+      count: children.reduce(
+        (count: number, child: CategorySum) => count + child.count,
+        direct.count,
+      ),
       children,
     };
   };
@@ -62,9 +79,9 @@ export function categorySums(input: CategorySumsInput): readonly CategorySum[] {
       getParentId: (category: CategoryRow) => category.parent_id,
     }),
   );
-  return unassigned === null
+  return unassigned.count === 0
     ? roots
-    : [...roots, { category: null, sum: unassigned, children: [] }];
+    : [...roots, { category: null, ...unassigned, children: [] }];
 }
 
 /** The ids of a category and everything below it. */

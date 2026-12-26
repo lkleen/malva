@@ -11,7 +11,9 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { FinanceStore } from '../../../core/finance/finance.store';
+import type { TranslationKey } from '../../../core/models/translation.model';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CategoryPickerComponent } from '../category-picker/category-picker.component';
 
@@ -38,6 +40,10 @@ export class CategoryFieldComponent {
   /** Shown while `value` is `undefined`. */
   readonly placeholder = input<string>('');
   readonly disabled = input<boolean>(false);
+  /** The categories to choose from; all unless given. */
+  readonly categories = input<readonly CategoryRow[] | null>(null);
+  /** What `null` is called. */
+  readonly noneKey = input<TranslationKey>('transactions.edit.noCategory');
   readonly picked = output<number | null>();
 
   protected readonly id: string = `category-field-${nextId++}`;
@@ -47,7 +53,7 @@ export class CategoryFieldComponent {
   protected readonly text = computed<string>(() => {
     const value: number | null | undefined = this.value();
     if (value === undefined) return this.placeholder();
-    if (value === null) return this.i18n.t('transactions.edit.noCategory');
+    if (value === null) return this.i18n.t(this.noneKey());
     return this.finance.categoryPathsById().get(value) ?? String(value);
   });
 

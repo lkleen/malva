@@ -1,0 +1,50 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-block-size: 0;
+}
+
+.category-matches__summary {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.category-matches__status {
+  --category-matches-marker-color: var(--text-muted);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  // The marker's shape carries the status as well as its colour: filled disc = assigned by this
+  // pattern, filled square = already stored here, ring = stored elsewhere, dashed ring = another
+  // category's pattern comes first.
+  &--assignedHere,
+  &--storedHere {
+    --category-matches-marker-color: var(--color-accent);
+  }
+}
+
+.category-matches__marker {
+  flex: none;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  background: var(--category-matches-marker-color);
+  border: 2px solid var(--category-matches-marker-color);
+  border-radius: 50%;
+
+  .category-matches__status--storedHere & {
+    border-radius: 0.125rem;
+  }
+
+  .category-matches__status--storedElsewhere &,
+  .category-matches__status--claimed & {
+    background: transparent;
+  }
+
+  .category-matches__status--claimed & {
+    border-style: dashed;
+  }
+}

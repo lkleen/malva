@@ -7,19 +7,15 @@ import {
   APP_DIALOG_PANEL_CLASS,
   APP_DIALOG_PANEL_WIDE_CLASS,
 } from '../../shared/dialog/dialog-classes';
+import { CATEGORY_NAME_ID } from './category-form/category-form.component';
 import {
-  CATEGORY_EDIT_NAME_ID,
-  CATEGORY_EDIT_TITLE_ID,
-  CategoryEditDialogComponent,
-} from './edit-dialog/category-edit-dialog.component';
-import type {
-  CategoryEditDialogData,
-  CategoryEditSource,
-} from './edit-dialog/category-edit-dialog.model';
+  CATEGORY_CREATE_TITLE_ID,
+  CategoryCreateDialogComponent,
+} from './create-dialog/category-create-dialog.component';
 
 /**
- * Opens the category dialog to create or edit a category. Provided by the page that offers
- * it, so the dialog closes with the page and at most one is open.
+ * Opens the dialog that creates a category. Provided by the page that offers it, so the dialog closes
+ * with the page and at most one is open.
  */
 @Injectable()
 export class CategoryDialogs {
@@ -34,27 +30,16 @@ export class CategoryDialogs {
    * A new category, prefilled with `initial` (nothing is stored until Create). Emits once when the
    * dialog closes: the created category as stored, or `undefined` when nothing was created.
    */
-  openCreate(
-    source: CategoryEditSource,
-    initial: CategoryEditableFields,
-  ): Observable<CategoryRow | undefined> {
-    return this.open({ mode: 'create', initial, source });
-  }
-
-  openEdit(source: CategoryEditSource, category: CategoryRow): void {
-    this.open({ mode: 'edit', category, source });
-  }
-
-  private open(data: CategoryEditDialogData): Observable<CategoryRow | undefined> {
+  openCreate(initial: CategoryEditableFields): Observable<CategoryRow | undefined> {
     this.ref?.close();
-    const ref: DialogRef<CategoryRow> = this.dialog.open<CategoryRow, CategoryEditDialogData>(
-      CategoryEditDialogComponent,
+    const ref: DialogRef<CategoryRow> = this.dialog.open<CategoryRow, CategoryEditableFields>(
+      CategoryCreateDialogComponent,
       {
-        data,
-        ariaLabelledBy: CATEGORY_EDIT_TITLE_ID,
+        data: initial,
+        ariaLabelledBy: CATEGORY_CREATE_TITLE_ID,
         panelClass: [APP_DIALOG_PANEL_CLASS, APP_DIALOG_PANEL_WIDE_CLASS],
         backdropClass: APP_DIALOG_BACKDROP_CLASS,
-        autoFocus: `#${CATEGORY_EDIT_NAME_ID}`,
+        autoFocus: `#${CATEGORY_NAME_ID}`,
       },
     );
     this.ref = ref;

@@ -183,5 +183,15 @@ describe('overview', () => {
       root.querySelector<HTMLAnchorElement>('.recent-panel__all')?.click();
       expect([...filter.excludedAccountIds()]).toEqual([2]);
     });
+
+    it('is narrowed down by the category of the view, too', async () => {
+      const filter: FilterStore = TestBed.inject(FilterStore);
+      filter.category.set('none');
+      await settle();
+      expect(names()).toEqual(['New', 'Old']);
+      filter.category.set(99);
+      await settle();
+      expect(names()).toEqual([]);
+    });
   });
 });

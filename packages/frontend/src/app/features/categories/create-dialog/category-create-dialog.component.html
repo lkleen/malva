@@ -1,0 +1,30 @@
+<header class="app-dialog__header">
+  <h2 class="app-dialog__title" [id]="titleId">{{ i18n.t('categories.edit.titleCreate') }}</h2>
+</header>
+
+<div class="app-dialog__body category-create">
+  <div class="category-create__layout">
+    <app-category-form [state]="state" />
+    <section class="category-create__matches" aria-labelledby="category-create-matches">
+      <h3 class="category-create__heading" id="category-create-matches">
+        {{ i18n.t('categories.edit.previewTitle') }}
+      </h3>
+      <app-category-matches class="category-create__table" [state]="state" />
+    </section>
+  </div>
+</div>
+
+<footer class="app-dialog__footer">
+  <app-category-problem class="category-create__problem" [state]="state" />
+  <button type="button" class="app-dialog__button" [disabled]="state.saving()" (click)="cancel()">
+    {{ i18n.t('categories.edit.cancel') }}
+  </button>
+  <button
+    type="button"
+    class="app-dialog__button app-dialog__button--primary"
+    [disabled]="!state.canSave()"
+    (click)="save()"
+  >
+    {{ i18n.t('categories.edit.create') }}
+  </button>
+</footer>

@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  block-size: 100%;
+  overflow: auto;
+}
+
+.category-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1rem;
+}
+
+// In reach while the long form scrolls.
+.category-panel__actions {
+  --category-panel-actions-bg: var(--surface-card);
+
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-block-end: -1rem;
+  padding-block: 0.75rem 1rem;
+  background: var(--category-panel-actions-bg);
+}
+
+.category-panel__empty {
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

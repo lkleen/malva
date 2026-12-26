@@ -119,4 +119,23 @@ describe('DataTableComponent row activation', () => {
     rows()[0].click();
     expect(host.activated).toEqual([]);
   });
+
+  it('works in a tree, where PrimeNG moves the focus and the toggler stays its own', async () => {
+    host.options.set({
+      getRowId: (row) => row.id,
+      emptyKey: 'transactions.empty',
+      rowActivation: true,
+      treeData: { getParentId: (row) => (row.id === 2 ? 1 : null), groupColId: 'name' },
+    });
+    host.active.set(2);
+    await settle();
+    expect(rows()[1].getAttribute('aria-current')).toBe('true');
+
+    rows()[0].querySelector('button')?.click();
+    expect(host.activated).toEqual([]);
+    await settle();
+    rows()[0].click();
+    press(rows()[1], 'Enter');
+    expect(host.activated).toEqual([host.rows[0], host.rows[2]]);
+  });
 });

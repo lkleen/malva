@@ -6,60 +6,16 @@
     type="search"
     [attr.aria-label]="i18n.t('table.filterSearch')"
     [placeholder]="i18n.t('table.searchPlaceholder')"
-    [value]="search()"
+    [value]="store.search()"
     (input)="onSearchInput($event)"
   />
   <ng-container viewToolbarEnd>
     <ng-template cdkPortalOutlet />
-    <button type="button" class="toolbar-control" (click)="taxSectionDialogs.open()">
-      {{ i18n.t('categories.taxSections.open') }}
-    </button>
     <app-density-picker [view]="'categories'" />
+    <app-panels-menu />
   </ng-container>
 </app-view-toolbar>
 
-<div class="view-body view-body--fill">
-  <app-data-table
-    [value]="store.categories()"
-    [columns]="columns"
-    [options]="options"
-    [loading]="store.loading() || taxPending()"
-    [quickFilterText]="search()"
-    [density]="densities.densityFor('categories')()"
-  >
-    <ng-template appDataTableCell="color" let-row let-value="value">
-      <app-category-color-cell [cssColor]="asCssColor(value)" [stored]="row.color" />
-    </ng-template>
-    <ng-template appDataTableCell="taxSection" let-row>
-      @let tax = taxOf(row);
-      @if (tax === null) {
-        <!-- The tax tags are still loading; the table shows its loading state. -->
-      } @else if (tax.section) {
-        <span class="tax-cell">
-          <app-tax-code [code]="tax.section.code" [inherited]="tax.inherited" />
-          <span class="tax-cell__name">{{ sectionName(tax) }}</span>
-          @if (tax.inherited) {
-            <span class="tax-cell__note">{{ i18n.t('categories.taxInherited') }}</span>
-          }
-        </span>
-      } @else if (tax.sourceCategoryId !== null) {
-        <span class="tax-cell__note">{{ i18n.t('tax.section.excluded') }}</span>
-      } @else {
-        <span class="tax-cell__note">—</span>
-      }
-    </ng-template>
-  </app-data-table>
-
-  @if (store.error(); as failure) {
-    <p class="status-text status-text--error" role="alert">
-      {{ i18n.t('categories.error') }}
-      <app-trace-id [traceId]="failure.traceId" />
-    </p>
-  }
-  @if (taxError(); as failure) {
-    <p class="status-text status-text--error" role="alert">
-      {{ i18n.t('categories.taxTagsError') }}
-      <app-trace-id [traceId]="failure.traceId" />
-    </p>
-  }
+<div class="view-body view-body--docked">
+  <app-docking-host />
 </div>

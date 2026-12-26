@@ -1,0 +1,196 @@
+<form (submit)="$event.preventDefault()">
+  <!-- Input during a save would be lost with it. -->
+  <fieldset class="category-edit__form" [disabled]="state().saving()">
+    <div class="category-edit__field">
+      <label class="category-edit__label" [for]="nameId">{{ i18n.t('categories.colName') }}</label>
+      <input
+        #nameField
+        class="category-edit__control"
+        type="text"
+        required
+        autocomplete="off"
+        [id]="nameId"
+        [value]="state().name()"
+        (input)="state().name.set(valueOf($event))"
+      />
+    </div>
+
+    <div class="category-edit__field">
+      <app-category-field
+        [label]="i18n.t('categories.edit.parent')"
+        [value]="state().parentId()"
+        [categories]="state().parentCandidates()"
+        noneKey="categories.edit.noParent"
+        (picked)="state().parentId.set($event)"
+      />
+    </div>
+
+    <div class="category-edit__field">
+      <label class="category-edit__label" [for]="taxId">{{
+        i18n.t('categories.colTaxSection')
+      }}</label>
+      <select
+        class="category-edit__control"
+        [id]="taxId"
+        [disabled]="state().taxLoading()"
+        [attr.aria-describedby]="state().taxLoading() ? null : taxDescriptionId"
+        (change)="onTaxChange($event)"
+      >
+        <option [value]="taxInherit" [selected]="state().taxChoice() === taxInherit">
+          {{ state().taxInheritLabel() }}
+        </option>
+        @for (section of state().taxSectionList(); track section.code) {
+          <option [value]="section.code" [selected]="state().taxChoice() === section.code">
+            {{ sectionLabel(section) }}
+          </option>
+        }
+        <option [value]="taxExcluded" [selected]="state().taxChoice() === taxExcluded">
+          {{ i18n.t('tax.section.excluded') }}
+        </option>
+      </select>
+      @if (!state().taxLoading()) {
+        <app-tax-description [id]="taxDescriptionId" [description]="state().taxDescription()" />
+      }
+    </div>
+
+    <div class="category-edit__field">
+      <label class="category-edit__label" for="category-edit-pattern">{{
+        i18n.t('categories.colPattern')
+      }}</label>
+      <input
+        class="category-edit__control"
+        type="text"
+        id="category-edit-pattern"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.aria-invalid]="state().patternInvalid() ? 'true' : null"
+        [attr.aria-describedby]="state().patternInvalid() ? patternErrorId : null"
+        [value]="state().pattern()"
+        (input)="state().pattern.set(valueOf($event))"
+      />
+      <label class="category-edit__check">
+        <input
+          type="checkbox"
+          [checked]="state().isRegex()"
+          (change)="state().isRegex.set(checkedOf($event))"
+        />
+        {{ i18n.t('categories.colIsRegex') }}
+      </label>
+      @if (state().patternInvalid()) {
+        <p class="category-edit__problem" role="alert" [id]="patternErrorId">
+          {{ i18n.t('categories.edit.patternInvalid') }}
+        </p>
+      } @else if (!state().hasPattern()) {
+        <p class="category-edit__hint">{{ i18n.t('categories.edit.noPattern') }}</p>
+      }
+    </div>
+
+    <div class="category-edit__pair">
+      <div class="category-edit__field">
+        <label class="category-edit__label" for="category-edit-type">{{
+          i18n.t('categories.colType')
+        }}</label>
+        <select
+          class="category-edit__control"
+          id="category-edit-type"
+          [value]="state().typeChoice()"
+          (change)="onTypeChange($event)"
+        >
+          @for (choice of typeChoices; track choice) {
+            <option [value]="choice" [selected]="choice === state().typeChoice()">
+              {{ i18n.t(typeLabelKey(choice)) }}
+            </option>
+          }
+        </select>
+      </div>
+      <div class="category-edit__field">
+        <label class="category-edit__label" for="category-edit-account">{{
+          i18n.t('categories.colAccount')
+        }}</label>
+        <select
+          class="category-edit__control"
+          id="category-edit-account"
+          (change)="onAccountChange($event)"
+        >
+          <option value="" [selected]="state().accountId() === null">
+            {{ i18n.t('categories.edit.anyAccount') }}
+          </option>
+          @for (account of accounts(); track account.id) {
+            <option [value]="account.id" [selected]="account.id === state().accountId()">
+              {{ accountName(account) }}
+            </option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="category-edit__pair">
+      <div class="category-edit__field">
+        <label class="category-edit__label" for="category-edit-account-category">{{
+          i18n.t('categories.colAccountCategory')
+        }}</label>
+        <input
+          class="category-edit__control"
+          type="text"
+          id="category-edit-account-category"
+          autocomplete="off"
+          [value]="state().accountCategory()"
+          (input)="state().accountCategory.set(valueOf($event))"
+        />
+      </div>
+      <div class="category-edit__field">
+        <label class="category-edit__label" for="category-edit-number">{{
+          i18n.t('categories.colNumber')
+        }}</label>
+        <input
+          class="category-edit__control"
+          type="text"
+          id="category-edit-number"
+          autocomplete="off"
+          [value]="state().number()"
+          (input)="state().number.set(valueOf($event))"
+        />
+      </div>
+    </div>
+
+    <div class="category-edit__row">
+      <label class="category-edit__check">
+        <input
+          type="checkbox"
+          [checked]="state().customColor()"
+          (change)="state().customColor.set(checkedOf($event))"
+        />
+        {{ i18n.t('categories.colColor') }}
+      </label>
+      <input
+        class="category-edit__color"
+        type="color"
+        [attr.aria-label]="i18n.t('categories.colColor')"
+        [value]="state().colorHex()"
+        (input)="onColorInput($event)"
+      />
+    </div>
+
+    <label class="category-edit__check">
+      <input
+        type="checkbox"
+        [checked]="state().skipReports()"
+        (change)="state().skipReports.set(checkedOf($event))"
+      />
+      {{ i18n.t('categories.colSkipInReports') }}
+    </label>
+
+    <div class="category-edit__field">
+      <label class="category-edit__label" for="category-edit-comment">{{
+        i18n.t('categories.colComment')
+      }}</label>
+      <textarea
+        class="category-edit__control"
+        id="category-edit-comment"
+        rows="3"
+        [value]="state().comment()"
+        (input)="state().comment.set(valueOf($event))"
+      ></textarea>
+    </div>
+  </fieldset>
+</form>

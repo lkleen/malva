@@ -1,43 +1,53 @@
-<header class="app-dialog__header">
-  <div class="tax-sections__heading">
-    <h2 class="app-dialog__title" [id]="titleId">
-      {{ i18n.t('categories.taxSections.title') }}
-    </h2>
-    <p class="app-dialog__hint">{{ i18n.t('categories.taxSections.subtitle') }}</p>
+<div class="tax-sections">
+  <div class="tax-sections__intro">
+    <p class="app-dialog__hint tax-sections__grow">
+      {{ i18n.t('categories.taxSections.subtitle') }}
+    </p>
+    <button
+      type="button"
+      class="app-dialog__button"
+      [disabled]="editor.busy() || editor.sections() === null"
+      (click)="editor.startNew()"
+    >
+      {{ i18n.t('categories.taxSections.new') }}
+    </button>
   </div>
-</header>
-
-<div class="app-dialog__body tax-sections">
-  @if (loadError(); as failure) {
-    <p class="app-dialog__error tax-sections__banner" role="alert">
+  @if (editor.loadError(); as failure) {
+    <div class="app-dialog__error tax-sections__banner" role="alert">
       <span class="tax-sections__grow">
         {{ i18n.t('categories.taxSections.loadError') }}
         <app-trace-id [traceId]="failure.traceId" />
       </span>
-    </p>
-  } @else if (sections() === null) {
+      <button type="button" class="app-dialog__button" (click)="taxData.ensureLoaded()">
+        {{ i18n.t('categories.taxSections.retry') }}
+      </button>
+    </div>
+  } @else if (editor.sections() === null) {
     <p class="app-dialog__hint">{{ i18n.t('categories.taxSections.loading') }}</p>
   } @else {
-    @if (usageError(); as failure) {
-      <p class="app-dialog__error tax-sections__banner" role="alert">
+    @if (editor.usageError(); as failure) {
+      <div class="app-dialog__error tax-sections__banner" role="alert">
         <span class="tax-sections__grow">
           {{ i18n.t('categories.taxSections.usageError') }}
           <app-trace-id [traceId]="failure.traceId" />
         </span>
-      </p>
+        <button type="button" class="app-dialog__button" (click)="taxData.ensureLoaded()">
+          {{ i18n.t('categories.taxSections.retry') }}
+        </button>
+      </div>
     }
     <ul class="tax-sections__list">
-      @for (row of rows(); track row.key) {
+      @for (row of editor.rows(); track row.key) {
         <li class="tax-sections__row" [class.tax-sections__row--open]="row.open">
           <button
             type="button"
             class="tax-sections__head"
             [attr.aria-expanded]="row.open"
             [attr.aria-controls]="row.open ? editorId : null"
-            [disabled]="busy()"
-            (click)="toggle(row)"
+            [disabled]="editor.busy()"
+            (click)="editor.toggle(row)"
           >
-            @let code = headCode(row);
+            @let code = editor.headCode(row);
             @if (code === '') {
               <app-tax-code [code]="i18n.t('categories.taxSections.newCode')" [inherited]="true" />
             } @else {
@@ -45,13 +55,13 @@
             }
             <span class="tax-sections__head-name">
               <span class="tax-sections__name">{{
-                headName(row) || i18n.t('categories.taxSections.untitled')
+                editor.headName(row) || i18n.t('categories.taxSections.untitled')
               }}</span>
               @if (row.section === null) {
                 <span class="tax-sections__badge">{{
                   i18n.t('categories.taxSections.unsaved')
                 }}</span>
-              } @else if (row.open && dirty()) {
+              } @else if (row.open && editor.dirty()) {
                 <span
                   class="tax-sections__dot"
                   [title]="i18n.t('categories.taxSections.unsavedChanges')"
@@ -61,9 +71,9 @@
                 >
               }
             </span>
-            <span class="tax-sections__form-name">{{ headForm(row) }}</span>
+            <span class="tax-sections__form-name">{{ editor.headForm(row) }}</span>
             @if (row.section !== null) {
-              @let count = usageOf(row.section.code);
+              @let count = editor.usageOf(row.section.code);
               <span class="tax-sections__usage">
                 @if (count !== null) {
                   {{ i18n.t('categories.taxSections.usedCount', { count }) }}
@@ -77,38 +87,38 @@
 
           @if (row.open) {
             <div class="tax-sections__editor" [id]="editorId">
-              @if (error()?.kind === 'conflict') {
+              @if (editor.error()?.kind === 'conflict') {
                 <div class="app-dialog__error tax-sections__banner" role="alert">
                   <p class="tax-sections__grow">
                     {{ i18n.t('categories.taxSections.conflict') }}
-                    <app-trace-id [traceId]="error()?.traceId ?? null" />
+                    <app-trace-id [traceId]="editor.error()?.traceId ?? null" />
                   </p>
                   <button
                     type="button"
                     class="app-dialog__button"
-                    [disabled]="busy()"
-                    (click)="loadLatest()"
+                    [disabled]="editor.busy()"
+                    (click)="editor.loadLatest()"
                   >
                     {{ i18n.t('categories.taxSections.loadLatest') }}
                   </button>
                 </div>
-              } @else if (errorText(); as message) {
+              } @else if (editor.errorText(); as message) {
                 <p class="app-dialog__error tax-sections__banner" role="alert">
                   <span class="tax-sections__grow">
                     {{ message }}
-                    <app-trace-id [traceId]="error()?.traceId ?? null" />
+                    <app-trace-id [traceId]="editor.error()?.traceId ?? null" />
                   </span>
                 </p>
               }
 
               <form class="tax-sections__form" (submit)="$event.preventDefault()">
-                <fieldset class="tax-sections__fields" [disabled]="busy()">
+                <fieldset class="tax-sections__fields" [disabled]="editor.busy()">
                   <div class="tax-sections__identity">
                     <div class="tax-sections__field">
                       <label class="app-dialog__sublabel tax-sections__label" [for]="codeId">
                         <span>{{ i18n.t('categories.taxSections.code') }}</span>
                         <span class="tax-sections__counter"
-                          >{{ draft().code.length }}/{{ codeMaxLength }}</span
+                          >{{ editor.draft().code.length }}/{{ codeMaxLength }}</span
                         >
                       </label>
                       <input
@@ -121,16 +131,16 @@
                         placeholder="St-XX"
                         [id]="codeId"
                         [attr.maxlength]="codeMaxLength"
-                        [attr.aria-invalid]="codeErrorKey() ? 'true' : null"
-                        [attr.aria-describedby]="codeErrorKey() ? codeErrorId : null"
-                        [value]="draft().code"
+                        [attr.aria-invalid]="editor.codeErrorKey() ? 'true' : null"
+                        [attr.aria-describedby]="editor.codeErrorKey() ? codeErrorId : null"
+                        [value]="editor.draft().code"
                         (input)="onInput('code', $event)"
-                        (blur)="onBlur('code')"
+                        (blur)="editor.touch('code')"
                       />
-                      @if (codeErrorKey(); as key) {
+                      @if (editor.codeErrorKey(); as key) {
                         <p class="tax-sections__problem" [id]="codeErrorId">
                           {{ i18n.t(key) }}
-                          <app-trace-id [traceId]="codeTraceId()" />
+                          <app-trace-id [traceId]="editor.codeTraceId()" />
                         </p>
                       }
                     </div>
@@ -144,13 +154,13 @@
                         required
                         autocomplete="off"
                         [id]="nameId"
-                        [attr.aria-invalid]="nameMissing() ? 'true' : null"
-                        [attr.aria-describedby]="nameMissing() ? nameErrorId : null"
-                        [value]="draft().name"
+                        [attr.aria-invalid]="editor.nameMissing() ? 'true' : null"
+                        [attr.aria-describedby]="editor.nameMissing() ? nameErrorId : null"
+                        [value]="editor.draft().name"
                         (input)="onInput('name', $event)"
-                        (blur)="onBlur('name')"
+                        (blur)="editor.touch('name')"
                       />
-                      @if (nameMissing()) {
+                      @if (editor.nameMissing()) {
                         <p class="tax-sections__problem" [id]="nameErrorId">
                           {{ i18n.t('categories.taxSections.nameRequired') }}
                         </p>
@@ -166,7 +176,7 @@
                         autocomplete="off"
                         [id]="formId"
                         [placeholder]="i18n.t('categories.taxSections.formPlaceholder')"
-                        [value]="draft().form"
+                        [value]="editor.draft().form"
                         (input)="onInput('form', $event)"
                       />
                     </div>
@@ -182,7 +192,7 @@
                           class="app-dialog__select tax-sections__control"
                           rows="3"
                           [id]="fieldId(field)"
-                          [value]="draft()[field]"
+                          [value]="editor.draft()[field]"
                           (input)="onInput(field, $event)"
                         ></textarea>
                       </div>
@@ -192,7 +202,7 @@
               </form>
 
               <p class="app-dialog__hint">
-                @if (usageText(); as usage) {
+                @if (editor.usageText(); as usage) {
                   {{ usage }}
                 }
                 {{ i18n.t('categories.taxSections.guidanceHint') }}
@@ -202,8 +212,8 @@
                 <button
                   type="button"
                   class="app-dialog__button tax-sections__delete"
-                  [disabled]="busy()"
-                  (click)="remove()"
+                  [disabled]="editor.busy()"
+                  (click)="editor.remove()"
                 >
                   {{
                     i18n.t(
@@ -216,22 +226,22 @@
                 <button
                   type="button"
                   class="app-dialog__button tax-sections__cancel"
-                  [disabled]="busy()"
-                  (click)="cancel()"
+                  [disabled]="editor.busy()"
+                  (click)="editor.cancel()"
                 >
                   {{ i18n.t('categories.taxSections.cancel') }}
                 </button>
                 <button
                   type="button"
                   class="app-dialog__button app-dialog__button--primary"
-                  [disabled]="!canSave()"
-                  (click)="save()"
+                  [disabled]="!editor.canSave()"
+                  (click)="editor.save()"
                 >
                   {{
                     i18n.t(
-                      busy()
+                      editor.busy()
                         ? 'categories.taxSections.saving'
-                        : saved() && !dirty()
+                        : editor.saved() && !editor.dirty()
                           ? 'categories.taxSections.saved'
                           : row.section === null
                             ? 'categories.taxSections.create'
@@ -249,40 +259,3 @@
     </ul>
   }
 </div>
-
-<footer class="app-dialog__footer">
-  @if (pending()) {
-    <p class="tax-sections__grow" role="alert">
-      {{ i18n.t('categories.taxSections.discardPrompt') }}
-    </p>
-    <button type="button" class="app-dialog__button" (click)="confirmDiscard()">
-      {{ i18n.t('categories.taxSections.discard') }}
-    </button>
-    <button
-      #keepEditingButton
-      type="button"
-      class="app-dialog__button app-dialog__button--primary"
-      (click)="keepEditing()"
-    >
-      {{ i18n.t('categories.taxSections.keepEditing') }}
-    </button>
-  } @else {
-    <button
-      type="button"
-      class="app-dialog__button tax-sections__new"
-      [disabled]="busy() || sections() === null"
-      (click)="startNew()"
-    >
-      <span aria-hidden="true">+</span>
-      {{ i18n.t('categories.taxSections.new') }}
-    </button>
-    <button
-      type="button"
-      class="app-dialog__button app-dialog__button--primary"
-      [disabled]="busy()"
-      (click)="requestClose()"
-    >
-      {{ i18n.t('categories.taxSections.done') }}
-    </button>
-  }
-</footer>

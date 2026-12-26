@@ -759,6 +759,8 @@ export class DataTableComponent<Row extends object> {
     if (!this.rowActivationEnabled() || element !== event.currentTarget) return;
     if (!(element instanceof HTMLTableRowElement)) throw new Error('data-table: not a row');
     if (event.key === 'Enter') this.rowActivated.emit(getRawRow(row));
+    // PrimeNG's tree rows move the focus themselves.
+    else if (this.treeMode()) return;
     else if (event.key === 'ArrowDown') focusRow(element.nextElementSibling);
     else if (event.key === 'ArrowUp') focusRow(element.previousElementSibling);
     else return;

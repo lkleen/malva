@@ -7,14 +7,15 @@ import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import type { TaxSection, TaxTagCode } from '@malva/shared/contracts/tax-tags';
-import { EMPTY, Subject, throwError, type Observable } from 'rxjs';
+import { EMPTY, Subject, of, throwError, type Observable } from 'rxjs';
+import { FinanceStore } from '../../../core/finance/finance.store';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { categoryRow } from '../../../core/utils/testing/category-row-fixture';
 import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account, transaction } from '../../transactions/testing/transaction-fixture';
 import { CategoryDialogs } from '../category-dialogs';
-import { type CategoryEditSource } from './category-edit-dialog.model';
+import { type CategoryEditSource } from '../category-form/category-form.model';
 import {
   TRACE_ID_A,
   failedRequest,
@@ -35,7 +36,7 @@ function section(code: string, name: string): TaxSection {
 
 const NEW_FIELDS: CategoryEditableFields = editableFieldsOf(categoryRow({ name: 'Shop' }));
 
-describe('CategoryEditDialogComponent', () => {
+describe('CategoryCreateDialogComponent', () => {
   let service: CategoryDialogs;
   let appRef: ApplicationRef;
   let source: CategoryEditSource;
@@ -61,6 +62,7 @@ describe('CategoryEditDialogComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         CategoryDialogs,
+        { provide: FinanceStore, useFactory: () => source },
         { provide: TaxTagsService, useValue: { tags, load: () => loadTags(), applySaved } },
         {
           provide: TaxSectionsService,
@@ -68,8 +70,6 @@ describe('CategoryEditDialogComponent', () => {
         },
       ],
     });
-    service = TestBed.inject(CategoryDialogs);
-    appRef = TestBed.inject(ApplicationRef);
     saves = new Subject<CategoryRow>();
     saveCalls = [];
     categories = signal<readonly CategoryRow[]>([
@@ -104,6 +104,8 @@ describe('CategoryEditDialogComponent', () => {
         return saves;
       },
     };
+    service = TestBed.inject(CategoryDialogs);
+    appRef = TestBed.inject(ApplicationRef);
   });
 
   afterEach(() => {
@@ -135,7 +137,7 @@ describe('CategoryEditDialogComponent', () => {
   }
 
   function dialog(): HTMLElement {
-    const el: HTMLElement | null = document.querySelector('app-category-edit-dialog');
+    const el: HTMLElement | null = document.querySelector('app-category-create-dialog');
     if (!el) throw new Error('category dialog not rendered');
     return el;
   }
@@ -169,16 +171,11 @@ describe('CategoryEditDialogComponent', () => {
   }
 
   function summary(): string {
-    return dialog().querySelector('.category-edit__summary')?.textContent?.trim() ?? '';
+    return dialog().querySelector('.category-matches__summary')?.textContent?.trim() ?? '';
   }
 
   async function openCreate(): Promise<void> {
-    service.openCreate(source, NEW_FIELDS);
-    await settle();
-  }
-
-  async function openEdit(category: CategoryRow): Promise<void> {
-    service.openEdit(source, category);
+    service.openCreate(NEW_FIELDS);
     await settle();
   }
 
@@ -210,55 +207,17 @@ describe('CategoryEditDialogComponent', () => {
     expect(previewRow('Rewe kept')).toContain('Stored as Living / Food');
   });
 
-  it('counts a transaction stored in the edited category as stored here', async () => {
-    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1, pattern: 'rewe' }));
-
-    expect(previewRow('Rewe kept')).toContain('Stored here');
-    expect(previewRow('Rewe plain')).toContain('Assigned here');
-  });
-
   it('disables Create and shows an error for an invalid regular expression', async () => {
     await openCreate();
 
     type(input('category-edit-pattern'), '(rewe');
-    dialog().querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+    dialog().querySelector<HTMLInputElement>('app-category-form input[type="checkbox"]')?.click();
     render();
     flushPreview();
 
     expect(dialog().querySelector('.category-edit__problem')?.getAttribute('role')).toBe('alert');
     expect(button('Create').disabled).toBe(true);
     expect(summary()).toBe('0 matching · 0 assigned here');
-  });
-
-  it('keeps Apply disabled until something changed and sends the draft as an update', async () => {
-    const category: CategoryRow = categoryRow({
-      id: 2,
-      name: 'Food',
-      parent_id: 1,
-      skip_in_reports: false,
-    });
-    await openEdit(category);
-
-    expect(button('Apply').disabled).toBe(true);
-    type(input('category-edit-name'), 'Groceries 2');
-    expect(button('Apply').disabled).toBe(false);
-
-    button('Apply').click();
-    render();
-    const fields: CategoryEditableFields = editableFieldsOf(category);
-    expect(saveCalls).toEqual([
-      {
-        kind: 'update',
-        category,
-        next: { ...fields, name: 'Groceries 2' },
-        taxTag: { expected: null, next: null },
-      },
-    ]);
-    expect(button('Apply').disabled).toBe(true);
-
-    saves.next(category);
-    await settle();
-    expect(document.querySelector('app-category-edit-dialog')).toBeNull();
   });
 
   function taxSelect(): HTMLSelectElement {
@@ -275,35 +234,6 @@ describe('CategoryEditDialogComponent', () => {
     render();
   }
 
-  it('lets an edit that only changes the tax section be saved, expecting the opened tag', async () => {
-    tags.set(new Map<number, TaxTagCode>([[2, 'St-VA']]));
-    const category: CategoryRow = categoryRow({
-      id: 2,
-      name: 'Food',
-      parent_id: 1,
-      skip_in_reports: false,
-    });
-    await openEdit(category);
-
-    expect(taxSelect().value).toBe('St-VA');
-    expect(button('Apply').disabled).toBe(true);
-    pickTax('St-WK');
-    expect(button('Apply').disabled).toBe(false);
-    expect(dialog().querySelector('app-tax-description')?.textContent).toContain(
-      'Work costs belongs',
-    );
-
-    // A change made elsewhere meanwhile must not move `expected`.
-    tags.set(new Map<number, TaxTagCode>([[2, 'St-0']]));
-    button('Apply').click();
-    render();
-    expect(saveCalls[0]).toMatchObject({ taxTag: { expected: 'St-VA', next: 'St-WK' } });
-
-    saves.next(category);
-    await settle();
-    expect(applySaved).toHaveBeenCalledWith(2, 'St-WK');
-  });
-
   it('sends the chosen tax section on create and records it under the new id', async () => {
     await openCreate();
 
@@ -315,6 +245,7 @@ describe('CategoryEditDialogComponent', () => {
     saves.next(categoryRow({ id: 9, name: 'Shop' }));
     await settle();
     expect(applySaved).toHaveBeenCalledWith(9, 'St-0');
+    expect(document.querySelector('app-category-create-dialog')).toBeNull();
   });
 
   it('labels the inherit option with what the chosen parent resolves to', async () => {
@@ -323,13 +254,14 @@ describe('CategoryEditDialogComponent', () => {
 
     const inheritText = (): string => taxSelect().options[0].textContent?.trim() ?? '';
     expect(inheritText()).toBe('As parent category: none');
-    // Pick the parent through the picker's selection signal: the first tree item is "Living".
-    const item: HTMLElement | undefined = Array.from(
-      dialog().querySelectorAll<HTMLElement>('app-category-picker *'),
-    ).find((el: HTMLElement) => el.children.length === 0 && el.textContent?.trim() === 'Living');
+    dialog().querySelector<HTMLButtonElement>('.category-field__trigger')?.click();
+    await settle();
+    const item: HTMLTableRowElement | undefined = Array.from(
+      document.querySelectorAll<HTMLTableRowElement>('.category-field__panel tbody tr'),
+    ).find((el: HTMLTableRowElement) => el.textContent?.trim() === 'Living');
     if (!item) throw new Error('parent option not rendered');
     item.click();
-    render();
+    await settle();
 
     expect(inheritText()).toContain('St-VA');
     expect(dialog().querySelector('app-tax-description')?.textContent).toContain(
@@ -337,70 +269,41 @@ describe('CategoryEditDialogComponent', () => {
     );
   });
 
-  it('excludes the category and its subtree from the parent choices', async () => {
-    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
-
-    const text: string = dialog().querySelector('app-category-picker')?.textContent ?? '';
-    expect(text).toContain('Living');
-    expect(text).toContain('Groceries');
-    expect(text).not.toContain('Child');
-  });
-
-  it('shows the conflict message and keeps Apply disabled on a 409', async () => {
-    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
-
-    type(input('category-edit-name'), 'Changed');
-    button('Apply').click();
-    saves.error(new HttpErrorResponse({ status: 409 }));
-    render();
-
-    expect(dialog().querySelector('.app-dialog__error')?.textContent).toContain(
-      'changed elsewhere',
-    );
-    expect(button('Apply').disabled).toBe(true);
-  });
-
-  it('shows the cycle message on a 400 cycle error', async () => {
-    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
-
-    type(input('category-edit-name'), 'Changed');
-    button('Apply').click();
-    saves.error(new HttpErrorResponse({ status: 400, error: { error: 'cycle' } }));
-    render();
-
-    expect(dialog().querySelector('.app-dialog__error')?.textContent).toContain('subcategories');
-    expect(button('Apply').disabled).toBe(false);
-  });
-
   it.each([TRACE_ID_A, undefined])(
-    'shows the trace id of a failed save exactly when answered (%s)',
+    'stays open and shows the trace id of a failed save exactly when answered (%s)',
     async (traceId: string | undefined) => {
-      await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
-      type(input('category-edit-name'), 'Changed');
-      button('Apply').click();
+      await openCreate();
+      button('Create').click();
       saves.error(
         new HttpErrorResponse({
           status: 500,
           headers: new HttpHeaders(traceId === undefined ? {} : traceparentOf(traceId)),
         }),
       );
-      render();
+      await settle();
 
       expect(dialog().querySelector('.app-dialog__error')).not.toBeNull();
       expect(dialog().querySelector('.trace-id__value')?.textContent ?? undefined).toBe(traceId);
+      expect(button('Create').disabled).toBe(false);
     },
   );
 
-  it('says why the category cannot be saved when the tax tags cannot be loaded', async () => {
+  it('says why the category cannot be saved without the tax tags, and tries again', async () => {
     tags.set(null);
     loadTags = (): Observable<void> => throwError(() => failedRequest(TRACE_ID_A));
-    await openEdit(categoryRow({ id: 2, name: 'Food', parent_id: 1 }));
+    await openCreate();
 
     const error: string = dialog().querySelector('.app-dialog__error')?.textContent ?? '';
-    expect(error).toContain(
-      'The tax sections could not be loaded, so the category cannot be saved.',
-    );
+    expect(error).toContain('so the category cannot be saved');
     expect(error).toContain(TRACE_ID_A);
-    expect(button('Apply').disabled).toBe(true);
+    expect(button('Create').disabled).toBe(true);
+
+    loadTags = (): Observable<void> => {
+      tags.set(new Map<number, TaxTagCode>());
+      return of(undefined);
+    };
+    button('Try again').click();
+    await settle();
+    expect(button('Create').disabled).toBe(false);
   });
 });
