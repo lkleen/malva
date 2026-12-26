@@ -1,0 +1,10 @@
+@if (editor.connection(); as connection) {
+  <!-- A form of its own per connection: a typed PIN must never reach another one. -->
+  @for (id of [connection.id]; track id) {
+    <app-connection-form [connection]="connection" />
+  }
+} @else if (notLinked()) {
+  <p class="connection-panel__empty">{{ i18n.t('connectionPanel.notLinked') }}</p>
+} @else {
+  <p class="connection-panel__empty">{{ i18n.t('connectionPanel.empty') }}</p>
+}

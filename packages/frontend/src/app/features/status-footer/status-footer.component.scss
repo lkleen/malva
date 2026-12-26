@@ -35,6 +35,11 @@
 }
 
 .status-footer__bank {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;

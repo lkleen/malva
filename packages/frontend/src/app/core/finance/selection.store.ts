@@ -1,4 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
 import { FinanceStore } from './finance.store';
 
@@ -10,10 +11,19 @@ import { FinanceStore } from './finance.store';
 export class SelectionStore {
   private readonly finance = inject(FinanceStore);
 
+  /** The account shown in detail in the accounts view. */
+  readonly accountId = signal<number | null>(null);
+  /** The bank connection shown in detail; the one of the account unless chosen itself. */
+  readonly connectionId = signal<number | null>(null);
   /** The transaction shown in detail. */
   readonly transactionId = signal<number | null>(null);
   /** The ticked transactions; the table that shows them drops those that do not pass its filters. */
   readonly tickedIds = signal<ReadonlySet<string | number>>(new Set());
+
+  readonly account = computed<AccountRow | null>(() => {
+    const id: number | null = this.accountId();
+    return id === null ? null : (this.finance.accountsById().get(id) ?? null);
+  });
 
   /** A copy, so that everything derived from it notices an edit, which changes the row in place. */
   readonly transaction = computed<TransactionRow | null>(() => {

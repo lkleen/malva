@@ -8,6 +8,7 @@ import type {
 import { Observable, Subject, Subscription, defer, switchMap, tap, timer } from 'rxjs';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { ApiService } from '../../core/services/api.service';
+import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 import { bankConnectionErrorOf } from './bank-connection-errors';
 
 /** How often a running sync is polled. */
@@ -35,23 +36,48 @@ export class BankConnectionsService {
   private readonly watchers = new Map<number, Subscription>();
   private readonly issued = new Map<number, number>();
   private readonly applied = new Map<number, number>();
+  /** Counts what may change the list, so that an answer from before is not taken for the latest. */
+  private changes = 0;
 
   /** `null` until the first load. */
   readonly connections: Signal<readonly BankConnection[] | null> = this.list.asReadonly();
   /** The followed syncs that still run, by connection id. */
   readonly syncStates: Signal<ReadonlyMap<number, ConnectionSyncState>> = this.states.asReadonly();
-  /** The last reload after a sync ended failed; the list may be outdated. */
-  readonly refreshError = signal<boolean>(false);
+  /** The last reload after a sync or a change failed; the list may be outdated. */
+  readonly refreshError = signal<RequestFailure | null>(null);
   /** Emits a connection's id once its followed sync ended and the list was reloaded. */
   readonly runEnded: Observable<number> = this.ended.asObservable();
 
   refresh(): Observable<readonly BankConnection[]> {
-    return this.api.getBankConnections().pipe(
-      tap((connections: readonly BankConnection[]): void => {
-        this.list.set(connections);
-        this.refreshError.set(false);
-      }),
-    );
+    return defer((): Observable<readonly BankConnection[]> => {
+      const change: number = ++this.changes;
+      return this.api.getBankConnections().pipe(
+        tap((connections: readonly BankConnection[]): void => {
+          // A later request, or a save, knows better.
+          if (change !== this.changes) return;
+          this.list.set(connections);
+          this.refreshError.set(null);
+        }),
+      );
+    });
+  }
+
+  /** Brings the list up to date after a change; a failure shows through {@link refreshError}. */
+  reload(): void {
+    this.refresh().subscribe({
+      error: (cause: unknown): void => this.refreshError.set(requestFailureOf(cause)),
+    });
+  }
+
+  /** Takes over a connection as the server answered it after a save. */
+  store(saved: BankConnection): void {
+    this.changes += 1;
+    this.list.update((connections: readonly BankConnection[] | null) => {
+      if (connections === null) throw new Error('the bank connections are not loaded');
+      return connections.map((connection: BankConnection): BankConnection =>
+        connection.id === saved.id ? saved : connection,
+      );
+    });
   }
 
   /** The connection as last loaded; throws when it is not in the list. */
@@ -151,8 +177,8 @@ export class BankConnectionsService {
     // Top level of a background chain: a failed reload is shown through `refreshError`.
     this.refresh().subscribe({
       next: (): void => this.ended.next(id),
-      error: (): void => {
-        this.refreshError.set(true);
+      error: (cause: unknown): void => {
+        this.refreshError.set(requestFailureOf(cause));
         this.ended.next(id);
       },
     });

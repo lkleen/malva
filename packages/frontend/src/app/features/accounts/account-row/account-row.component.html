@@ -1,0 +1,59 @@
+<div class="account-card__main">
+  <button
+    type="button"
+    class="account-card__name"
+    [attr.aria-pressed]="chosen()"
+    (click)="choose.emit()"
+  >
+    {{ accountLabel(account()) }}
+  </button>
+  @if (account().iban) {
+    <span class="account-card__iban">{{ account().iban }}</span>
+  }
+</div>
+<select
+  class="account-card__type"
+  [attr.aria-label]="i18n.t('accounts.type.label', { account: accountLabel(account()) })"
+  [disabled]="saving()"
+  (change)="changeType($event)"
+>
+  <option [value]="unset" [selected]="account().type === null">
+    {{ i18n.t('accounts.type.unset') }}
+  </option>
+  @for (type of accountTypes; track type) {
+    <option [value]="type" [selected]="account().type === type">
+      {{ i18n.t(typeLabelKeys[type]) }}
+    </option>
+  }
+</select>
+<div class="account-card__balance">
+  @let balance = account().balance;
+  @if (balance !== null) {
+    <span
+      class="account-card__amount"
+      [class.account-card__amount--negative]="balance < 0"
+      [class.account-card__amount--positive]="balance > 0"
+    >
+      <span class="account-card__amount-signed">{{ balance | number: '1.2-2' : locale() }}</span>
+      <span class="account-card__amount-paren">{{
+        (balance < 0 ? -balance : balance) | number: '1.2-2' : locale()
+      }}</span>
+      {{ account().currency }}
+    </span>
+  } @else {
+    <span class="account-card__amount account-card__amount--unknown">—</span>
+  }
+  @if (account().balance_date) {
+    <span class="account-card__date">{{
+      i18n.t('accounts.balanceDate', {
+        date: (account().balance_date | date: 'mediumDate' : undefined : locale()) ?? '',
+      })
+    }}</span>
+  }
+</div>
+@if (failure(); as failed) {
+  <p class="account-card__error" role="alert">
+    {{ i18n.t(failed.key) }}
+    <app-trace-id [traceId]="failed.traceId" />
+  </p>
+}

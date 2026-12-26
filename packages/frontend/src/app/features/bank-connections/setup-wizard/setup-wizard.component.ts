@@ -57,7 +57,7 @@ import {
   type BankConnectionFailure,
 } from '../bank-connection-errors';
 import { INTERVALS, INTERVAL_LABEL_KEYS } from '../sync-intervals';
-import { TanChallengeComponent } from '../tan-dialog/tan-challenge.component';
+import { TanChallengeComponent } from '../tan-card/tan-challenge.component';
 
 /** The `ariaLabelledBy` target of the dialog. */
 export const SETUP_WIZARD_TITLE_ID = 'setup-wizard-title';

@@ -1,0 +1,42 @@
+@for (prompt of syncs.prompts(); track prompt.key) {
+  <section
+    class="app-dialog tan-card"
+    [hidden]="prompt !== syncs.current()"
+    [attr.data-prompt]="prompt.key"
+    [attr.aria-labelledby]="'tan-card-title-' + prompt.key"
+  >
+    <header class="app-dialog__header tan-card__header">
+      <div class="tan-card__heading">
+        <h2
+          class="app-dialog__title tan-card__title"
+          tabindex="-1"
+          [id]="'tan-card-title-' + prompt.key"
+        >
+          {{ i18n.t('bankConnections.tanDialog.title') }}
+        </h2>
+        <span class="tan-card__subtitle">{{
+          i18n.t('bankConnections.tanDialog.subtitle', {
+            bank: prompt.connection.bank_name,
+            login: prompt.connection.login_name,
+          })
+        }}</span>
+      </div>
+      <button type="button" class="app-dialog__close" (click)="close(prompt)">
+        {{ i18n.t('bankConnections.close') }}
+      </button>
+    </header>
+    <app-sync-prompt [prompt]="prompt" (finished)="close(prompt)" />
+    @if (waiting(prompt); as others) {
+      @if (others.length > 0) {
+        <footer class="tan-card__waiting">
+          <span>{{ i18n.t('bankConnections.tanDialog.waitingToo') }}</span>
+          @for (other of others; track other.key) {
+            <button type="button" class="app-dialog__button" (click)="syncs.show(other.key)">
+              {{ other.connection.bank_name }}
+            </button>
+          }
+        </footer>
+      }
+    }
+  </section>
+}

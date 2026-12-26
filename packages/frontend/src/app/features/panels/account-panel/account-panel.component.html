@@ -1,0 +1,34 @@
+@if (selection.account(); as account) {
+  <div class="account-panel">
+    <div>
+      <p class="account-panel__balance">
+        @if (account.balance !== null) {
+          {{ account.balance | number: '1.2-2' : locale() }} {{ account.currency }}
+        } @else {
+          —
+        }
+      </p>
+      <p class="account-panel__name">{{ accountLabel(account) }}</p>
+    </div>
+    <dl class="account-panel__facts">
+      @if (account.balance_date) {
+        <dt>{{ i18n.t('accountPanel.balanceDate') }}</dt>
+        <dd>{{ account.balance_date | date: 'mediumDate' : undefined : locale() }}</dd>
+      }
+      <dt>{{ i18n.t('accountPanel.holder') }}</dt>
+      <dd>{{ account.holder_name }}</dd>
+      <dt>{{ i18n.t('accountPanel.iban') }}</dt>
+      <dd>{{ account.iban ?? '—' }}</dd>
+      <dt>{{ i18n.t('accountPanel.bic') }}</dt>
+      <dd>{{ account.bic ?? '—' }}</dd>
+      <dt>{{ i18n.t('accountPanel.number') }}</dt>
+      <dd>{{ account.account_number }}</dd>
+      @if (account.category) {
+        <dt>{{ i18n.t('accountPanel.category') }}</dt>
+        <dd>{{ account.category }}</dd>
+      }
+    </dl>
+  </div>
+} @else {
+  <p class="account-panel__empty">{{ i18n.t('accountPanel.empty') }}</p>
+}

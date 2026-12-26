@@ -308,8 +308,8 @@ Root services in `core/finance/` hold what every page works on:
   preset and follows the chosen preset, also when that is changed in the settings; a typed or stepped
   range belongs to no preset. Accounts, category and search apply to the transactions only. The category
   is an id, which includes its subcategories, `'none'` for transactions without one, or `null`.
-- **`SelectionStore`** holds the active transaction (the one a panel shows) and the ticked ones. They
-  are apart: a click activates a row, its checkbox ticks it.
+- **`SelectionStore`** holds the chosen account, bank connection and transaction (the ones panels show)
+  and the ticked transactions. The active and the ticked transactions are apart: a click activates a row, its checkbox ticks it.
 
 `category-sums.ts` (sums per category, subcategories included) and `history.ts` (income and expenses per
 month) are pure functions the panels share.
@@ -344,7 +344,9 @@ default, ties broken by id ascending. Columns start with value date, amount, bal
 context menu (`TransactionMenu`) offers View, Edit, Assign and Create category; Edit and Assign show the
 transaction panel with the focus on the comment or the category.
 
-**Panels** (`features/panels/`), made to be used by other views too:
+**Panels** (`features/panels/`), shared with the other views. The history and the list of recent
+transactions take their accounts and category from `PANEL_SCOPE`: the shared filters, unless the view
+provides another scope. The panels of this page:
 
 - **Accounts** and **Categories** set the shared filters. The accounts panel shows balances and a total
   per currency, of the ticked accounts. The categories panel shows the sum of each category in the period
@@ -388,6 +390,29 @@ categories with recursive sums, ordered by `number` then `name`, "Unassigned" la
 as leaves, ordered by booking date descending then id. Categories with `skip_in_reports`, those below
 them and their transactions are left out (`isSkippedInReports()` in `core/utils/category-report-flags.ts`,
 shared with the overview).
+
+### Accounts page
+
+`/:locale/accounts` is a [docked view](#docked-views) (`ACCOUNTS_LAYOUT`). The main panel
+(`AccountsListComponent`) lists the accounts by bank connection, with the account type, "Sync now", and
+the notice of a paused connection. A click chooses an account for the panels around it:
+
+- **Account details** shows the account as stored.
+- **Connection** (`features/panels/connection-panel/`) shows its bank connection: PIN, TAN method and
+  automatic sync, linked accounts, recent syncs, removal. Unsaved settings and links are in
+  `ConnectionEditor`, which the view provides and `DraftGuard` watches. The **PIN is never there**: it
+  lives only in its field, which is thrown away with the connection's form.
+- **Recent transactions** and **History** are about the chosen account, else about all (`accountScope()`).
+
+The wizard that adds a connection stays a dialog.
+
+**Syncs in the frontend.** `BankConnectionsService` holds the connections and polls the runs this client
+follows. `BankSyncs` is on top of it and lives as long as the app: "Sync now", why it failed, and the
+prompts for PIN and TAN. `<app-tan-card>` (placed by `AppComponent`, loaded with the first prompt)
+shows them as a card in the corner that is not modal and stays when the user moves to another page. A
+followed run that asks for a TAN opens the card once, without taking the focus; closing it does not
+end the run, and the status footer brings it back. Several waiting connections are handled one after the
+other. `BankSyncs` holds no PIN and no TAN.
 
 ### Categories page
 
@@ -523,7 +548,7 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   by the session after the bank's delay, and an answer makes it ask at once.
 - `bank-connections/setup-service.ts` — the add-connection wizard: one setup per user, in memory,
   which expires 15 minutes after the user's last activity. `connection-service.ts` serves the
-  settings dialog (TAN methods and accounts from the stored BPD/UPD, PIN, links).
+  connection panel (TAN methods and accounts from the stored BPD/UPD, PIN, links).
 - `bank-connections/sync-service.ts` — one run per connection at a time (`busy` otherwise). Each
   linked account is fetched from its newest booked transaction's date minus 10 days (without a
   booked transaction: all the bank has) and stored through `statement-merge.ts` in one
@@ -546,7 +571,7 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
 - **Bank directory** — `banks/bundesbank-banks.json` is generated from the Bundesbank BLZ file by
   `scripts/generate-bank-directory.mts` (head offices only); `banks/known-servers.ts` holds the
   hand-maintained FinTS URLs. `banks/bank-directory.ts` serves `GET /api/banks`.
-- **Single-process limits** — open TAN dialogs and running setups live in memory of one process;
+- **Single-process limits** — open TAN challenges and running setups live in memory of one process;
   a restart loses them.
 
 ## View frame
@@ -564,7 +589,8 @@ Every page has the same frame:
   exactly a month, quarter or year is called by its name.
 - **`<app-status-footer>`** (`features/status-footer/`, placed by `AppComponent`): number of
   transactions, income and expenses (without categories skipped in reports), and the bank
-  connection that needs the user most (`bankStatus()`), linking to the accounts page. It counts the
+  connection that needs the user most (`bankStatus()`): it opens the TAN card when a TAN is needed
+  and leads to the accounts page otherwise. It counts the
   shared period's transactions unless the open page narrows them down further (`ShownTransactions`,
   used by the transactions page). Column filters of a table are not counted. It asks for the bank
   connections whenever a page opens, because automatic syncs run on the server. Demo data shows its
@@ -574,7 +600,8 @@ Every page has the same frame:
 
 `shared/docking/` lets a view arrange panels around a fixed main panel: dock, tab, split, float,
 maximise, hide a side. It wraps `dockview-angular` ([ADR 0005](adr/0005-dockable-desktop-layout-with-dockview.md));
-no code outside this folder touches dockview. The transactions page uses it.
+no code outside this folder touches dockview. The overview, the accounts and
+the transactions page use it.
 
 - **A view describes itself** with a `DockingLayout` (storage key, main panel, side panels with id,
   title key, component, side and size), passes it to `provideDocking(layout)` in its `providers`, and
@@ -752,13 +779,14 @@ object per line to stdout through one pino logger, created in `server.ts` from t
   viewport-high; each page scrolls its own `.view-body`.
   Navigation: Overview, Accounts, Transactions, Categories, Settings.
 - **Overview** (`features/overview/`, route `/:locale/overview`) is the landing page (the empty
-  path and the fallback redirect there). It reads the shared `FinanceStore` and
-  `FilterStore` and computes everything client-side in
-  pure helpers (`overview-aggregations.ts`): total balance per currency (accounts without a balance
-  are left out and counted), account cards, income and expenses of the shared period and its
-  top five expense categories (by `booking_date`; category assignment via `assignCategories()`; categories
-  skipped in reports are left out, uncategorised transactions count), and the ten most recent transactions of
-  the period. Amounts are shown signed. No backend route or contract was added for it.
+  path and the fallback redirect there), a docked view (`OVERVIEW_LAYOUT`) about all accounts, whatever
+  is filtered on the transactions page. Its main panel (`CockpitComponent`) shows the total balance per
+  currency (accounts without a balance are left out and counted), income and expenses of the shared period
+  and its top five expense categories (by `booking_date`; category assignment via
+  `assignCategories()`; categories skipped in reports are left out, uncategorised transactions count),
+  computed client-side by the pure helpers in `overview-aggregations.ts`. Around it: the accounts with
+  their balances, each leading to its details, the 50 most recent transactions of the period, each opening
+  in the transactions page, and the history.
 - **Themes and fonts.** Six identities; `malva` is the fallback when nothing is stored (see
   `theme-resolution.ts` and its copy in `index.html`). Fonts are self-hosted from `@fontsource`
   packages (latin and latin-ext subsets, weights 400–700) imported in `styles.scss`; the app makes

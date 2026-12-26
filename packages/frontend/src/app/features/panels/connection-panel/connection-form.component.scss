@@ -1,6 +1,18 @@
-// The sheet, header and body come from the shared dialog styles (`styles/_dialog.scss`).
+:host {
+  // The form's controls are those of the dialogs (`styles/_dialog.scss`), which set these tokens.
+  --app-dialog-control-bg: var(--surface-card);
+  --app-dialog-control-border-color: var(--text-muted);
+  --app-dialog-control-radius: var(--radius-base);
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem;
+}
 
 .connection-settings {
+  gap: 1.25rem;
+
   --connection-settings-muted-color: var(--text-muted);
   --connection-settings-section-border-color: var(--surface-border);
   --connection-settings-danger-color: var(--color-danger);
@@ -12,6 +24,17 @@
   flex-direction: column;
   gap: 0.25rem;
   min-width: 0;
+}
+
+.connection-settings__bank {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }
 
 .connection-settings__subtitle {
@@ -137,4 +160,13 @@
 .connection-settings__remove {
   --app-dialog-button-color: var(--connection-settings-danger-color);
   --app-dialog-button-border-color: var(--connection-settings-danger-color);
+}
+
+// A panel is narrower than a dialog: the PIN's buttons go below its text.
+.connection-settings .app-dialog__current {
+  flex-wrap: wrap;
+}
+
+.connection-settings .app-dialog__current-label {
+  flex-basis: 100%;
 }

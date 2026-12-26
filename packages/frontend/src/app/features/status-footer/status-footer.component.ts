@@ -21,12 +21,13 @@ import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { BankConnectionsService } from '../bank-connections/bank-connections.service';
+import { BankSyncs } from '../bank-connections/bank-syncs.service';
 import { periodIncomeAndExpenses, type PeriodSummary } from '../overview/overview-aggregations';
 import { bankStatus, type BankStatus } from './bank-status';
 
 /**
  * The status line below every page: how many transactions are shown, their income and expenses, and
- * whether the bank connections need the user. Hidden until the user's database is set up.
+ * whether the bank connections need the user; a TAN can be entered from here. Hidden until the user's database is set up.
  */
 @Component({
   selector: 'app-status-footer',
@@ -44,6 +45,7 @@ export class StatusFooterComponent {
   private readonly shown = inject(ShownTransactions);
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly router = inject(Router);
+  protected readonly syncs = inject(BankSyncs);
 
   protected readonly configured = computed<boolean>(() => this.me.me()?.database === 'configured');
 
@@ -78,7 +80,9 @@ export class StatusFooterComponent {
     const status: BankStatus | null = this.bank();
     if (status === null) return '';
     const key: TranslationKey = `statusFooter.bank.${status.kind}`;
-    return status.bank === null ? this.i18n.t(key) : this.i18n.t(key, { bank: status.bank });
+    return status.bank === null
+      ? this.i18n.t(key)
+      : this.i18n.t(key, { bank: status.bank.bank_name });
   });
 
   constructor() {

@@ -120,7 +120,8 @@ Each phase ends with a working app, all gates green, and is pushed to `main` on 
 half-docked view is visible in between: a view switches over in one phase.
 
 Before phase A: `20261219-bank-connections-implementing.md` is still open, because the live test with
-the second bank is missing. Phase F moves exactly that UI, so the test should be done before phase F.
+the second bank is missing. Phase F moves exactly that UI, so the test should be done before phase F. (2026-12-26: the user
+chose to do it later.)
 
 ### Phase A — Spike: dockview 8.11 in Malva
 
@@ -268,9 +269,9 @@ Notes:
 
 ### Phase F — Overview and accounts
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-26 20:25
+- **Ended:** 2026-12-26 20:37
 
 - Overview: cockpit, accounts, recent transactions, history.
 - Accounts: grouped main panel; account details; connection panel from `ConnectionSettingsComponent`
@@ -278,6 +279,23 @@ Notes:
 - TAN card in the shell, driven by `BankConnectionsService`: opens once per run from any view, closes
   with the run, lists several waiting connections one after the other. PIN, TAN and photoTAN rules
   stay as they are; no new route, nothing stored, nothing logged.
+
+Notes:
+
+- The user decided to start before the live test with the second bank, which comes later. The backend and
+  the API are unchanged.
+- The overview's accounts panel has no checkboxes: they would change the history but not the figures in
+  the middle. An account leads to its details instead.
+- In the accounts view, recent transactions and history are about the chosen account.
+- Interval and TAN method keep their Save button (the mockup saves at once), because a save compares with
+  the values the edit started from.
+- The connection's "⋮" menu became the "Connection" button; removal is at the end of that panel.
+- The footer opens the TAN card, also for a paused connection: that starts a sync, which asks for the TAN.
+- Closing the card does not end the run. The PIN and TAN fields exist only in the card.
+- Checked in the browser with demo data and an invented bank in front of it (photoTAN, app approval,
+  expired TAN, rejected PIN, two waiting connections): changing the page with an open card, unsaved
+  settings, PIN, removal, keyboard focus, narrow window, themes with measured contrast.
+- Not checked: a real bank, the wizard's end to end run, touch, and a screen reader.
 
 ### Phase G — Categories view
 

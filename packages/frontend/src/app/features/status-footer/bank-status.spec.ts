@@ -12,10 +12,8 @@ describe('bankStatus', () => {
   it('speaks of all connections only when every one is fine', () => {
     const fine = bankConnection({ id: 1, last_sync_status: 'ok' });
     expect(bankStatus([fine], NO_RUNS)).toEqual({ kind: 'ok', bank: null });
-    expect(bankStatus([fine, bankConnection({ id: 2, bank_name: 'Neue Bank' })], NO_RUNS)).toEqual({
-      kind: 'never',
-      bank: 'Neue Bank',
-    });
+    const fresh = bankConnection({ id: 2, bank_name: 'Neue Bank' });
+    expect(bankStatus([fine, fresh], NO_RUNS)).toEqual({ kind: 'never', bank: fresh });
   });
 
   it.each([
@@ -33,12 +31,12 @@ describe('bankStatus', () => {
     const running = bankConnection({ id: 2, bank_name: 'B', last_sync_status: 'ok' });
     expect(bankStatus([failed, running], new Map([[2, syncState()]]))).toEqual({
       kind: 'syncing',
-      bank: 'B',
+      bank: running,
     });
     const challenge = { kind: 'decoupled', message: null, image: null } as const;
     expect(bankStatus([failed, running], new Map([[2, syncState({ challenge })]]))).toEqual({
       kind: 'tan',
-      bank: 'B',
+      bank: running,
     });
   });
 });

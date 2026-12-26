@@ -1,106 +1,31 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { AccountRow } from '@malva/shared/contracts/accounts';
-import type { TransactionRow } from '@malva/shared/contracts/transactions';
-import { FilterStore } from '../../core/finance/filter.store';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FinanceStore } from '../../core/finance/finance.store';
-import { LocaleService } from '../../core/services/locale.service';
-import { TranslationService } from '../../core/services/translation.service';
-import { accountLabel } from '../../core/utils/account-label';
-import {
-  periodIncomeAndExpenses,
-  recentTransactions,
-  topExpenseCategories,
-  totalBalancesByCurrency,
-  type CurrencyBalance,
-  type ExpenseEntry,
-  type PeriodSummary,
-} from './overview-aggregations';
 import { PeriodPickerComponent } from '../../shared/components/period-picker/period-picker.component';
 import { ViewToolbarComponent } from '../../shared/components/view-toolbar/view-toolbar.component';
-import { TraceIdComponent } from '../../shared/components/trace-id/trace-id.component';
+import { DockingHostComponent } from '../../shared/docking/docking-host/docking-host.component';
+import { provideDocking } from '../../shared/docking/docking.controller';
+import { PanelsMenuComponent } from '../../shared/docking/panels-menu/panels-menu.component';
+import { PANEL_SCOPE, type PanelScope } from '../panels/panel-scope';
+import { OVERVIEW_LAYOUT } from './overview.layout';
 
+/** The overview is always about all accounts, whatever is filtered in the transactions view. */
+const EVERYTHING: PanelScope = {
+  excludedAccountIds: signal<ReadonlySet<number>>(new Set<number>()),
+  category: signal<number | 'none' | null>(null),
+  label: signal<string | null>(null),
+};
+
+/** The landing page: the figures of the period, with accounts, transactions and history around. */
 @Component({
   selector: 'app-overview',
   templateUrl: './overview.component.html',
   styleUrl: './overview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, PeriodPickerComponent, RouterLink, TraceIdComponent, ViewToolbarComponent],
+  providers: [provideDocking(OVERVIEW_LAYOUT), { provide: PANEL_SCOPE, useValue: EVERYTHING }],
+  imports: [DockingHostComponent, PanelsMenuComponent, PeriodPickerComponent, ViewToolbarComponent],
 })
 export class OverviewComponent {
-  protected readonly i18n = inject(TranslationService);
-  protected readonly locale = inject(LocaleService).locale;
-  private readonly finance = inject(FinanceStore);
-  private readonly filter = inject(FilterStore);
-
-  protected readonly accountLabel: typeof accountLabel = accountLabel;
-  protected readonly accounts = this.finance.accounts;
-  protected readonly error = this.finance.error;
-  protected readonly loading = computed<boolean>(
-    () => this.finance.loading() || !this.filter.periodReady(),
-  );
-
-  protected readonly balancesByCurrency = computed<CurrencyBalance[]>(() =>
-    totalBalancesByCurrency(this.accounts()),
-  );
-
-  protected readonly excludedAccountsCount = computed<number>(
-    () => this.accounts().filter((account: AccountRow): boolean => account.balance === null).length,
-  );
-
-  protected readonly periodSummary = computed<PeriodSummary>(() =>
-    periodIncomeAndExpenses(this.finance.transactions(), {
-      assignment: this.finance.categoryAssignment(),
-      categoriesById: this.finance.categoriesById(),
-      range: this.filter.range(),
-    }),
-  );
-
-  protected readonly topCategories = computed<ExpenseEntry[]>(() =>
-    topExpenseCategories(this.finance.transactions(), this.finance.categoryAssignment(), {
-      range: this.filter.range(),
-      topN: 5,
-      categoriesById: this.finance.categoriesById(),
-    }),
-  );
-
-  protected readonly recentRows = computed<readonly TransactionRow[]>(() =>
-    recentTransactions(this.finance.transactions(), { range: this.filter.range(), count: 10 }),
-  );
-
-  protected categoryNameFor(item: ExpenseEntry): string {
-    if ('uncategorised' in item) return this.i18n.t('overview.uncategorised');
-    const path: string | undefined = this.finance.categoryPathsById().get(item.category.id);
-    return path ?? item.category.name;
-  }
-
-  protected counterpartyOrPurpose(transaction: TransactionRow): string {
-    const name: string = (transaction.counterparty_name ?? '').trim();
-    if (name !== '') return name;
-    const purpose: string = (transaction.purpose ?? '').trim();
-    return purpose !== '' ? purpose : '—';
-  }
-
-  protected excludedAccountsKey(): string {
-    return this.excludedAccountsCount() === 1
-      ? 'overview.excludedAccountsOne'
-      : 'overview.excludedAccountsMany';
-  }
-
-  protected isNegative(amount: number): boolean {
-    return amount < 0;
-  }
-
-  protected isPositive(amount: number): boolean {
-    return amount > 0;
-  }
-
-  protected magnitude(amount: number): number {
-    return Math.abs(amount);
-  }
-
   constructor() {
-    this.finance.refresh();
+    inject(FinanceStore).refresh();
   }
 }

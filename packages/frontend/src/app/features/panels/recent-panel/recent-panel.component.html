@@ -1,0 +1,36 @@
+@if (ready()) {
+  <div class="recent-panel">
+    <p class="recent-panel__head">
+      @if (scope.label(); as label) {
+        <span class="recent-panel__scope">{{ label }}</span>
+      }
+      <a
+        class="recent-panel__all"
+        [routerLink]="['/', locale(), 'transactions']"
+        (click)="showAll()"
+        >{{ i18n.t('overview.viewAll') }}</a
+      >
+    </p>
+    @if (rows().length === 0) {
+      <p class="recent-panel__empty">{{ i18n.t('overview.noTransactions') }}</p>
+    } @else {
+      <ul class="recent-panel__list">
+        @for (row of rows(); track row.id) {
+          <li>
+            <a
+              class="recent-panel__item"
+              [routerLink]="['/', locale(), 'transactions']"
+              (click)="select(row)"
+            >
+              <span class="recent-panel__date">{{ row.booking_date }}</span>
+              <span class="recent-panel__name">{{ name(row) }}</span>
+              <span class="recent-panel__amount">{{
+                row.amount | number: '1.2-2' : locale()
+              }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+}

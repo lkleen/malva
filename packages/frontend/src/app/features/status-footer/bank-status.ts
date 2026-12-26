@@ -11,7 +11,7 @@ export type BankStatusKind =
 export interface BankStatus {
   readonly kind: BankStatusKind;
   /** The bank the status is about; `null` when it is about all of them. */
-  readonly bank: string | null;
+  readonly bank: BankConnection | null;
 }
 
 const PAUSED: Readonly<Record<BankConnectionPauseReason, 'tan' | 'pin'>> = {
@@ -41,7 +41,7 @@ export function bankStatus(
   if (connections.length === 0) return { kind: 'none', bank: null };
   const all: readonly BankStatus[] = connections.map((connection: BankConnection): BankStatus => ({
     kind: statusOf(connection, states.get(connection.id)),
-    bank: connection.bank_name,
+    bank: connection,
   }));
   const worst: BankStatus = all.reduce((a: BankStatus, b: BankStatus): BankStatus =>
     URGENCY.indexOf(b.kind) < URGENCY.indexOf(a.kind) ? b : a,

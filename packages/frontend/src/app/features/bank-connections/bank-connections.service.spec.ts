@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { FinanceStore } from '../../core/finance/finance.store';
+import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-response';
 import { BankConnectionsService, SYNC_POLL_MS } from './bank-connections.service';
 import { bankConnection, syncState } from './bank-connections.fixture';
 
@@ -145,5 +146,28 @@ describe('BankConnectionsService', () => {
     expect(service.syncStates().has(1)).toBe(false);
     httpMock.expectOne('/api/bank-connections').flush([]);
     expect(ended).toEqual([1]);
+  });
+
+  it('does not let an older answer replace a saved connection', () => {
+    service.reload();
+    httpMock.expectOne('/api/bank-connections').flush([bankConnection({ id: 3 })]);
+    service.reload();
+    service.store(bankConnection({ id: 3, sync_interval: 'weekly' }));
+    httpMock
+      .expectOne('/api/bank-connections')
+      .flush([bankConnection({ id: 3, sync_interval: 'daily' })]);
+    expect(service.connection(3).sync_interval).toBe('weekly');
+  });
+
+  it('keeps the list and says why when a reload fails', () => {
+    service.reload();
+    httpMock.expectOne('/api/bank-connections').flush([bankConnection({ id: 3 })]);
+    service.reload();
+    httpMock.expectOne('/api/bank-connections').flush('boom', serverError(TRACE_ID_A));
+    expect(service.connections()?.length).toBe(1);
+    expect(service.refreshError()?.traceId).toBe(TRACE_ID_A);
+    service.reload();
+    httpMock.expectOne('/api/bank-connections').flush([]);
+    expect(service.refreshError()).toBeNull();
   });
 });

@@ -1,0 +1,146 @@
+<div class="accounts">
+  @if (error(); as failure) {
+    <p class="status-text status-text--error" role="alert">
+      {{ i18n.t('accounts.error') }}
+      <app-trace-id [traceId]="failure.traceId" />
+    </p>
+  } @else if (loading()) {
+    <p class="status-text">{{ i18n.t('accounts.loading') }}</p>
+  } @else {
+    @if (staleError(); as stale) {
+      <p class="status-text status-text--error" role="alert">
+        {{ i18n.t('accounts.connections.stale') }}
+        <app-trace-id [traceId]="stale.traceId" />
+      </p>
+    }
+    @if (groups().length === 0) {
+      <p class="status-text">{{ i18n.t('accounts.empty') }}</p>
+    }
+    @for (group of groups(); track group.connection?.id ?? 'other'; let index = $index) {
+      <section
+        class="account-group"
+        [attr.aria-labelledby]="hasHeaders() ? 'account-group-' + index : null"
+      >
+        @if (hasHeaders()) {
+          <header class="account-group__header">
+            @if (group.connection; as connection) {
+              <div class="account-group__heading">
+                <h2 class="account-group__title" [id]="'account-group-' + index">
+                  {{ connection.bank_name }}
+                </h2>
+                @if (isSyncing(connection)) {
+                  <span class="account-group__chip account-group__chip--syncing">{{
+                    i18n.t('accounts.connections.status.syncing')
+                  }}</span>
+                } @else if (connection.paused_reason) {
+                  <span class="account-group__chip account-group__chip--paused">{{
+                    i18n.t('accounts.connections.status.paused')
+                  }}</span>
+                } @else if (connection.last_sync_status === 'ok') {
+                  <span class="account-group__chip account-group__chip--ok">{{
+                    i18n.t('accounts.connections.status.ok')
+                  }}</span>
+                } @else if (connection.last_sync_status === 'failed') {
+                  <span class="account-group__chip account-group__chip--failed">{{
+                    i18n.t('accounts.connections.status.failed')
+                  }}</span>
+                }
+                <div class="account-group__actions">
+                  <button
+                    type="button"
+                    class="toolbar-control"
+                    [disabled]="isSyncing(connection)"
+                    (click)="syncs.syncNow(connection)"
+                  >
+                    {{ i18n.t('accounts.connections.syncNow') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="toolbar-control"
+                    [attr.aria-label]="
+                      i18n.t('accounts.connections.showConnection', { bank: connection.bank_name })
+                    "
+                    (click)="editor.open(connection.id, 'title')"
+                  >
+                    {{ i18n.t('connectionPanel.title') }}
+                  </button>
+                </div>
+              </div>
+              <p class="account-group__meta">
+                @if (connection.last_sync_at; as syncedAt) {
+                  {{
+                    i18n.t('accounts.connections.meta', {
+                      login: connection.login_name,
+                      date: (syncedAt | date: 'medium' : undefined : locale()) ?? '',
+                      interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
+                    })
+                  }}
+                } @else {
+                  {{
+                    i18n.t('accounts.connections.metaNever', {
+                      login: connection.login_name,
+                      interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
+                    })
+                  }}
+                }
+              </p>
+              @if (syncs.failures().get(connection.id); as failure) {
+                <p class="status-text status-text--error" role="alert">
+                  {{ i18n.t(failure.key) }}<app-trace-id [traceId]="failure.traceId" />
+                </p>
+              }
+              @if (connection.paused_reason; as reason) {
+                <div class="account-group__notice">
+                  <div class="account-group__notice-text">
+                    <strong class="account-group__notice-title">{{
+                      i18n.t(pauseLabelKeys[reason])
+                    }}</strong>
+                    <span>{{ i18n.t('accounts.connections.paused.explanation') }}</span>
+                  </div>
+                  @if (reason === 'pin-rejected') {
+                    <button
+                      type="button"
+                      class="toolbar-control"
+                      (click)="editor.open(connection.id, 'pin')"
+                    >
+                      {{ i18n.t('accounts.connections.paused.changePin') }}
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="toolbar-control"
+                      [disabled]="isSyncing(connection)"
+                      (click)="syncs.enterTan(connection)"
+                    >
+                      {{ i18n.t('accounts.connections.paused.enterTan') }}
+                    </button>
+                  }
+                </div>
+              }
+            } @else {
+              <h2 class="account-group__title" [id]="'account-group-' + index">
+                {{ i18n.t('accounts.connections.other.title') }}
+              </h2>
+              <p class="account-group__meta">
+                {{ i18n.t('accounts.connections.other.subtitle') }}
+              </p>
+            }
+          </header>
+        }
+        @if (group.accounts.length > 0) {
+          <div class="account-list" role="list">
+            @for (account of group.accounts; track account.id) {
+              <app-account-row
+                [account]="account"
+                [chosen]="account.id === selection.accountId()"
+                (choose)="choose(account)"
+              />
+            }
+          </div>
+        } @else {
+          <p class="account-group__meta">{{ i18n.t('accounts.connections.noAccounts') }}</p>
+        }
+      </section>
+    }
+  }
+</div>

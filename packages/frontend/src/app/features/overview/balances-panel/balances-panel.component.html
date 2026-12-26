@@ -1,0 +1,25 @@
+@if (finance.accounts().length > 0) {
+  <ul class="balances-panel">
+    @for (account of finance.accounts(); track account.id) {
+      <li>
+        <a
+          class="balances-panel__item"
+          [routerLink]="['/', locale(), 'accounts']"
+          [title]="account.iban ?? account.account_number"
+          (click)="select(account)"
+        >
+          <span class="balances-panel__name">{{ accountLabel(account) }}</span>
+          <span class="balances-panel__balance">
+            @if (account.balance !== null) {
+              {{ account.balance | number: '1.2-2' : locale() }} {{ account.currency }}
+            } @else {
+              —
+            }
+          </span>
+        </a>
+      </li>
+    }
+  </ul>
+} @else if (!finance.loading()) {
+  <p class="balances-panel__empty">{{ i18n.t('overview.noAccounts') }}</p>
+}

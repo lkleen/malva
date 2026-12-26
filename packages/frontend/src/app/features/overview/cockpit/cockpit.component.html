@@ -1,0 +1,66 @@
+@if (loading()) {
+  <p class="cockpit__status">{{ i18n.t('overview.loading') }}</p>
+} @else if (error(); as failure) {
+  <p class="cockpit__status cockpit__status--error" role="alert">
+    {{ i18n.t('overview.error') }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+} @else {
+  <div class="cockpit">
+    <section>
+      <h2 class="cockpit__label">{{ i18n.t('overview.totalBalance') }}</h2>
+      @for (balance of balances(); track balance.currency) {
+        <p class="cockpit__total">
+          {{ balance.total | number: '1.2-2' : locale() }} {{ balance.currency }}
+        </p>
+      } @empty {
+        <p class="cockpit__note">{{ i18n.t('overview.noBalances') }}</p>
+      }
+      @if (balances().length > 0 && withoutBalance() > 0) {
+        <p class="cockpit__note">
+          {{
+            withoutBalance() === 1
+              ? i18n.t('overview.excludedAccountsOne')
+              : i18n.t('overview.excludedAccountsMany', { count: withoutBalance() })
+          }}
+        </p>
+      }
+    </section>
+
+    <div class="cockpit__figures">
+      <section>
+        <h2 class="cockpit__label">{{ i18n.t('overview.income') }}, {{ period() }}</h2>
+        <p class="cockpit__figure cockpit__figure--income">
+          {{ summary().income | number: '1.2-2' : locale() }}
+        </p>
+      </section>
+      <section>
+        <h2 class="cockpit__label">{{ i18n.t('overview.expenses') }}, {{ period() }}</h2>
+        <p class="cockpit__figure cockpit__figure--expenses">
+          {{ summary().expenses | number: '1.2-2' : locale() }}
+        </p>
+      </section>
+    </div>
+
+    <section>
+      <h2 class="cockpit__heading">{{ i18n.t('overview.topCategories') }}</h2>
+      @if (topCategories().length === 0) {
+        <p class="cockpit__note">{{ i18n.t('overview.noExpenses') }}</p>
+      } @else {
+        <ol class="cockpit__top">
+          @for (category of topCategories(); track $index) {
+            <li class="cockpit__category">
+              <span class="cockpit__name">{{ category.name }}</span>
+              <span class="cockpit__track" aria-hidden="true">
+                <span class="cockpit__bar" [style.inline-size.%]="category.share"></span>
+              </span>
+              <span class="cockpit__amount">{{
+                category.amount | number: '1.2-2' : locale()
+              }}</span>
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  </div>
+}

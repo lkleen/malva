@@ -1,6 +1,9 @@
 @if (current(); as shown) {
   <div class="history-panel">
     <p class="history-panel__figures">
+      @if (scope.label(); as label) {
+        <span class="history-panel__scope">{{ label }}</span>
+      }
       <strong class="history-panel__name">{{ shown.name }}</strong>
       <span class="history-panel__figure">
         <span class="history-panel__key history-panel__key--income" aria-hidden="true"></span>

@@ -4,4 +4,7 @@
   </main>
   <app-status-footer />
 </app-shell>
+@defer (when syncs.prompts().length > 0) {
+  <app-tan-card />
+}
 <app-failure-notice />

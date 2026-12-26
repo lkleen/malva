@@ -1,0 +1,130 @@
+:host {
+  display: block;
+  block-size: 100%;
+  overflow: auto;
+  container-type: inline-size;
+}
+
+.cockpit {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  max-inline-size: 48rem;
+  margin-inline: auto;
+  padding: 1.5rem 1.25rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.cockpit__label {
+  margin: 0 0 0.125rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.cockpit__total {
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.cockpit__figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 3rem;
+}
+
+.cockpit__figure {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+
+  &--income {
+    color: var(--color-positive, var(--text-color));
+  }
+
+  &--expenses {
+    color: var(--color-danger);
+  }
+}
+
+.cockpit__heading {
+  margin: 0 0 0.75rem;
+  font-size: var(--text-lg);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-letter-spacing);
+}
+
+.cockpit__top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+// Narrow: name and amount above the bar.
+.cockpit__category {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+
+  @container (min-width: 32rem) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 6rem;
+  }
+}
+
+.cockpit__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cockpit__track {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  block-size: 0.5rem;
+
+  @container (min-width: 32rem) {
+    grid-row: auto;
+    grid-column: auto;
+  }
+}
+
+.cockpit__bar {
+  --cockpit-bar-color: var(--chart-expenses);
+
+  display: block;
+  min-inline-size: 2px;
+  block-size: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--cockpit-bar-color);
+}
+
+.cockpit__amount {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.cockpit__note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.cockpit__status {
+  margin: 0;
+  padding: 2rem;
+  color: var(--text-muted);
+  text-align: center;
+
+  &--error {
+    color: var(--color-danger);
+  }
+}

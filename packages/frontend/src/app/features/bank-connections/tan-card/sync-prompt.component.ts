@@ -1,16 +1,17 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  type OnInit,
   computed,
   effect,
   inject,
+  input,
+  output,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type {
-  BankConnection,
   ConnectionSyncState,
   SyncNowRequest,
   TanAnswerRequest,
@@ -18,65 +19,51 @@ import type {
 } from '@malva/shared/contracts/bank-connections';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
-import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import { bankConnectionFailureOf, type BankConnectionFailure } from '../bank-connection-errors';
 import { BankConnectionsService } from '../bank-connections.service';
+import type { SyncPrompt } from '../bank-syncs.service';
 import { TanChallengeComponent } from './tan-challenge.component';
 
-/** The `ariaLabelledBy` target of the dialog. */
-export const TAN_DIALOG_TITLE_ID = 'tan-dialog-title';
-
-export interface TanDialogData {
-  readonly connection: BankConnection;
-  /**
-   * `true`: start a sync ("Sync now" without a stored PIN, TAN renewal), asking for the PIN first
-   * when none is stored. `false`: follow the run that is going and answer its challenge.
-   */
-  readonly start: boolean;
-}
-
-type TanDialogPhase = 'pin' | 'starting' | 'challenge' | 'waiting' | 'ended';
+type SyncPromptPhase = 'pin' | 'starting' | 'challenge' | 'waiting' | 'ended';
 
 /**
- * Starts or follows a sync of one connection and answers the bank's TAN challenge. Closes by
- * itself when the run ends without a problem; a problem stays on screen until the user closes it.
+ * Starts or follows a sync of one connection and answers the bank's TAN challenge. Asks to be
+ * closed when the run ends without a problem; a problem stays on screen until the user closes it.
  * The PIN lives only in its field and is cleared as soon as it is sent.
  */
 @Component({
-  selector: 'app-tan-dialog',
-  templateUrl: './tan-dialog.component.html',
-  styleUrl: './tan-dialog.component.scss',
+  selector: 'app-sync-prompt',
+  templateUrl: './sync-prompt.component.html',
+  styleUrl: './sync-prompt.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: APP_DIALOG_CLASS },
   imports: [TanChallengeComponent, TraceIdComponent],
 })
-export class TanDialogComponent {
+export class SyncPromptComponent implements OnInit {
   protected readonly i18n = inject(TranslationService);
-  private readonly data: TanDialogData = inject<TanDialogData>(DIALOG_DATA);
-  private readonly dialogRef: DialogRef<void, TanDialogComponent> =
-    inject<DialogRef<void, TanDialogComponent>>(DialogRef);
   private readonly service = inject(BankConnectionsService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly titleId: string = TAN_DIALOG_TITLE_ID;
-  protected readonly pinId: string = 'tan-dialog-pin';
-  protected readonly connection: BankConnection = this.data.connection;
+  readonly prompt = input.required<SyncPrompt>();
+  /** The run ended without a problem, so there is nothing left to do here. */
+  readonly finished = output<void>();
+
+  protected readonly pinId = computed<string>(() => `sync-prompt-pin-${this.prompt().key}`);
 
   protected readonly pin = signal<string>('');
-  protected readonly needsPin = signal<boolean>(this.data.start && !this.data.connection.has_pin);
+  protected readonly needsPin = signal<boolean>(false);
   protected readonly starting = signal<boolean>(false);
   protected readonly answering = signal<boolean>(false);
   /** A run of this connection is known to go (started here, or followed). */
-  private readonly following = signal<boolean>(!this.data.start);
+  private readonly following = signal<boolean>(false);
   protected readonly failure = signal<BankConnectionFailure | null>(null);
 
   private readonly state = computed<ConnectionSyncState | undefined>(() =>
-    this.service.syncStates().get(this.connection.id),
+    this.service.syncStates().get(this.prompt().connection.id),
   );
   protected readonly challenge = computed<TanChallenge | null>(
     () => this.state()?.challenge ?? null,
   );
-  protected readonly phase = computed<TanDialogPhase>(() => {
+  protected readonly phase = computed<SyncPromptPhase>(() => {
     if (this.needsPin()) return 'pin';
     if (this.starting()) return 'starting';
     if (this.challenge() !== null) return 'challenge';
@@ -85,13 +72,19 @@ export class TanDialogComponent {
   });
 
   constructor() {
-    if (this.data.start && this.data.connection.has_pin) this.start({});
     effect((): void => {
       // The followed run ended: nothing left to do here unless a problem is shown.
       if (this.phase() === 'ended' && this.following() && this.failure() === null) {
-        this.dialogRef.close();
+        this.finished.emit();
       }
     });
+  }
+
+  ngOnInit(): void {
+    const { start, connection } = this.prompt();
+    this.following.set(!start);
+    if (start && connection.has_pin) this.start({});
+    else this.needsPin.set(start);
   }
 
   protected onPinInput(event: Event): void {
@@ -114,7 +107,7 @@ export class TanDialogComponent {
     this.answering.set(true);
     this.failure.set(null);
     this.service
-      .answerTan(this.connection.id, request)
+      .answerTan(this.prompt().connection.id, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (): void => this.answering.set(false),
@@ -125,15 +118,11 @@ export class TanDialogComponent {
       });
   }
 
-  protected close(): void {
-    this.dialogRef.close();
-  }
-
   private start(request: SyncNowRequest): void {
     this.starting.set(true);
     this.failure.set(null);
     this.service
-      .startSync(this.connection.id, request)
+      .startSync(this.prompt().connection.id, request)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (): void => {
@@ -144,7 +133,7 @@ export class TanDialogComponent {
           const failure: BankConnectionFailure = bankConnectionFailureOf(cause);
           this.starting.set(false);
           this.failure.set(failure);
-          // `busy`: another run goes; the service follows it, and so does this dialog.
+          // `busy`: another run goes; the service follows it, and so does this prompt.
           if (failure.code === 'busy') this.following.set(true);
           if (failure.code === 'pin-required' || failure.code === 'pin-rejected') {
             this.needsPin.set(true);

@@ -10,6 +10,7 @@ import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { isSkippedInReports } from '../../../core/utils/category-report-flags';
 import { toIsoDate } from '../../../core/utils/date-range';
+import { PANEL_SCOPE } from '../panel-scope';
 
 interface HistoryBar extends HistoryBucket {
   /** `December 2026`, or the year. */
@@ -22,7 +23,7 @@ interface HistoryBar extends HistoryBucket {
 }
 
 /**
- * Income and expenses by month, of the ticked accounts and the chosen category. The months of the
+ * Income and expenses by month, of the accounts and the category in the view's `PANEL_SCOPE`. The months of the
  * period stand out; those before it are there to compare. Categories skipped in reports are left out,
  * unless one is chosen itself.
  */
@@ -38,13 +39,14 @@ export class HistoryPanelComponent {
   protected readonly locale = inject(LocaleService).locale;
   private readonly finance = inject(FinanceStore);
   private readonly filter = inject(FilterStore);
+  protected readonly scope = inject(PANEL_SCOPE);
 
   private readonly transactions = computed<readonly TransactionRow[]>(() => {
     const assignment: ReadonlyMap<number, CategoryRow | null> =
       this.finance.categoryAssignment().byTransactionId;
     if (this.finance.loading()) return [];
-    const excluded: ReadonlySet<number> = this.filter.excludedAccountIds();
-    const chosen: number | 'none' | null = this.filter.category();
+    const excluded: ReadonlySet<number> = this.scope.excludedAccountIds();
+    const chosen: number | 'none' | null = this.scope.category();
     const ids: ReadonlySet<number> | null =
       typeof chosen === 'number' ? withSubcategories(chosen, this.finance.categories()) : null;
     const byId: ReadonlyMap<number, CategoryRow> = this.finance.categoriesById();

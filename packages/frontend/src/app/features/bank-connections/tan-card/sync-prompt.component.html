@@ -1,21 +1,4 @@
-<header class="app-dialog__header">
-  <div class="tan-dialog__heading">
-    <h2 class="app-dialog__title" [id]="titleId">
-      {{ i18n.t('bankConnections.tanDialog.title') }}
-    </h2>
-    <span class="tan-dialog__subtitle">{{
-      i18n.t('bankConnections.tanDialog.subtitle', {
-        bank: connection.bank_name,
-        login: connection.login_name,
-      })
-    }}</span>
-  </div>
-  <button type="button" class="app-dialog__close" (click)="close()">
-    {{ i18n.t('bankConnections.close') }}
-  </button>
-</header>
-
-<div class="app-dialog__body app-form">
+<div class="app-dialog__body app-form sync-prompt">
   @if (failure(); as problem) {
     <p class="app-form__notice app-form__notice--danger" role="alert">
       {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
@@ -26,7 +9,7 @@
       <form class="app-form" (submit)="submitPin($event)">
         <p class="app-dialog__hint">{{ i18n.t('bankConnections.tanDialog.pinHint') }}</p>
         <div class="app-form__field">
-          <label class="app-dialog__label" [for]="pinId">{{
+          <label class="app-dialog__label" [for]="pinId()">{{
             i18n.t('bankConnections.login.pin')
           }}</label>
           <input
@@ -34,12 +17,12 @@
             type="password"
             autocomplete="current-password"
             required
-            [id]="pinId"
+            [id]="pinId()"
             [value]="pin()"
             (input)="onPinInput($event)"
           />
         </div>
-        <div class="tan-dialog__actions">
+        <div class="sync-prompt__actions">
           <button
             type="submit"
             class="app-dialog__button app-dialog__button--primary"

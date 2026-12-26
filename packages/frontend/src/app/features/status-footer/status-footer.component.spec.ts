@@ -8,6 +8,7 @@ import { MeService } from '../../core/services/me.service';
 import { categoryRow } from '../../core/utils/testing/category-row-fixture';
 import { serverError } from '../../core/utils/testing/traced-response';
 import { bankConnection } from '../bank-connections/bank-connections.fixture';
+import { BankSyncs } from '../bank-connections/bank-syncs.service';
 import {
   account,
   transaction,
@@ -92,14 +93,27 @@ describe('StatusFooterComponent', () => {
     ]);
   });
 
-  it('names the bank that needs a TAN and leads to the accounts', () => {
+  it('names the bank that needs a TAN and lets the user enter it from any page', () => {
     signIn();
-    answerConnections([bankConnection({ paused_reason: 'tan-required' })]);
+    const connection: BankConnection = bankConnection({ paused_reason: 'tan-required' });
+    answerConnections([connection]);
 
+    const button: HTMLButtonElement | null = (fixture.nativeElement as HTMLElement).querySelector(
+      'button',
+    );
+    expect(button?.textContent?.trim()).toBe('Testbank: TAN needed');
+    expect(button?.className).toContain('--urgent');
+    button?.click();
+    expect(TestBed.inject(BankSyncs).current()).toMatchObject({ connection, start: true });
+  });
+
+  it('leads to the accounts for everything else', () => {
+    signIn();
+    answerConnections([bankConnection({ paused_reason: 'pin-rejected' })]);
     const link: HTMLAnchorElement | null = (fixture.nativeElement as HTMLElement).querySelector(
       'a',
     );
-    expect(link?.textContent?.trim()).toBe('Testbank: TAN needed');
+    expect(link?.textContent?.trim()).toBe('Testbank: login rejected');
     expect(link?.className).toContain('--urgent');
     expect(link?.getAttribute('href')).toBe('/en/accounts');
   });
