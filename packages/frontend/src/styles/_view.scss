@@ -94,19 +94,6 @@ button.toolbar-control {
   }
 }
 
-// A table that scrolls inside itself fills the area instead.
-.view-body--fill {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 0.75rem;
-
-  > * {
-    max-inline-size: none;
-    margin-inline: 0;
-  }
-}
-
 // A docked view: the panels bring their own frames.
 .view-body--docked {
   display: flex;

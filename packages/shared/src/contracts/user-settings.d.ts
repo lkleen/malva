@@ -68,7 +68,7 @@ export interface DatePresetLimits {
  */
 export type TableDensity = 'extra-compact' | 'compact' | 'normal' | 'comfortable' | 'spacious';
 
-/** The table views whose density the user picks (in their ribbon's View tab). */
+/** The table views whose density the user picks (in the page's toolbar). */
 export type TableViewId = 'transactions-list' | 'transactions-by-category' | 'categories';
 
 /**

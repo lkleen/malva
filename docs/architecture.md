@@ -591,7 +591,8 @@ Every page has the same frame:
   and its controls; those in an element marked `viewToolbarEnd` go to the trailing end. The controls'
   look is the global `.toolbar-control` (`styles/_view.scss`).
 - **`.view-body`** (same file): the area below, which scrolls and is the `@container` pages size
-  themselves against. `.view-body--fill` is for tables that scroll inside themselves.
+  themselves against. `.view-body--docked` is for docked views, whose
+  panels scroll themselves.
 - **`<app-period-picker>`** (`shared/components/period-picker/`): the shared period of the
   `FilterStore`, on every page but the settings. The arrows step by the chosen unit; the panel offers the presets with
   their dates, all dates, free dates (either end may stay open) and the step unit. A range that is
@@ -623,6 +624,9 @@ no code outside this folder touches dockview. All pages but the settings use it.
   `malva.layout.<view>`: panel ids and sizes, never account or transaction data. Nothing is saved while
   a side is hidden or a panel maximised. A saved layout that does not fit the view any more is dropped
   for the default. Panel ids are therefore stable; renaming one discards the layouts that contain it.
+  A layout is reset in the view's Panels menu or on Settings → Layouts. That tab takes the views from
+  `DOCKED_VIEWS` (`docked-views.ts`), so that it does not load their panels; a layout's storage key must
+  be one of its keys, which the compiler checks.
 - **Below 1024 px** (host narrower than 940 px) there is no docking: the main panel is shown, and the
   Panels menu opens one side panel over it. The same happens when dockview's stylesheet cannot be loaded.
 - **Bundle.** The library is only part of the chunks of docked views. `dockview.css` is its own file
@@ -831,9 +835,11 @@ locale data in `app.config.ts`, and add a `locale.<code>` label to every diction
 Per-user settings are accessed via a route-based tab interface at `/:locale/settings/<tab>`,
 with all tabs defined in a single source (`SETTINGS_TABS` in `settings-tabs.ts`). The route
 structure is: root shell component loads the active tab child route lazily. The first tab is
-the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: three tabs. **Database** manages the
+the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: four tabs. **Database** manages the
 user's own database (see Multi-user), **Import** imports a Hibiscus database (see Hibiscus
-import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. (The former
+import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. **Layouts** lists
+the docked views, says which of them this browser has a saved arrangement for, and resets each one
+(see [Docked views](#docked-views)). (The former
 Table density tab and its demo table were removed; density is chosen in each page's toolbar.)
 
 ## Local development

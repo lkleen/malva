@@ -110,7 +110,7 @@
   font-size: var(--text-sm);
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled, [aria-disabled='true']) {
     background: var(--surface-hover);
   }
 
@@ -119,7 +119,9 @@
     outline-offset: 2px;
   }
 
-  &:disabled {
+  // `aria-disabled` is for a button that must keep the focus when its own click disables it.
+  &:disabled,
+  &[aria-disabled='true'] {
     opacity: 0.5;
     cursor: default;
   }
@@ -192,18 +194,4 @@
     margin-block-start: 0.2rem;
     accent-color: var(--color-accent);
   }
-}
-
-.app-form__section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-block-start: 1.25rem;
-  margin-block-start: 1.5rem;
-  border-block-start: 1px solid var(--surface-border);
-}
-
-.app-form__section-title {
-  margin: 0;
-  font-size: var(--text-lg);
 }

@@ -15,6 +15,12 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
       import('./date-presets/date-presets.component').then((m) => m.DatePresetsComponent),
   },
   {
+    path: 'layouts',
+    labelKey: 'settings.tab.layouts',
+    loadComponent: () =>
+      import('./layouts/layouts-tab.component').then((m) => m.LayoutsTabComponent),
+  },
+  {
     path: 'database',
     labelKey: 'settings.tab.database',
     loadComponent: () =>

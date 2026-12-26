@@ -1,5 +1,6 @@
 import { InjectionToken, type Type } from '@angular/core';
 import type { TranslationKey } from '../../core/models/translation.model';
+import type { DockedViewKey } from './docked-views';
 
 /** Where a side panel can be docked by command. */
 export type DockSide = 'left' | 'right' | 'bottom';
@@ -31,7 +32,7 @@ export interface DockingPanel {
 /** A docked view: its fixed main panel and the side panels around it. */
 export interface DockingLayout {
   /** Names the saved layout; unique per view. */
-  readonly storageKey: string;
+  readonly storageKey: DockedViewKey;
   /** Always present, never closed or moved. */
   readonly main: Pick<DockingPanel, 'id' | 'titleKey' | 'component'>;
   /** In the order in which they are docked by default. */

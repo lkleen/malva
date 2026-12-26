@@ -83,3 +83,8 @@
 :root.theme-telex:not(.dark-mode) .shell {
   --shell-nav-link-color-active: var(--color-accent-hover);
 }
+
+// The light accent misses 4.5:1 on its own tint.
+:root.theme-telex:not(.dark-mode) app-tax-code:not(.tax-code--inherited) {
+  --tax-code-color: var(--color-accent-hover);
+}

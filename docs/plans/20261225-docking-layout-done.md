@@ -1,6 +1,6 @@
 # Dockable desktop layout
 
-Status: implementing (accepted by the user on 2026-12-25)
+Status: done (accepted by the user on 2026-12-25)
 
 ## Context
 
@@ -326,9 +326,9 @@ Notes:
 
 ### Phase H — Settings, docs, final check
 
-- **Status:** todo
-- **Started:**
-- **Ended:**
+- **Status:** done
+- **Started:** 2026-12-26 23:38
+- **Ended:** 2026-12-26 23:43
 
 - Settings tab "Layouts"; delete unused dialogs, styles and i18n keys.
 - `docs/architecture.md`: shell, transactions, categories, overview, settings; the ribbon section is
@@ -336,6 +336,20 @@ Notes:
 - Browser check with `pnpm start:local` and demo data: every row of the mockup's functions, all six
   themes in light and dark, German and English, 1024 px to a wide screen, narrow mode, keyboard only,
   reload with a saved, a broken and an old layout.
+
+Notes:
+
+- The tab shows for each view whether this browser has a saved arrangement, and resets it. It follows
+  changes made in another window.
+- Removed what nothing used any more: five translations, the setup page's step list styles, two form
+  classes and `.view-body--fill`. The README has no screenshots.
+- Text contrast was measured on all five pages in the six themes, light and dark. Fixed on the way: table
+  headers in Private light, tax codes in Vault light and Telex light.
+- Checked in the browser with demo data: the tab by mouse and keyboard, saved, broken and old layouts,
+  German and English, 700 to 2560 px. The functions of each view were checked in phases E to G and not
+  all repeated here.
+- Not checked: touch, a screen reader, and a real bank in the new accounts view. The latter is part of
+  the user's test for `20261219-bank-connections-implementing.md`.
 
 ## Execution table
 

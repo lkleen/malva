@@ -10,7 +10,7 @@ import {
 import { LAYOUT } from './testing/docking-layout-fixture';
 import { FakeDockview } from './testing/fake-dockview';
 
-const KEY = 'malva.layout.test';
+const KEY = 'malva.layout.transactions';
 
 describe('LayoutPersistenceService', () => {
   let service: LayoutPersistenceService;

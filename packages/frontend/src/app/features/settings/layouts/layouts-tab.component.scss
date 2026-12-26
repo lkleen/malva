@@ -1,0 +1,36 @@
+:host {
+  display: block;
+}
+
+.layouts-tab__hint {
+  margin: 0 0 1rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.layouts-tab__list {
+  --layouts-tab-divider-color: var(--surface-border);
+
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--layouts-tab-divider-color);
+}
+
+.layouts-tab__item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--layouts-tab-divider-color);
+}
+
+.layouts-tab__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.layouts-tab__state {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

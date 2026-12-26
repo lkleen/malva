@@ -1,0 +1,23 @@
+<p class="layouts-tab__hint">{{ i18n.t('settings.layouts.hint') }}</p>
+
+<ul class="layouts-tab__list" [attr.aria-label]="i18n.t('settings.tab.layouts')">
+  @for (view of views; track view.storageKey) {
+    @let title = i18n.t(view.titleKey);
+    @let changed = customized().has(view.storageKey);
+    <li class="layouts-tab__item">
+      <span class="layouts-tab__title">{{ title }}</span>
+      <span class="layouts-tab__state">
+        {{ i18n.t(changed ? 'settings.layouts.customized' : 'settings.layouts.default') }}
+      </span>
+      <button
+        type="button"
+        class="app-form__button"
+        [attr.aria-label]="i18n.t('settings.layouts.resetAria', { view: title })"
+        [attr.aria-disabled]="changed ? null : true"
+        (click)="reset(view)"
+      >
+        {{ i18n.t('settings.layouts.reset') }}
+      </button>
+    </li>
+  }
+</ul>

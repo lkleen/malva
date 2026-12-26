@@ -91,3 +91,8 @@
   border-block-end: 3px solid var(--color-accent);
   padding-block-end: calc(0.25rem - 3px); // compensate for the border
 }
+
+// The light accent misses 4.5:1 on its own tint.
+:root.theme-vault:not(.dark-mode) app-tax-code:not(.tax-code--inherited) {
+  --tax-code-color: var(--color-accent-hover);
+}

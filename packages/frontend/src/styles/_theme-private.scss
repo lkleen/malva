@@ -103,3 +103,8 @@
 :root.theme-private:not(.dark-mode) :is(.app-dialog__error, .app-form__notice--danger) .trace-id {
   --trace-id-color: var(--text-color);
 }
+
+// The muted text is just short of 4.5:1 on this theme's light table headers.
+:root.theme-private:not(.dark-mode) {
+  --app-table-header-color: #4f5e77;
+}

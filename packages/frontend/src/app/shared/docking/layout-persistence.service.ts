@@ -3,7 +3,11 @@ import type { DockviewApi, DockviewIDisposable } from 'dockview-angular';
 import { LoggerService } from '../../core/services/logger.service';
 import { restoreSizes } from './docking-arrangement';
 import { type GroupSize, isUsableLayout, savedSizes } from './docking-grid';
+import type { DockedView } from './docked-views';
 import type { DockingLayout } from './docking-layout';
+
+/** What the saved layout of a view is found by. */
+type LayoutSlot = Pick<DockedView, 'storageKey'>;
 
 /** Where layouts are saved: in this browser, because an arrangement fits a screen, not a person. */
 export const LAYOUT_STORAGE = new InjectionToken<Storage>('layout storage', {
@@ -80,9 +84,14 @@ export class LayoutPersistenceService {
     };
   }
 
+  /** Whether the user has arranged the view in this browser. */
+  isSaved(view: LayoutSlot): boolean {
+    return this.storage.getItem(this.keyOf(view)) !== null;
+  }
+
   /** Forgets the saved layout. */
-  reset(layout: DockingLayout): void {
-    this.storage.removeItem(this.keyOf(layout));
+  reset(view: LayoutSlot): void {
+    this.storage.removeItem(this.keyOf(view));
   }
 
   private store(layout: DockingLayout, value: string): void {
@@ -97,7 +106,7 @@ export class LayoutPersistenceService {
     }
   }
 
-  private keyOf(layout: DockingLayout): string {
-    return `malva.layout.${layout.storageKey}`;
+  private keyOf(view: LayoutSlot): string {
+    return `malva.layout.${view.storageKey}`;
   }
 }

@@ -9,7 +9,7 @@ export class SideStubComponent {}
 
 /** Two stacked panels on the left, one on the right and two tabs at the bottom. */
 export const LAYOUT: DockingLayout = {
-  storageKey: 'test',
+  storageKey: 'transactions',
   main: { id: 'table', titleKey: 'nav.transactions', component: MainStubComponent },
   panels: [
     {

@@ -59,6 +59,6 @@ styles; unknown panels and broken layouts are rejected with an error that leaves
 
 ## Related
 
-- `docs/plans/20261225-docking-layout-implementing.md`
+- `docs/plans/20261225-docking-layout-done.md`
 - `docs/adr/0001-primeng-21-table-library.md`
 - `angular-docking-layout` skill

@@ -7,7 +7,7 @@ import { LAYOUT_STORAGE, SAVE_DELAY_MS } from './layout-persistence.service';
 import { LAYOUT } from './testing/docking-layout-fixture';
 import { FakeDockview, type FakeGroup, type FakePanel } from './testing/fake-dockview';
 
-const KEY = 'malva.layout.test';
+const KEY = 'malva.layout.transactions';
 
 describe('DockingController', () => {
   let docking: DockingController;
