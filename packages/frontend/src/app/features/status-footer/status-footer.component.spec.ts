@@ -61,7 +61,9 @@ describe('StatusFooterComponent', () => {
 
   it('shows the figures once a page has loaded the data', () => {
     signIn();
-    answerConnections([bankConnection({ last_sync_status: 'ok' })]);
+    answerConnections([
+      bankConnection({ last_sync_at: new Date().toISOString(), last_sync_status: 'ok' }),
+    ]);
     expect(text()).toBe('Bank accounts synced');
 
     TestBed.inject(FinanceStore).refresh();

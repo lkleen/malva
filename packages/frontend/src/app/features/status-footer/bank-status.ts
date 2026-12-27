@@ -3,10 +3,11 @@ import type {
   BankConnectionPauseReason,
   ConnectionSyncState,
 } from '@malva/shared/contracts/bank-connections';
+import { isOutdated } from '../bank-connections/sync-age';
 
 /** What the footer says about the bank connections, the most urgent first. */
 export type BankStatusKind =
-  'tan' | 'pin' | 'syncing' | 'failed' | 'never' | 'ok' | 'none' | 'unknown';
+  'tan' | 'pin' | 'syncing' | 'failed' | 'never' | 'outdated' | 'ok' | 'none' | 'unknown';
 
 export interface BankStatus {
   readonly kind: BankStatusKind;
@@ -20,16 +21,26 @@ const PAUSED: Readonly<Record<BankConnectionPauseReason, 'tan' | 'pin'>> = {
   'pin-rejected': 'pin',
 };
 
-const URGENCY: readonly BankStatusKind[] = ['tan', 'pin', 'syncing', 'failed', 'never', 'ok'];
+const URGENCY: readonly BankStatusKind[] = [
+  'tan',
+  'pin',
+  'syncing',
+  'failed',
+  'never',
+  'outdated',
+  'ok',
+];
 
 function statusOf(
   connection: BankConnection,
   state: ConnectionSyncState | undefined,
+  now: number,
 ): BankStatusKind {
   if (state !== undefined) return state.challenge === null ? 'syncing' : 'tan';
   if (connection.paused_reason !== null) return PAUSED[connection.paused_reason];
   if (connection.last_sync_status === null) return 'never';
   if (connection.last_sync_status === 'tan-required') return 'tan';
+  if (connection.last_sync_status === 'ok' && isOutdated(connection, now)) return 'outdated';
   return connection.last_sync_status;
 }
 
@@ -37,10 +48,11 @@ function statusOf(
 export function bankStatus(
   connections: readonly BankConnection[],
   states: ReadonlyMap<number, ConnectionSyncState>,
+  now: number,
 ): BankStatus {
   if (connections.length === 0) return { kind: 'none', bank: null };
   const all: readonly BankStatus[] = connections.map((connection: BankConnection): BankStatus => ({
-    kind: statusOf(connection, states.get(connection.id)),
+    kind: statusOf(connection, states.get(connection.id), now),
     bank: connection,
   }));
   const worst: BankStatus = all.reduce((a: BankStatus, b: BankStatus): BankStatus =>

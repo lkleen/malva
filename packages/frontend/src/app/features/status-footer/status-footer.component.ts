@@ -17,6 +17,7 @@ import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { ShownTransactions } from '../../core/finance/shown-transactions';
 import type { TranslationKey } from '../../core/models/translation.model';
+import { ClockService } from '../../core/services/clock.service';
 import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
@@ -45,6 +46,7 @@ export class StatusFooterComponent {
   private readonly shown = inject(ShownTransactions);
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly router = inject(Router);
+  private readonly clock = inject(ClockService);
   protected readonly syncs = inject(BankSyncs);
 
   protected readonly configured = computed<boolean>(() => this.me.me()?.database === 'configured');
@@ -73,7 +75,9 @@ export class StatusFooterComponent {
   protected readonly bank = computed<BankStatus | null>(() => {
     if (this.refreshFailed()) return { kind: 'unknown', bank: null };
     const connections: readonly BankConnection[] | null = this.bankConnections.connections();
-    return connections === null ? null : bankStatus(connections, this.bankConnections.syncStates());
+    return connections === null
+      ? null
+      : bankStatus(connections, this.bankConnections.syncStates(), this.clock.now());
   });
 
   protected readonly bankText = computed<string>(() => {

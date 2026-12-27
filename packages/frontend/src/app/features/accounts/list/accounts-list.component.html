@@ -36,6 +36,10 @@
                   <span class="account-group__chip account-group__chip--paused">{{
                     i18n.t('accounts.connections.status.paused')
                   }}</span>
+                } @else if (connection.last_sync_status === 'ok' && isOutdated(connection)) {
+                  <span class="account-group__chip">{{
+                    i18n.t('accounts.connections.status.outdated')
+                  }}</span>
                 } @else if (connection.last_sync_status === 'ok') {
                   <span class="account-group__chip account-group__chip--ok">{{
                     i18n.t('accounts.connections.status.ok')

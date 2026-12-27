@@ -9,8 +9,8 @@
 .account-group {
   --account-group-title-color: var(--text-color);
   --account-group-meta-color: var(--text-muted);
-  --account-group-chip-bg: var(--surface-border);
-  --account-group-chip-color: var(--text-muted);
+  --account-group-chip-bg: var(--surface-subtle);
+  --account-group-chip-color: var(--text-color);
   --account-group-chip-radius: var(--radius-base);
   --account-group-notice-bg: var(--color-danger-subtle);
   --account-group-notice-color: var(--text-color);
@@ -74,7 +74,6 @@
 
   &--syncing {
     --account-group-chip-bg: var(--color-accent-subtle);
-    --account-group-chip-color: var(--text-color);
   }
 
   &--failed,

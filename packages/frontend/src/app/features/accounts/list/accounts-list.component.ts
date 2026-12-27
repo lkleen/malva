@@ -9,12 +9,14 @@ import type {
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import type { TranslationKey } from '../../../core/models/translation.model';
+import { ClockService } from '../../../core/services/clock.service';
 import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import type { RequestFailure } from '../../../core/utils/trace-id';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { BankConnectionsService } from '../../bank-connections/bank-connections.service';
 import { BankSyncs } from '../../bank-connections/bank-syncs.service';
+import { isOutdated } from '../../bank-connections/sync-age';
 import { ConnectionEditor } from '../../panels/connection-panel/connection-editor';
 import { AccountRowComponent } from '../account-row/account-row.component';
 
@@ -56,6 +58,7 @@ export class AccountsListComponent {
   protected readonly selection = inject(SelectionStore);
   private readonly finance = inject(FinanceStore);
   private readonly bankConnections = inject(BankConnectionsService);
+  private readonly clock = inject(ClockService);
 
   protected readonly intervalLabelKeys: Record<SyncInterval, TranslationKey> = INTERVAL_LABEL_KEYS;
   protected readonly pauseLabelKeys: Record<BankConnectionPauseReason, TranslationKey> =
@@ -99,6 +102,10 @@ export class AccountsListComponent {
 
   protected isSyncing(connection: BankConnection): boolean {
     return this.bankConnections.syncStates().has(connection.id);
+  }
+
+  protected isOutdated(connection: BankConnection): boolean {
+    return isOutdated(connection, this.clock.now());
   }
 
   /** Its connection comes along, unless the user wants to keep editing the current one. */

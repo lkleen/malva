@@ -606,7 +606,9 @@ Every page has the same frame:
 - **`<app-status-footer>`** (`features/status-footer/`, placed by `AppComponent`): number of
   transactions, income and expenses (without categories skipped in reports), and the bank
   connection that needs the user most (`bankStatus()`): it opens the TAN card when a TAN is needed
-  and leads to the accounts page otherwise. It counts the
+  and leads to the accounts page otherwise. Here and on the accounts page a connection counts as up to
+  date only while its last sync is recent enough (`isOutdated()`): one sync interval plus an hour, or a
+  day without automatic sync. The footer counts the
   shared period's transactions unless the open page narrows them down further (`ShownTransactions`,
   used by the transactions page). Column filters of a table are not counted. It asks for the bank
   connections whenever a page opens, because automatic syncs run on the server. Demo data shows its

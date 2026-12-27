@@ -155,7 +155,7 @@ describe('AccountsListComponent', () => {
           bankConnection({
             id: 1,
             bank_name: 'First Bank',
-            last_sync_at: '2026-12-10T10:00:00Z',
+            last_sync_at: new Date().toISOString(),
             last_sync_status: 'ok',
           }),
         ],
@@ -171,6 +171,22 @@ describe('AccountsListComponent', () => {
       expect(sections[1].textContent).toContain('User ID jane');
       expect(sections[1].textContent).toContain('Auto sync daily');
       expect(sections[1].querySelector('.account-group__chip--ok')).not.toBeNull();
+    });
+
+    it('does not call an old sync up to date', () => {
+      reload(
+        [account({ id: 1, bank_connection_id: 1 })],
+        [
+          bankConnection({
+            sync_interval: 'off',
+            last_sync_at: '2026-01-01T10:00:00Z',
+            last_sync_status: 'ok',
+          }),
+        ],
+      );
+
+      expect(el.querySelector('.account-group__chip')?.textContent?.trim()).toBe('Not up to date');
+      expect(el.querySelector('.account-group__chip--ok')).toBeNull();
     });
 
     it('shows a notice for a paused connection', () => {
@@ -271,9 +287,13 @@ describe('AccountsListComponent', () => {
       httpMock
         .expectOne('/api/bank-connections/1/sync')
         .flush({ running: false, run_id: 7, challenge: null });
-      httpMock
-        .expectOne('/api/bank-connections')
-        .flush([bankConnection({ id: 1, last_sync_status: 'ok' })]);
+      httpMock.expectOne('/api/bank-connections').flush([
+        bankConnection({
+          id: 1,
+          last_sync_at: new Date().toISOString(),
+          last_sync_status: 'ok',
+        }),
+      ]);
       flushFinance([account({ id: 1, bank_connection_id: 1 })]);
       fixture.detectChanges();
 
