@@ -12,6 +12,9 @@
   [disabled]="disabled()"
   (click)="isOpen.set(!isOpen())"
 >
+  @if (shownId() !== null) {
+    <app-category-swatch [color]="color()" />
+  }
   <span class="category-field__text">{{ text() }}</span>
   <svg class="category-field__chevron" viewBox="0 0 24 24" aria-hidden="true">
     <path d="m6 9 6 6 6-6" />
@@ -47,7 +50,7 @@
       [disabled]="value() === null"
       (click)="pick(null)"
     >
-      {{ i18n.t(noneKey()) }}
+      {{ i18n.t(clearKey() ?? noneKey()) }}
     </button>
   </div>
 </ng-template>

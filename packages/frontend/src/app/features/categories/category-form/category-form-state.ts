@@ -14,6 +14,7 @@ import {
   type TaxDescription,
 } from '../../../core/tax/tax-i18n';
 import { TAX_EXCLUDED_CODE, effectiveTaxSection } from '../../../core/tax/tax-sections';
+import { categoryColors } from '../../../core/utils/category-color';
 import { compileCategory } from '../../../core/utils/category-matching';
 import { traceIdOf, type RequestFailure } from '../../../core/utils/trace-id';
 import {
@@ -24,8 +25,6 @@ import {
 
 /** The id of a category that is not stored yet. */
 const NEW_CATEGORY_ID = -1;
-/** `<input type="color">` needs a value; shown while a category has no colour. */
-const FALLBACK_COLOR = '#808080';
 
 export type TypeChoice = 'any' | 'expense' | 'income';
 
@@ -119,8 +118,8 @@ export class CategoryFormState {
   readonly accountId: WritableSignal<number | null>;
   readonly accountCategory: WritableSignal<string>;
   readonly number: WritableSignal<string>;
-  readonly customColor: WritableSignal<boolean>;
-  readonly colorHex: WritableSignal<string>;
+  /** The category's own colour; `null` = as the parent category. */
+  readonly color: WritableSignal<string | null>;
   readonly comment: WritableSignal<string>;
   readonly skipReports: WritableSignal<boolean>;
 
@@ -227,13 +226,18 @@ export class CategoryFormState {
     return categories.filter((category: CategoryRow) => !excluded.has(category.id));
   });
 
+  /** The colour the chosen parent passes on; `null` = none. */
+  readonly inheritedColor = computed<string | null>(() => {
+    const parentId: number | null = this.parentId();
+    if (parentId === null) return null;
+    return categoryColors(this.source.categories()).get(parentId) ?? null;
+  });
+
   readonly saving = signal<boolean>(false);
   readonly error = signal<CategorySaveFailure | null>(null);
 
   /** The form as the fields that would be saved. */
   readonly draft = computed<CategoryEditableFields>(() => {
-    const hex: string = this.colorHex();
-    const customColor: boolean = this.customColor();
     const type: TypeChoice = this.typeChoice();
     return {
       name: this.name().trim(),
@@ -242,7 +246,7 @@ export class CategoryFormState {
       is_regex: this.isRegex(),
       kind: type === 'expense' ? 'expense' : type === 'income' ? 'income' : null,
       parent_id: this.parentId(),
-      color: customColor ? hex : null,
+      color: this.color(),
       comment: nullIfEmpty(this.comment()),
       account_id: this.accountId(),
       account_category: nullIfEmpty(this.accountCategory()),
@@ -294,8 +298,7 @@ export class CategoryFormState {
     this.accountId = signal<number | null>(this.initial.account_id);
     this.accountCategory = signal<string>(this.initial.account_category ?? '');
     this.number = signal<string>(this.initial.number ?? '');
-    this.customColor = signal<boolean>(this.initial.color !== null);
-    this.colorHex = signal<string>(this.initial.color ?? FALLBACK_COLOR);
+    this.color = signal<string | null>(this.initial.color);
     this.comment = signal<string>(this.initial.comment ?? '');
     this.skipReports = signal<boolean>(this.initial.skip_in_reports);
     this.openedTag = linkedSignal<OpenedTagSource, TaxTagCode | null | undefined>({

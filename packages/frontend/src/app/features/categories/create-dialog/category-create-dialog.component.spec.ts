@@ -39,7 +39,7 @@ const NEW_FIELDS: CategoryEditableFields = editableFieldsOf(categoryRow({ name: 
 describe('CategoryCreateDialogComponent', () => {
   let service: CategoryDialogs;
   let appRef: ApplicationRef;
-  let source: CategoryEditSource;
+  let source: CategoryEditSource & Pick<FinanceStore, 'categoryColorsById'>;
   let saves: Subject<CategoryRow>;
   let saveCalls: CategorySave[];
   let categories: WritableSignal<readonly CategoryRow[]>;
@@ -91,6 +91,7 @@ describe('CategoryCreateDialogComponent', () => {
       transactions: signal(transactions),
       accounts: signal(accounts),
       accountsById: signal(new Map(accounts.map((a: AccountRow) => [a.id, a]))),
+      categoryColorsById: signal(new Map<number, string>()),
       categoryPathsById: signal(
         new Map<number, string>([
           [1, 'Living'],

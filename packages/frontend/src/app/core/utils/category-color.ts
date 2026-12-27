@@ -1,13 +1,23 @@
 import type { CategoryRow } from '@malva/shared/contracts/categories';
 
 /**
- * Convert a category color to a CSS color value.
- *
- * Colors are stored as `#rrggbb` hex strings (or null when no color is set).
- *
- * @param row - A category row (or a partial with just `color`)
- * @returns The CSS color string as `#rrggbb`, or null if the color is not set
+ * The colour each category is shown in, keyed by category id: its own (`#rrggbb`), else that of the
+ * nearest ancestor with one. A category without either has no entry.
  */
-export function toCssColor(row: Pick<CategoryRow, 'color'>): string | null {
-  return row.color;
+export function categoryColors(categories: readonly CategoryRow[]): ReadonlyMap<number, string> {
+  const byId: ReadonlyMap<number, CategoryRow> = new Map(
+    categories.map((category: CategoryRow): [number, CategoryRow] => [category.id, category]),
+  );
+  const colors = new Map<number, string>();
+  for (const category of categories) {
+    const seen = new Set<number>();
+    let current: CategoryRow | undefined = category;
+    while (current !== undefined && current.color === null) {
+      if (seen.has(current.id)) throw new Error(`category ${current.id} is its own ancestor`);
+      seen.add(current.id);
+      current = current.parent_id === null ? undefined : byId.get(current.parent_id);
+    }
+    if (current !== undefined && current.color !== null) colors.set(category.id, current.color);
+  }
+  return colors;
 }

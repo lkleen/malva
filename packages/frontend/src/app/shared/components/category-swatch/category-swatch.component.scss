@@ -1,0 +1,13 @@
+:host {
+  --category-swatch-bg: var(--surface-border);
+  // Any colour can be chosen, also one like the background.
+  --category-swatch-border-color: var(--surface-border);
+
+  display: inline-block;
+  flex: none;
+  inline-size: 0.6875rem;
+  block-size: 0.6875rem;
+  background: var(--category-swatch-bg);
+  border: 1px solid var(--category-swatch-border-color);
+  border-radius: 3px;
+}

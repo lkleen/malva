@@ -84,6 +84,7 @@ export class TransactionsStore {
     colDef<TransactionRow, string | null>({
       colId: 'category_path',
       headerKey: 'transactions.colCategory',
+      cellRenderer: 'category',
       valueGetter: (row) =>
         row.category_id === null
           ? null

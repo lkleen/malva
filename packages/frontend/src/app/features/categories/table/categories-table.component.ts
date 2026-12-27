@@ -10,7 +10,7 @@ import { TranslationService } from '../../../core/services/translation.service';
 import { TaxCodeComponent } from '../../../core/tax/tax-code/tax-code.component';
 import type { EffectiveTaxSection } from '../../../core/tax/tax-sections';
 import { accountLabel } from '../../../core/utils/account-label';
-import { toCssColor } from '../../../core/utils/category-color';
+import { CategorySwatchComponent } from '../../../shared/components/category-swatch/category-swatch.component';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
 import { DataTableToolbarOutlet } from '../../../shared/components/data-table/data-table-toolbar-outlet';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table.component';
@@ -44,6 +44,7 @@ import { ColorCellComponent } from '../cells/color-cell/color-cell.component';
   ],
   imports: [
     AmountCellComponent,
+    CategorySwatchComponent,
     ColorCellComponent,
     DataTableCellDirective,
     DataTableComponent,
@@ -63,7 +64,7 @@ export class CategoriesTableComponent {
   // Lookups and translations are lambdas evaluated live (they read signals when the table calls
   // them), so the array itself is built once.
   protected readonly columns: readonly DataTableColDef<CategoryRow>[] = [
-    { colId: 'name', headerKey: 'categories.colName' },
+    { colId: 'name', headerKey: 'categories.colName', cellRenderer: 'name' },
     // Of the period, with the subcategories; a tree has text filters only, so these have none.
     colDef<CategoryRow, number | null>({
       colId: 'count',
@@ -109,7 +110,7 @@ export class CategoriesTableComponent {
     colDef<CategoryRow, string | null>({
       colId: 'color',
       headerKey: 'categories.colColor',
-      valueGetter: (row) => toCssColor(row),
+      valueGetter: (row) => row.color,
       cellRenderer: 'color',
       filter: false,
     }),

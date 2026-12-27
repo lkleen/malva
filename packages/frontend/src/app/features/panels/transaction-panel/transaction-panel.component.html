@@ -29,6 +29,7 @@
         [label]="i18n.t('transactions.assign.title')"
         [value]="editor.bulkCategory()"
         [placeholder]="i18n.t('transactionPanel.chooseCategory')"
+        noneKey="transactionPanel.assignAutomatically"
         [disabled]="editor.bulkSaving()"
         (picked)="editor.bulkCategory.set($event)"
       />
@@ -87,12 +88,19 @@
         <dt>{{ i18n.t('transactionPanel.purpose') }}</dt>
         <dd>{{ row.purpose ?? '—' }}</dd>
       </dl>
-      <app-category-field
-        [label]="i18n.t('transactions.edit.categoryLabel')"
-        [value]="values?.category_id ?? null"
-        [disabled]="editor.saving()"
-        (picked)="editor.edit({ category_id: $event })"
-      />
+      <div class="transaction-panel__category">
+        <app-category-field
+          [label]="i18n.t('transactions.edit.categoryLabel')"
+          [value]="values?.category_id ?? null"
+          [automaticId]="automaticCategory()?.id ?? null"
+          clearKey="transactionPanel.assignAutomatically"
+          [disabled]="editor.saving()"
+          (picked)="editor.edit({ category_id: $event })"
+        />
+        @if (automaticCategory() !== null) {
+          <p class="transaction-panel__hint">{{ i18n.t('transactionPanel.automaticHint') }}</p>
+        }
+      </div>
       <label class="transaction-panel__field">
         {{ i18n.t('transactions.edit.commentLabel') }}
         <textarea

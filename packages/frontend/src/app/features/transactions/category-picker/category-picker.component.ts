@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
-import { toCssColor } from '../../../core/utils/category-color';
+import { categoryColors } from '../../../core/utils/category-color';
+import { CategorySwatchComponent } from '../../../shared/components/category-swatch/category-swatch.component';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table.component';
 import {
@@ -22,7 +23,7 @@ export const CATEGORY_PICKER_SEARCH_SELECTOR = 'app-category-picker input[type="
   templateUrl: './category-picker.component.html',
   styleUrl: './category-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DataTableComponent, DataTableCellDirective],
+  imports: [CategorySwatchComponent, DataTableComponent, DataTableCellDirective],
 })
 export class CategoryPickerComponent {
   readonly categories = input.required<readonly CategoryRow[]>();
@@ -53,8 +54,12 @@ export class CategoryPickerComponent {
     emptyKey: 'categories.empty',
   };
 
-  protected swatchColor(category: CategoryRow): string | null {
-    return toCssColor(category);
+  private readonly colors = computed<ReadonlyMap<number, string>>(() =>
+    categoryColors(this.categories()),
+  );
+
+  protected colorOf(category: CategoryRow): string | null {
+    return this.colors().get(category.id) ?? null;
   }
 
   protected onSelectedRowIdChange(id: string | number | null): void {

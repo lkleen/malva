@@ -92,7 +92,9 @@ Account scope: `account_id` matches `category.account_id` when set; `account.cat
 `skip_in_reports` excludes the category.
 This is a deliberate interpretation of stored values, and **the only one** allowed in the
 transactions views (see §1). It is scoped strictly to grouping and filtering: displayed values stay
-raw, and no value is modified by the assignment. The `assignCategories()` function
+raw, and no value is modified by the assignment. The transaction panel also names the matched category
+of a transaction without a stored one, always marked as automatic and never saved; the table's column
+keeps showing the stored category only. The `assignCategories()` function
 (`core/utils/category-matching.ts`) implements the rule exactly, including Hibiscus's comma-split
 non-regex patterns and full-match regex (`Java matches()`, emulated with `^(?:pattern)$`). Invalid
 regex patterns are reported as a visible warning, never silently ignored.

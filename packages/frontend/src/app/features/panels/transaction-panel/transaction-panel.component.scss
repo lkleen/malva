@@ -48,6 +48,17 @@
   }
 }
 
+.transaction-panel__category {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.transaction-panel__hint {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
 .transaction-panel__field {
   display: flex;
   flex-direction: column;

@@ -9,12 +9,17 @@ import {
   viewChild,
 } from '@angular/core';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
-import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type {
+  TransactionEditableFields,
+  TransactionRow,
+} from '@malva/shared/contracts/transactions';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
+import { assignCategories } from '../../../core/utils/category-matching';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { CategoryFieldComponent } from '../../transactions/category-field/category-field.component';
 import { type EditorField, TransactionEditor } from './transaction-editor';
@@ -44,6 +49,22 @@ export class TransactionPanelComponent {
     return account === undefined ? '' : accountLabel(account);
   });
 
+  /**
+   * The category the matching rule gives the transaction while none is chosen for it: with the form's
+   * values, because the comment is searched too and a chosen category may just have been taken off.
+   */
+  protected readonly automaticCategory = computed<CategoryRow | null>(() => {
+    const row: TransactionRow | null = this.editor.row();
+    const values: TransactionEditableFields | null = this.editor.values();
+    if (row === null || values === null || values.category_id !== null) return null;
+    const { byTransactionId } = assignCategories({
+      transactions: [{ ...row, ...values }],
+      categories: this.finance.categories(),
+      accountsById: this.finance.accountsById(),
+    });
+    return byTransactionId.get(row.id) ?? null;
+  });
+
   protected readonly canSave = computed<boolean>(
     () =>
       this.editor.dirty() && !this.editor.saving() && this.editor.failure()?.kind !== 'conflict',
@@ -53,15 +74,23 @@ export class TransactionPanelComponent {
     this.editor.rows().reduce((sum: number, row: TransactionRow) => sum + row.amount, 0),
   );
 
-  /** The category the ticked transactions share, or that they differ. */
+  /** The category the ticked transactions share, chosen or matched, or that they differ. */
   protected readonly tickedCategory = computed<string>(() => {
+    const assignment: ReadonlyMap<number, CategoryRow | null> =
+      this.finance.categoryAssignment().byTransactionId;
+    const rows: readonly TransactionRow[] = this.editor.rows();
     const ids = new Set<number | null>(
-      this.editor.rows().map((row: TransactionRow): number | null => row.category_id),
+      rows.map(
+        (row: TransactionRow): number | null => assignment.get(row.id)?.id ?? row.category_id,
+      ),
     );
     if (ids.size !== 1) return this.i18n.t('transactions.assign.mixed');
     const [id] = ids;
     if (id === null) return this.i18n.t('transactions.edit.noCategory');
-    return this.finance.categoryPathsById().get(id) ?? String(id);
+    const category: string = this.finance.categoryPathsById().get(id) ?? String(id);
+    return rows.every((row: TransactionRow): boolean => row.category_id === null)
+      ? this.i18n.t('transactionPanel.automaticValue', { category })
+      : category;
   });
 
   protected readonly canAssign = computed<boolean>(

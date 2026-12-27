@@ -106,16 +106,6 @@ button.categories-panel__toggle {
   }
 }
 
-.categories-panel__swatch {
-  --categories-panel-swatch-bg: var(--surface-border);
-
-  flex: none;
-  inline-size: 0.5625rem;
-  block-size: 0.5625rem;
-  background: var(--categories-panel-swatch-bg);
-  border-radius: 3px;
-}
-
 .categories-panel__name {
   flex: 1;
   min-width: 0;

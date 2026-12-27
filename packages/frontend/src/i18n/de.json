@@ -782,5 +782,12 @@
   "settings.layouts.default": "Standard",
   "settings.layouts.reset": "Zurücksetzen",
   "settings.layouts.resetAria": "Layout von {view} zurücksetzen",
-  "settings.layouts.done": "Layout von {view} zurückgesetzt"
+  "settings.layouts.done": "Layout von {view} zurückgesetzt",
+  "transactionPanel.assignAutomatically": "Automatisch zuordnen",
+  "transactionPanel.automaticValue": "{category} (automatisch)",
+  "transactionPanel.automaticHint": "Automatisch über das Muster der Kategorie zugeordnet. Wählen Sie eine Kategorie, um sie nur für diesen Umsatz festzulegen.",
+  "categories.edit.noColor": "Keine Farbe",
+  "categories.edit.colorInherited": "Wie Oberkategorie",
+  "categories.edit.removeColor": "Farbe entfernen",
+  "categories.edit.inheritColor": "Farbe der Oberkategorie verwenden"
 }

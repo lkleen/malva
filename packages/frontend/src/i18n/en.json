@@ -782,5 +782,12 @@
   "settings.layouts.default": "Default",
   "settings.layouts.reset": "Reset",
   "settings.layouts.resetAria": "Reset the layout of {view}",
-  "settings.layouts.done": "Layout of {view} reset"
+  "settings.layouts.done": "Layout of {view} reset",
+  "transactionPanel.assignAutomatically": "Assign automatically",
+  "transactionPanel.automaticValue": "{category} (automatic)",
+  "transactionPanel.automaticHint": "Assigned automatically by the category’s pattern. Choose a category to set it for this transaction only.",
+  "categories.edit.noColor": "No color",
+  "categories.edit.colorInherited": "As parent category",
+  "categories.edit.removeColor": "Remove color",
+  "categories.edit.inheritColor": "Use parent’s color"
 }

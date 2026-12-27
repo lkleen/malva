@@ -9,13 +9,7 @@
   >
     <ng-template appDataTableCell="categoryName" let-row let-name="valueFormatted">
       <span class="category-picker__name">
-        @if (swatchColor(row); as color) {
-          <span
-            class="category-picker__swatch"
-            [style.background-color]="color"
-            aria-hidden="true"
-          ></span>
-        }
+        <app-category-swatch [color]="colorOf(row)" />
         {{ name }}
       </span>
     </ng-template>

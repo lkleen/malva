@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { CategoryRow, CategoryUpdateRequest } from '@malva/shared/contracts/categories';
 import type { TaxSection, TaxTag } from '@malva/shared/contracts/tax-tags';
 import { editableFieldsOf } from '../../../core/finance/category-save';
 import { FinanceStore } from '../../../core/finance/finance.store';
@@ -160,6 +160,33 @@ describe('CategoryPanelComponent', () => {
     expect(field('name').value).toBe('Food and drink');
     expect(button('Save').disabled).toBe(true);
     expect(editor.state()?.changed()).toBe(false);
+  });
+
+  it('sets a colour, and goes back to the one of the parent', async () => {
+    TestBed.inject(FinanceStore).reload();
+    answerFinance([
+      categoryRow({ id: 1, name: 'Living', color: '#112233' }),
+      categoryRow({ id: 2, name: 'Rent', parent_id: 1 }),
+    ]);
+    await edit(2);
+    expect(field('color').value).toBe('#112233');
+    expect(root.textContent).toContain('As parent category');
+
+    await type('color', '#abcdef');
+    button('Save').click();
+    const request: TestRequest = put();
+    expect((request.request.body as CategoryUpdateRequest).next.color).toBe('#abcdef');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+
+    button('Use parent’s color').click();
+    await settle();
+    expect(field('color').value).toBe('#112233');
+    expect(document.activeElement).toBe(field('color'));
+    button('Save').click();
+    const second: TestRequest = put();
+    expect((second.request.body as CategoryUpdateRequest).next.color).toBeNull();
+    second.flush(null, { status: 204, statusText: 'No Content' });
   });
 
   it('gives a change up on Cancel', async () => {

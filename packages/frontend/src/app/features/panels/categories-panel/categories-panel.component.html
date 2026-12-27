@@ -45,11 +45,7 @@
             [attr.aria-pressed]="filter.category() === keyOf(sum)"
             (click)="toggleFilter(sum)"
           >
-            <span
-              class="categories-panel__swatch"
-              [style.background-color]="colorOf(sum)"
-              aria-hidden="true"
-            ></span>
+            <app-category-swatch [color]="colorOf(sum)" />
             <span class="categories-panel__name">{{ nameOf(sum) }}</span>
             <span class="categories-panel__sum">{{ sum.sum | number: '1.2-2' : locale() }}</span>
           </button>

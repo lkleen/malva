@@ -78,6 +78,8 @@ describe('TransactionPanelComponent', () => {
         categoryRow({ id: 1, name: 'Living' }),
         categoryRow({ id: 2, name: 'Rent', parent_id: 1 }),
         categoryRow({ id: 3, name: 'Food', parent_id: 1 }),
+        categoryRow({ id: 4, name: 'Shopping', pattern: 'market', color: '#112233' }),
+        categoryRow({ id: 5, name: 'Groceries', pattern: 'bio', parent_id: 4 }),
       ]);
   }
 
@@ -174,10 +176,62 @@ describe('TransactionPanelComponent', () => {
     it('takes the category off', async () => {
       root.querySelector<HTMLButtonElement>('.category-field__trigger')?.click();
       await settle();
-      button('No category', document).click();
+      button('Assign automatically', document).click();
       await settle();
       expect(categoryText()).toBe('No category');
       expect(editor.values()?.category_id).toBeNull();
+    });
+
+    describe('without a category of its own', () => {
+      const HINT = 'Assigned automatically';
+
+      function swatch(): string | undefined {
+        return root.querySelector<HTMLElement>('app-category-field app-category-swatch')?.style
+          .backgroundColor;
+      }
+
+      async function show(row: Partial<TransactionRow>): Promise<void> {
+        finance.reload();
+        answerLoad([transaction({ id: 7, comment: null, category_id: null, ...row })]);
+        await settle();
+      }
+
+      it('shows the category whose pattern matches, and saves nothing for it', async () => {
+        await show({ purpose: 'Farmers market' });
+        expect(categoryText()).toBe('Shopping');
+        expect(swatch()).toBe('#112233');
+        expect(root.textContent).toContain(HINT);
+        expect(editor.values()?.category_id).toBeNull();
+        expect(button('Save').disabled).toBe(true);
+      });
+
+      it('follows the comment, which is matched too, and inherits the colour', async () => {
+        await show({ purpose: 'Cash' });
+        expect(categoryText()).toBe('No category');
+        expect(swatch()).toBeUndefined();
+        expect(root.textContent).not.toContain(HINT);
+
+        await type('bio');
+        expect(categoryText()).toBe('Shopping / Groceries');
+        expect(swatch()).toBe('#112233');
+      });
+
+      it('shows a chosen category instead, without the hint', async () => {
+        await show({ purpose: 'Farmers market', category_id: 2 });
+        expect(categoryText()).toBe('Living / Rent');
+        expect(root.textContent).not.toContain(HINT);
+      });
+
+      it('names the matched category of several ticked transactions', async () => {
+        finance.reload();
+        answerLoad([
+          transaction({ id: 7, category_id: null, purpose: 'Farmers market' }),
+          transaction({ id: 8, category_id: null, purpose: 'Flea market' }),
+        ]);
+        selection.tickedIds.set(new Set([7, 8]));
+        await settle();
+        expect(root.querySelector('dd')?.textContent).toBe('Shopping (automatic)');
+      });
     });
 
     it('gives a change up on Cancel', async () => {

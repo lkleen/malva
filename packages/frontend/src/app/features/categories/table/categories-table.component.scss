@@ -25,3 +25,9 @@
 .tax-cell__note {
   color: var(--text-muted);
 }
+
+.category-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

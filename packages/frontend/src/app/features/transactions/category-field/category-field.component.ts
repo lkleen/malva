@@ -15,6 +15,7 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { TranslationService } from '../../../core/services/translation.service';
+import { CategorySwatchComponent } from '../../../shared/components/category-swatch/category-swatch.component';
 import { CategoryPickerComponent } from '../category-picker/category-picker.component';
 
 let nextId = 0;
@@ -28,7 +29,7 @@ let nextId = 0;
   templateUrl: './category-field.component.html',
   styleUrl: './category-field.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CategoryPickerComponent, CdkTrapFocus, OverlayModule],
+  imports: [CategoryPickerComponent, CategorySwatchComponent, CdkTrapFocus, OverlayModule],
 })
 export class CategoryFieldComponent {
   protected readonly i18n = inject(TranslationService);
@@ -44,17 +45,32 @@ export class CategoryFieldComponent {
   readonly categories = input<readonly CategoryRow[] | null>(null);
   /** What `null` is called. */
   readonly noneKey = input<TranslationKey>('transactions.edit.noCategory');
+  /** The button that picks `null`; like {@link noneKey} unless given. */
+  readonly clearKey = input<TranslationKey | null>(null);
+  /** The category shown while `value` is `null`: the one that then applies by itself. */
+  readonly automaticId = input<number | null>(null);
   readonly picked = output<number | null>();
 
   protected readonly id: string = `category-field-${nextId++}`;
   protected readonly isOpen = signal<boolean>(false);
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
-  protected readonly text = computed<string>(() => {
+  /** The category to show: the chosen one, else the one that applies by itself. */
+  protected readonly shownId = computed<number | null>(() => {
     const value: number | null | undefined = this.value();
-    if (value === undefined) return this.placeholder();
-    if (value === null) return this.i18n.t(this.noneKey());
-    return this.finance.categoryPathsById().get(value) ?? String(value);
+    return value === null ? this.automaticId() : (value ?? null);
+  });
+
+  protected readonly text = computed<string>(() => {
+    if (this.value() === undefined) return this.placeholder();
+    const id: number | null = this.shownId();
+    if (id === null) return this.i18n.t(this.noneKey());
+    return this.finance.categoryPathsById().get(id) ?? String(id);
+  });
+
+  protected readonly color = computed<string | null>(() => {
+    const id: number | null = this.shownId();
+    return id === null ? null : (this.finance.categoryColorsById().get(id) ?? null);
   });
 
   protected readonly positions: ConnectedPosition[] = [

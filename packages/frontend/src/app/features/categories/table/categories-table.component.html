@@ -8,6 +8,12 @@
   [activeRowId]="selection.categoryId()"
   (rowActivated)="editor.activate($event.id)"
 >
+  <ng-template appDataTableCell="name" let-row let-text="valueFormatted">
+    <span class="category-cell">
+      <app-category-swatch [color]="finance.categoryColorsById().get(row.id) ?? null" />
+      {{ text }}
+    </span>
+  </ng-template>
   <ng-template appDataTableCell="amount" let-value="value">
     <app-transaction-amount-cell [amount]="asAmount(value)" />
   </ng-template>

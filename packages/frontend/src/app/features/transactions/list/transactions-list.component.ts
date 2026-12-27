@@ -8,6 +8,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { CategorySwatchComponent } from '../../../shared/components/category-swatch/category-swatch.component';
 import { DataTableCellDirective } from '../../../shared/components/data-table/data-table-cell.directive';
 import { DataTableComponent } from '../../../shared/components/data-table/data-table.component';
 import type {
@@ -42,6 +43,7 @@ import { TransactionsExport } from '../export/transactions-export';
     DataTableComponent,
     DataTableCellDirective,
     AmountCellComponent,
+    CategorySwatchComponent,
     TransactionsSelectionBarComponent,
   ],
 })

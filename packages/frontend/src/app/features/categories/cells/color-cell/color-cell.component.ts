@@ -11,9 +11,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ColorCellComponent {
-  /** The CSS colour (`toCssColor`), `null` when the row has no active custom colour. */
+  /** The CSS colour, `null` when the category has none of its own. */
   readonly cssColor = input.required<string | null>();
 
-  /** The colour exactly as stored (`"r,g,b"` or `"#rrggbb"`). */
+  /** The colour exactly as stored (`#rrggbb`). */
   readonly stored = input.required<string | null>();
 }

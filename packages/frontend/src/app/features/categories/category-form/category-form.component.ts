@@ -36,10 +36,15 @@ export class CategoryFormComponent {
   protected readonly i18n = inject(TranslationService);
   private readonly finance = inject(FinanceStore);
   private readonly nameField = viewChild.required<ElementRef<HTMLInputElement>>('nameField');
+  private readonly colorField = viewChild.required<ElementRef<HTMLInputElement>>('colorField');
 
   readonly state = input.required<CategoryFormState>();
 
   protected readonly nameId: string = CATEGORY_NAME_ID;
+  protected readonly colorId: string = 'category-edit-color';
+  protected readonly colorHintId: string = 'category-edit-color-hint';
+  /** `<input type="color">` needs a value; shown while no colour applies. */
+  protected readonly fallbackColor: string = '#808080';
   protected readonly patternErrorId: string = 'category-edit-pattern-error';
   protected readonly taxId: string = 'category-edit-tax';
   protected readonly taxDescriptionId: string = 'category-edit-tax-description';
@@ -95,8 +100,9 @@ export class CategoryFormComponent {
     this.state().typeChoice.set(value);
   }
 
-  protected onColorInput(event: Event): void {
-    this.state().colorHex.set(this.valueOf(event));
-    this.state().customColor.set(true);
+  /** The button goes away with the colour, so the focus moves to the field. */
+  protected removeColor(): void {
+    this.state().color.set(null);
+    this.colorField().nativeElement.focus();
   }
 }

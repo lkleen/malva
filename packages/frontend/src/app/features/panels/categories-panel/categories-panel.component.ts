@@ -7,8 +7,8 @@ import { FilterStore } from '../../../core/finance/filter.store';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { LocaleService } from '../../../core/services/locale.service';
 import { TranslationService } from '../../../core/services/translation.service';
-import { toCssColor } from '../../../core/utils/category-color';
 import { type DateRange, isInRange } from '../../../core/utils/date-range';
+import { CategorySwatchComponent } from '../../../shared/components/category-swatch/category-swatch.component';
 
 /**
  * The categories with the sums of the period and the ticked accounts. A click shows only the
@@ -20,7 +20,7 @@ import { type DateRange, isInRange } from '../../../core/utils/date-range';
   templateUrl: './categories-panel.component.html',
   styleUrl: './categories-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, NgTemplateOutlet],
+  imports: [CategorySwatchComponent, DecimalPipe, NgTemplateOutlet],
 })
 export class CategoriesPanelComponent {
   protected readonly i18n = inject(TranslationService);
@@ -64,7 +64,8 @@ export class CategoriesPanelComponent {
   }
 
   protected colorOf(sum: CategorySum): string | null {
-    return sum.category === null ? null : toCssColor(sum.category);
+    if (sum.category === null) return null;
+    return this.finance.categoryColorsById().get(sum.category.id) ?? null;
   }
 
   protected isExpanded(sum: CategorySum): boolean {

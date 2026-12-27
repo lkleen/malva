@@ -206,8 +206,7 @@ drift apart. They are authored as `.d.ts` files, which TypeScript type-checks bu
 the package needs no build step and the backend's `dist/` layout is unchanged.
 
 `GET /api/categories` returns `CategoryRow` rows: the `categories` columns as stored. `color` is
-`#rrggbb` or `null` (no own colour); `toCssColor()` (`core/utils/category-color.ts`) passes it
-on. The category write routes use `CategoryEditableFields` (every column but `id`),
+`#rrggbb` or `null` (no own colour, see [Category form](#category-form)). The category write routes use `CategoryEditableFields` (every column but `id`),
 `CategoryCreateRequest`, `CategoryUpdateRequest` and `CategoryCycleError`, all declared in
 `@malva/shared/contracts/categories`.
 
@@ -351,7 +350,9 @@ provides another scope. The panels of this page:
   per currency, of the ticked accounts. The categories panel shows the sum of each category in the period
   and the chosen accounts, not narrowed by the search, and names categories with an invalid pattern.
 - **Edit transaction** (`TransactionPanelComponent`) edits comment and category of the active
-  transaction, or the category of all ticked ones. Its state is in `TransactionEditor`, which the view
+  transaction, or the category of all ticked ones. A transaction without a stored category shows the one
+  its pattern match gives it, marked as assigned automatically; nothing is stored for it, and choosing a
+  category stores it for this transaction. Its state is in `TransactionEditor`, which the view
   provides, so input survives closing the panel. A save sends the values the edit started from as
   `expected`; on `409` the input stays, and "Discard my change and show the current values" reloads.
 - **History** charts income and expenses per month: the period, but at least 12 months, with the months
@@ -420,7 +421,8 @@ other. `BankSyncs` holds no PIN and no TAN.
 each category's transactions in the period, those of its subcategories included (`CategoriesStore`). Every
 other column is rendered as stored: `kind` is translated (expense, income, `NULL` = any), `account_id`
 is resolved to the account label, the booleans `is_regex` and `skip_in_reports` show as yes/no, and the
-`color` column as a swatch. The "Tax section" column shows each category's effective tax section
+`color` column as a swatch. In front of each name is the color the category is shown in (see
+[Category form](#category-form)). The "Tax section" column shows each category's effective tax section
 (inherited ones muted, "Not tax-relevant" for `St-0`). The toolbar has the period, the search (driving the
 tree through `quickFilterText`), expand/collapse-all, the density for view `categories` and the Panels
 menu. A click, or Edit in the row menu, chooses a category for the panels around it:
@@ -443,6 +445,10 @@ from the component that shows it; `CategoryForms` makes it. `<app-category-form>
 regex flag, type, account, account category, number, colour, comment, the skip-in-reports flag, and the
 tax section ("As parent category", a section, or "Not tax-relevant", with the chosen section's guidance
 underneath).
+
+A category without a `color` of its own is shown in that of its nearest ancestor with one
+(`categoryColors()`, `FinanceStore.categoryColorsById`); only the own color is stored. Every place that
+names a category in a list shows it with `<app-category-swatch>`, neutral when no color applies.
 
 `<app-category-matches>` lists every transaction that the form's pattern, type and account scope match,
 updated as you type (debounced 300 ms). Its status column shows "assigned here", "stored as ‹category›" or

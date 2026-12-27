@@ -26,6 +26,42 @@
     </div>
 
     <div class="category-edit__field">
+      <label class="category-edit__label" [for]="colorId">{{
+        i18n.t('categories.colColor')
+      }}</label>
+      <div class="category-edit__row">
+        <input
+          #colorField
+          class="category-edit__color"
+          type="color"
+          [id]="colorId"
+          [attr.aria-describedby]="state().color() === null ? colorHintId : null"
+          [value]="state().color() ?? state().inheritedColor() ?? fallbackColor"
+          (input)="state().color.set(valueOf($event))"
+        />
+        @if (state().color() === null) {
+          <span class="category-edit__hint" [id]="colorHintId">{{
+            i18n.t(
+              state().inheritedColor() === null
+                ? 'categories.edit.noColor'
+                : 'categories.edit.colorInherited'
+            )
+          }}</span>
+        } @else {
+          <button type="button" class="toolbar-control" (click)="removeColor()">
+            {{
+              i18n.t(
+                state().inheritedColor() === null
+                  ? 'categories.edit.removeColor'
+                  : 'categories.edit.inheritColor'
+              )
+            }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="category-edit__field">
       <label class="category-edit__label" [for]="taxId">{{
         i18n.t('categories.colTaxSection')
       }}</label>
@@ -151,24 +187,6 @@
           (input)="state().number.set(valueOf($event))"
         />
       </div>
-    </div>
-
-    <div class="category-edit__row">
-      <label class="category-edit__check">
-        <input
-          type="checkbox"
-          [checked]="state().customColor()"
-          (change)="state().customColor.set(checkedOf($event))"
-        />
-        {{ i18n.t('categories.colColor') }}
-      </label>
-      <input
-        class="category-edit__color"
-        type="color"
-        [attr.aria-label]="i18n.t('categories.colColor')"
-        [value]="state().colorHex()"
-        (input)="onColorInput($event)"
-      />
     </div>
 
     <label class="category-edit__check">

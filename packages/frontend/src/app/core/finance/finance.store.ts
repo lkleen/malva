@@ -10,6 +10,7 @@ import type {
 } from '@malva/shared/contracts/transactions';
 import { Observable, Subscription, forkJoin, map, tap } from 'rxjs';
 import { ApiService } from '../services/api.service';
+import { categoryColors } from '../utils/category-color';
 import { assignCategories, type CategoryAssignment } from '../utils/category-matching';
 import { categoryPaths } from '../utils/category-path';
 import { type RequestFailure, requestFailureOf } from '../utils/trace-id';
@@ -56,6 +57,11 @@ export class FinanceStore {
   /** Every category's root-to-leaf name path, computed once per load rather than per cell. */
   readonly categoryPathsById = computed<ReadonlyMap<number, string>>(() =>
     categoryPaths(this.categories()),
+  );
+
+  /** The colour each category is shown in, own or inherited; none has no entry. */
+  readonly categoryColorsById = computed<ReadonlyMap<number, string>>(() =>
+    categoryColors(this.categories()),
   );
 
   /**
