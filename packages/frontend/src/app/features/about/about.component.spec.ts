@@ -12,8 +12,12 @@ const COMMIT: string = 'f6c2999e7deb2ebd43b3b28006756d5d72a38bb1';
 const REPOSITORY: string = 'https://github.com/lkleen/malva';
 
 const NOTES: ReleaseNotes = {
-  en: [{ version: '0.1.0', date: '2026-12-28', highlights: ['One'] }],
-  de: [{ version: '0.1.0', date: '2026-12-28', highlights: ['Eins'] }],
+  en: [
+    { version: '0.1.0', date: '2026-12-28', sections: [{ category: 'features', items: ['One'] }] },
+  ],
+  de: [
+    { version: '0.1.0', date: '2026-12-28', sections: [{ category: 'features', items: ['Eins'] }] },
+  ],
 };
 
 describe('AboutComponent', () => {

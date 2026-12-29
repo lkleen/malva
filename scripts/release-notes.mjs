@@ -6,6 +6,9 @@ import { readFileSync } from 'node:fs';
 
 const LANGUAGES = ['en', 'de'];
 
+// The categories in the order a release lists them, with their headings on GitHub.
+const HEADINGS = { features: 'Features', changes: 'Changes', bugfixes: 'Bugfixes' };
+
 // Relative to this script, so the working directory does not matter.
 function readJson(path) {
   return JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
@@ -26,15 +29,28 @@ function readEntry(language, version) {
   if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
     throw new Error(`${path}: the date of ${version} must be YYYY-MM-DD`);
   }
-  const { highlights } = entry;
-  if (
-    !Array.isArray(highlights) ||
-    highlights.length === 0 ||
-    !highlights.every((text) => typeof text === 'string' && text.trim() !== '')
-  ) {
-    throw new Error(`${path}: ${version} needs at least one highlight, each a non-empty text`);
+  const { sections } = entry;
+  if (!Array.isArray(sections) || sections.length === 0) {
+    throw new Error(`${path}: ${version} needs at least one section`);
+  }
+  for (const { category, items } of sections) {
+    if (!Object.hasOwn(HEADINGS, category)) {
+      throw new Error(`${path}: ${version} has the unknown category ${category}`);
+    }
+    if (
+      !Array.isArray(items) ||
+      items.length === 0 ||
+      !items.every((text) => typeof text === 'string' && text.trim() !== '')
+    ) {
+      throw new Error(`${path}: ${category} of ${version} needs items, each a non-empty text`);
+    }
   }
   return entry;
+}
+
+// What both languages must have in common, e.g. `features: 3, bugfixes: 1`.
+function outline(entry) {
+  return entry.sections.map(({ category, items }) => `${category}: ${items.length}`).join(', ');
 }
 
 function releaseNotes(args) {
@@ -50,13 +66,16 @@ function releaseNotes(args) {
   if (english.date !== german.date) {
     throw new Error(`The dates of ${version} differ: ${english.date} (en), ${german.date} (de)`);
   }
-  if (english.highlights.length !== german.highlights.length) {
+  if (outline(english) !== outline(german)) {
     throw new Error(
-      `The numbers of highlights of ${version} differ: ` +
-        `${english.highlights.length} (en), ${german.highlights.length} (de)`,
+      `The sections of ${version} differ: ${outline(english)} (en), ${outline(german)} (de)`,
     );
   }
-  return english.highlights.map((text) => `- ${text}`).join('\n');
+  return english.sections
+    .map(({ category, items }) =>
+      [`## ${HEADINGS[category]}`, '', ...items.map((text) => `- ${text}`)].join('\n'),
+    )
+    .join('\n\n');
 }
 
 try {

@@ -124,8 +124,8 @@ GitHub), automatic version bumps.
   mounted in `app.ts` next to `/banks`: behind the auth gate, before `createUserDbMiddleware`, so it
   works without a user database.
 - **Notes:** `packages/frontend/src/release-notes/{en,de}.json`, entries
-  `{ version, date, highlights[] }`, newest first, starting as `[]`. A spec checks that both files
-  have the same versions, dates and number of highlights, in descending order.
+  `{ version, date, sections: [{ category, items[] }] }` (features, changes, bugfixes), newest first, starting as `[]`. A spec checks that both files
+  have the same versions, dates and number of items per category, in descending order.
 - **Page:** `features/about/`, lazy, using `ViewToolbarComponent` and `TabNavComponent`, with one child route per tab. The route `:locale/about` goes
   before `:locale` in `app.routes.ts` with only `supportedLocaleGuard`, so it also opens before the
   database is set up. Loading and failure states follow the existing pattern with `TraceIdComponent`.

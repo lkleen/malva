@@ -8,12 +8,26 @@ import { ReleaseNotesTabComponent } from './release-notes-tab.component';
 
 const NOTES: ReleaseNotes = {
   en: [
-    { version: '0.2.0', date: '2027-02-14', highlights: ['Two', 'Three'] },
-    { version: '0.1.0', date: '2026-12-28', highlights: ['One'] },
+    {
+      version: '0.2.0',
+      date: '2027-02-14',
+      sections: [
+        { category: 'features', items: ['Two'] },
+        { category: 'bugfixes', items: ['Three'] },
+      ],
+    },
+    { version: '0.1.0', date: '2026-12-28', sections: [{ category: 'changes', items: ['One'] }] },
   ],
   de: [
-    { version: '0.2.0', date: '2027-02-14', highlights: ['Zwei', 'Drei'] },
-    { version: '0.1.0', date: '2026-12-28', highlights: ['Eins'] },
+    {
+      version: '0.2.0',
+      date: '2027-02-14',
+      sections: [
+        { category: 'features', items: ['Zwei'] },
+        { category: 'bugfixes', items: ['Drei'] },
+      ],
+    },
+    { version: '0.1.0', date: '2026-12-28', sections: [{ category: 'changes', items: ['Eins'] }] },
   ],
 };
 
@@ -57,11 +71,13 @@ describe('ReleaseNotesTabComponent', () => {
 
     expect(texts(fixture, 'h2')).toEqual(['0.2.0', '0.1.0']);
     expect(texts(fixture, 'time')).toEqual(['February 14, 2027', 'December 28, 2026']);
+    expect(texts(fixture, 'h3')).toEqual(['Features', 'Bugfixes', 'Changes']);
     expect(texts(fixture, 'li')).toEqual(['Two', 'Three', 'One']);
 
     TestBed.inject(LocaleService).locale.set('de');
     fixture.detectChanges();
 
+    expect(texts(fixture, 'h3')).toEqual(['Neu', 'Fehlerbehebungen', 'Änderungen']);
     expect(texts(fixture, 'li')).toEqual(['Zwei', 'Drei', 'Eins']);
   });
 

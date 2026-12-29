@@ -9,11 +9,18 @@
         <span class="release-notes-tab__running">{{ i18n.t('about.releaseNotes.running') }}</span>
       }
     </div>
-    <ul class="release-notes-tab__highlights">
-      @for (highlight of release.highlights; track $index) {
-        <li class="release-notes-tab__highlight">{{ highlight }}</li>
+    <div class="release-notes-tab__sections">
+      @for (section of release.sections; track section.category) {
+        <div>
+          <h3 class="release-notes-tab__category">{{ i18n.t(categoryKeys[section.category]) }}</h3>
+          <ul class="release-notes-tab__items">
+            @for (item of section.items; track $index) {
+              <li class="release-notes-tab__item">{{ item }}</li>
+            }
+          </ul>
+        </div>
       }
-    </ul>
+    </div>
   </section>
 } @empty {
   <p class="release-notes-tab__empty">{{ i18n.t('about.releaseNotes.empty') }}</p>

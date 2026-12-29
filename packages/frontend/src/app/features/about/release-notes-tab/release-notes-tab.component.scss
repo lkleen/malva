@@ -53,15 +53,26 @@
   font-weight: 600;
 }
 
-.release-notes-tab__highlights {
+.release-notes-tab__sections {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
+  gap: 1rem;
+}
+
+.release-notes-tab__category {
+  margin: 0 0 0.375rem;
+  font-size: var(--text-sm);
+}
+
+.release-notes-tab__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
   margin: 0;
   padding-inline-start: 1.125rem;
 }
 
-.release-notes-tab__highlight::marker {
+.release-notes-tab__item::marker {
   color: var(--release-notes-marker-color);
 }
 

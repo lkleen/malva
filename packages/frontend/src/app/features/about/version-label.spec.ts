@@ -11,7 +11,7 @@ import {
 const COMMIT: string = 'f6c2999e7deb2ebd43b3b28006756d5d72a38bb1';
 
 const NOTES: readonly ReleaseNote[] = [
-  { version: '0.1.0', date: '2026-12-28', highlights: ['One'] },
+  { version: '0.1.0', date: '2026-12-28', sections: [{ category: 'features', items: ['One'] }] },
 ];
 
 const release: About = { version: '0.1.0', build: { state: 'release', commit: COMMIT } };

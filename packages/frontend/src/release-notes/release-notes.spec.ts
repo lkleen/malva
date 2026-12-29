@@ -1,6 +1,14 @@
-import type { ReleaseNote, ReleaseNotes } from '../app/features/about/release-notes';
+import type {
+  ReleaseCategory,
+  ReleaseNote,
+  ReleaseNotes,
+  ReleaseSection,
+} from '../app/features/about/release-notes';
 import de from './de.json';
 import en from './en.json';
+
+/** The categories in the order a release lists them. */
+const CATEGORIES: readonly ReleaseCategory[] = ['features', 'changes', 'bugfixes'];
 
 const VERSION_PATTERN: RegExp = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -39,9 +47,17 @@ function fileProblems(notes: readonly ReleaseNote[]): string[] {
       }
     }
     if (!isIsoDate(note.date)) problems.push(`date ${note.date}`);
-    if (note.highlights.length === 0) problems.push(`no highlights in ${note.version}`);
-    if (note.highlights.some((highlight: string): boolean => highlight.trim() === '')) {
-      problems.push(`empty highlight in ${note.version}`);
+    const found: string = note.sections.map((s: ReleaseSection): string => s.category).join();
+    const expected: string = CATEGORIES.filter((category: ReleaseCategory): boolean =>
+      note.sections.some((s: ReleaseSection): boolean => s.category === category),
+    ).join();
+    if (found === '') problems.push(`no sections in ${note.version}`);
+    // Also catches an unknown or repeated category.
+    else if (found !== expected) problems.push(`categories ${found} in ${note.version}`);
+    for (const section of note.sections) {
+      if (section.items.length === 0 || section.items.some((item: string) => item.trim() === '')) {
+        problems.push(`empty ${section.category} in ${note.version}`);
+      }
     }
     return problems;
   });
@@ -50,27 +66,32 @@ function fileProblems(notes: readonly ReleaseNote[]): string[] {
 /** What the translations must have in common, one line per release. */
 function outline(notes: readonly ReleaseNote[]): string[] {
   return notes.map(
-    (note: ReleaseNote): string => `${note.version} ${note.date} ${note.highlights.length}`,
+    (note: ReleaseNote): string =>
+      `${note.version} ${note.date} ` +
+      note.sections.map((s: ReleaseSection): string => `${s.category}:${s.items.length}`).join(),
   );
 }
 
 describe('release note files', () => {
-  const files: ReleaseNotes = { en, de };
+  const files: ReleaseNotes = {
+    en: en as readonly ReleaseNote[],
+    de: de as readonly ReleaseNote[],
+  };
 
   it.each(['en', 'de'] as const)('%s.json is well formed', (locale: 'en' | 'de') => {
     expect(fileProblems(files[locale])).toEqual([]);
   });
 
-  it('has the same versions, dates and highlight counts in both languages', () => {
+  it('has the same versions, dates, categories and item counts in both languages', () => {
     expect(outline(files.de)).toEqual(outline(files.en));
   });
 });
 
-// The real files are empty until the first release, so the checks are proven on samples.
+// The real files only prove that the checks accept them; samples prove what they reject.
 describe('release note checks', () => {
   const sample: readonly ReleaseNote[] = [
-    { version: '0.10.0', date: '2027-02-14', highlights: ['Two'] },
-    { version: '0.9.1', date: '2026-12-28', highlights: ['One'] },
+    { version: '0.10.0', date: '2027-02-14', sections: [{ category: 'features', items: ['Two'] }] },
+    { version: '0.9.1', date: '2026-12-28', sections: [{ category: 'bugfixes', items: ['One'] }] },
   ];
 
   it('accept a well formed list', () => {
@@ -83,15 +104,29 @@ describe('release note checks', () => {
     ['a short version', [{ ...sample[0], version: '0.1' }], 'version 0.1'],
     ['a day that does not exist', [{ ...sample[0], date: '2027-02-30' }], 'date 2027-02-30'],
     ['another date format', [{ ...sample[0], date: '14.02.2027' }], 'date 14.02.2027'],
-    ['no highlights', [{ ...sample[0], highlights: [] }], 'no highlights in 0.10.0'],
-    ['a blank highlight', [{ ...sample[0], highlights: [' '] }], 'empty highlight in 0.10.0'],
+    ['no sections', [{ ...sample[0], sections: [] }], 'no sections in 0.10.0'],
+    [
+      'a section without items',
+      [{ ...sample[0], sections: [{ category: 'changes', items: [] }] }],
+      'empty changes in 0.10.0',
+    ],
+    [
+      'a blank item',
+      [{ ...sample[0], sections: [{ category: 'features', items: [' '] }] }],
+      'empty features in 0.10.0',
+    ],
+    [
+      'categories in another order',
+      [{ ...sample[0], sections: [...sample[1].sections, ...sample[0].sections] }],
+      'categories bugfixes,features in 0.10.0',
+    ],
   ])('reject %s', (_case: string, notes: readonly ReleaseNote[], problem: string) => {
     expect(fileProblems(notes)).toEqual([problem]);
   });
 
-  it('tell translations apart by their highlight count', () => {
-    expect(outline([{ ...sample[0], highlights: ['Zwei', 'Drei'] }])).not.toEqual(
-      outline([sample[0]]),
-    );
+  it('tell translations apart by their item count', () => {
+    expect(
+      outline([{ ...sample[0], sections: [{ category: 'features', items: ['Zwei', 'Drei'] }] }]),
+    ).not.toEqual(outline([sample[0]]));
   });
 });

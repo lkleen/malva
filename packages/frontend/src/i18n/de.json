@@ -822,6 +822,9 @@
   "about.origin.beforeLink": "Malva wurde von",
   "about.origin.afterLink": " inspiriert, der Homebanking-Anwendung von Olaf Willuhn. Es begann als „hibiscus-frontend“, eine Weboberfläche für Hibiscus-Datenbanken. Heute hat Malva eine eigene Datenbank und kann Ihre Daten aus Hibiscus importieren.",
   "about.origin.fints": "Auch mit Banken spricht Malva unter eigenem Namen. Für FinTS, den deutschen Standard im Onlinebanking, hat Malva eine eigene Produktregistrierung bei der Deutschen Kreditwirtschaft. Der Abruf Ihrer Umsätze ist damit nicht auf Hibiscus angewiesen.",
+  "about.releaseNotes.features": "Neu",
+  "about.releaseNotes.changes": "Änderungen",
+  "about.releaseNotes.bugfixes": "Fehlerbehebungen",
   "about.releaseNotes.running": "Laufende Version",
   "about.releaseNotes.empty": "Hier stehen noch keine Versionshinweise. Sie beginnen mit dem ersten Release."
 }

@@ -70,8 +70,9 @@ version bump. Raise it, never do it silently.
 - **Release branch:** `main`, pushed to the remote `origin`.
 - **Release notes:** `packages/frontend/src/release-notes/en.json` and `packages/frontend/src/release-notes/de.json`.
 - **Languages:** write English first, then translate to German. Use the tone of
-  `packages/frontend/src/i18n/de.json` and address the reader as "Sie".
-- **Entry format:** `{ "version", "date", "highlights": string[] }`, newest first.
+  `packages/frontend/src/i18n/de.json`.
+- **Entry format:** `{ "version", "date", "sections": [{ "category", "items": string[] }] }`, newest
+  first; categories `features`, `changes`, `bugfixes`, in that order, empty ones left out.
 - **Audience:** people who use or host Malva, not developers.
 - **Format command:** `pnpm format:fix` after editing the notes files.
 - **Version files:** `packages/backend/package.json` is the only version source; the other packages stay at `0.0.0`.
