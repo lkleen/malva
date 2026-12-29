@@ -1,0 +1,15 @@
+.external-link {
+  text-underline-offset: 2px;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.external-link__icon {
+  inline-size: 0.8125rem;
+  block-size: 0.8125rem;
+  margin-inline-start: 0.3rem;
+  vertical-align: -0.0625rem;
+}

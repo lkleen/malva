@@ -1,0 +1,78 @@
+:host {
+  --release-notes-muted-color: var(--text-muted);
+  --release-notes-divider-color: var(--surface-border);
+  --release-notes-marker-color: var(--color-accent);
+  // The hover shade, not the accent: the accent misses 4.5:1 on its own tint in some themes.
+  --release-notes-running-color: var(--color-accent-hover);
+  --release-notes-running-bg: var(--color-accent-subtle);
+
+  display: block;
+}
+
+.release-notes-tab__release {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--release-notes-divider-color);
+
+  &:first-child {
+    padding-block-start: 0;
+  }
+
+  &:last-child {
+    border-block-end: none;
+  }
+}
+
+.release-notes-tab__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+}
+
+.release-notes-tab__version {
+  margin: 0;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.release-notes-tab__date {
+  color: var(--release-notes-muted-color);
+  font-size: var(--text-sm);
+}
+
+.release-notes-tab__running {
+  margin-block-start: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--release-notes-running-bg);
+  color: var(--release-notes-running-color);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.release-notes-tab__highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding-inline-start: 1.125rem;
+}
+
+.release-notes-tab__highlight::marker {
+  color: var(--release-notes-marker-color);
+}
+
+.release-notes-tab__empty {
+  margin: 0;
+  color: var(--release-notes-muted-color);
+}
+
+@container (min-width: 640px) {
+  // --ds-breakpoint-sm
+  .release-notes-tab__release {
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+}

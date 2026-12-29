@@ -1,6 +1,6 @@
 {
   "name": "@malva/shared",
-  "version": "0.0.1",
+  "version": "0.0.0",
   "private": true,
   "description": "Types-only API contracts shared by backend and frontend (no runtime code, no build step).",
   "exports": {

@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
+import type { About } from '@malva/shared/contracts/about';
 import type { DatePresetList, TableDensities } from '@malva/shared/contracts/user-settings';
 import type {
   TaxSection,
@@ -89,6 +90,11 @@ export class ApiService {
 
   getMe(): Observable<Me> {
     return this.http.get<Me>('/api/me');
+  }
+
+  /** Which Malva is running. */
+  getAbout(): Observable<About> {
+    return this.http.get<About>('/api/about');
   }
 
   getAccounts(): Observable<AccountRow[]> {

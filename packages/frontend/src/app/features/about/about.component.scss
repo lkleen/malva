@@ -1,0 +1,12 @@
+:host {
+  display: contents;
+}
+
+.about {
+  max-inline-size: var(--layout-prose-width);
+  margin-inline: 0;
+}
+
+.about__tabs {
+  margin-block-start: 1.75rem;
+}

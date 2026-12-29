@@ -51,6 +51,14 @@ describe('ApiService', () => {
     });
   });
 
+  it('requests /api/about', () => {
+    service.getAbout().subscribe();
+
+    const req = httpMock.expectOne('/api/about');
+    expect(req.request.method).toBe('GET');
+    req.flush({ version: '0.1.0', build: null });
+  });
+
   it('requests /api/accounts', () => {
     service.getAccounts().subscribe();
 

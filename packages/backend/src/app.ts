@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from 'pino';
 import { loadBankDirectory } from './banks/bank-directory';
+import type { AboutProvider } from './about/build-info';
 import type { BankServices } from './bank-connections/create-bank-services';
 import type { Config } from './config/config';
 import type { DataSourceParts } from './data-source';
@@ -23,6 +24,7 @@ import { MysqlHibiscusReader } from './import/hibiscus-reader';
 import { ImportService } from './import/import-service';
 import type { AppUserRepository } from './repositories/app-user';
 import type { Repositories } from './repositories/repositories';
+import { createAboutRouter } from './routes/about';
 import { createAccountsRouter } from './routes/accounts';
 import { createBankConnectionsRouter } from './routes/bank-connections';
 import { createBanksRouter } from './routes/banks';
@@ -42,13 +44,15 @@ export interface AppParams {
   readonly config: Config;
   readonly dataSource: DataSourceParts;
   readonly bankServices: BankServices;
+  /** Answers `GET /api/about`. */
+  readonly about: AboutProvider;
   /** The built frontend; served only when the directory exists. */
   readonly publicDir: string;
 }
 
 /** Builds the Express app: middleware, API routes, static frontend, error handler. */
 export function createApp(params: AppParams): Express {
-  const { config, dataSource, bankServices, publicDir } = params;
+  const { config, dataSource, bankServices, about, publicDir } = params;
   const repositories: Repositories = dataSource.repositories;
   const databases: UserDatabases = dataSource.databases;
   const appUsers: AppUserRepository = repositories.appUsers;
@@ -86,6 +90,8 @@ export function createApp(params: AppParams): Express {
     '/banks',
     createBanksRouter({ dataSource: config.DATA_SOURCE, directory: loadBankDirectory() }),
   );
+  // Also without a user database: it says which Malva runs, for anyone signed in.
+  api.use('/about', createAboutRouter(about));
   // Every route below runs in the user's context, on the user's own database.
   api.use(createUserDbMiddleware(databases));
   api.use('/me', createMeRouter({ databases, dataSource: config.DATA_SOURCE }));

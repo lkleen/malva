@@ -1,0 +1,41 @@
+<div class="about-version__product">
+  <div class="about-version__mark"><app-logo class="about-version__logo" [wordmark]="false" /></div>
+
+  <div class="about-version__text">
+    @let current = version();
+    @let load = state();
+    @if (current) {
+      <p class="about-version__number">
+        Malva {{ current.label.main }}<wbr />{{ current.label.suffix }}
+      </p>
+      @if (current.description) {
+        <p class="about-version__build">{{ current.description }}</p>
+      }
+    } @else {
+      <p class="about-version__number">Malva</p>
+      @if (load.status === 'failed') {
+        <p class="about-version__error" role="alert">
+          {{ i18n.t(errorKey(load.failure.status), { status: load.failure.status }) }}
+          <app-trace-id [traceId]="load.failure.traceId" />
+        </p>
+      } @else {
+        <p class="about-version__build" role="status">{{ i18n.t('about.version.loading') }}</p>
+      }
+    }
+  </div>
+</div>
+
+<dl class="about-version__facts">
+  <div class="about-version__fact">
+    <dt class="about-version__term">{{ i18n.t('about.source') }}</dt>
+    <dd class="about-version__value">
+      <app-external-link [href]="sourceUrl()" text="GitHub" />
+    </dd>
+  </div>
+  <div class="about-version__fact">
+    <dt class="about-version__term">{{ i18n.t('about.license') }}</dt>
+    <dd class="about-version__value">
+      <app-external-link [href]="licenseUrl()" text="AGPL-3.0" />
+    </dd>
+  </div>
+</dl>

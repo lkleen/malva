@@ -1,0 +1,87 @@
+:host {
+  --about-version-muted-color: var(--text-muted);
+  --about-version-error-color: var(--color-danger);
+  --about-version-divider-color: var(--surface-border);
+  --about-version-number-font: var(--font-display);
+  --about-version-number-size: var(--text-2xl);
+  --about-version-mark-zoom: 1.75;
+
+  display: block;
+}
+
+.about-version__product {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+// The mark's view box has air around the petals; pull it back to the text edge.
+.about-version__mark {
+  flex: none;
+  margin-inline-start: -0.5rem;
+}
+
+// The logo component comes in navigation sizes only; this one is a page's masthead.
+.about-version__logo {
+  display: block;
+  zoom: var(--about-version-mark-zoom);
+}
+
+.about-version__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.about-version__number {
+  margin: 0;
+  font-family: var(--about-version-number-font);
+  font-size: var(--about-version-number-size);
+  font-weight: var(--heading-weight);
+  letter-spacing: var(--heading-letter-spacing);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.about-version__build,
+.about-version__error {
+  margin: 0.25rem 0 0;
+  color: var(--about-version-muted-color);
+}
+
+.about-version__error {
+  color: var(--about-version-error-color);
+}
+
+.about-version__facts {
+  margin: 1.5rem 0 0;
+  border-block-start: 1px solid var(--about-version-divider-color);
+}
+
+.about-version__fact {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  padding-block: 0.625rem;
+  border-block-end: 1px solid var(--about-version-divider-color);
+}
+
+.about-version__term {
+  color: var(--about-version-muted-color);
+}
+
+.about-version__value {
+  margin: 0;
+}
+
+@container (min-width: 640px) {
+  // --ds-breakpoint-sm
+  :host {
+    --about-version-mark-zoom: 2.25;
+  }
+
+  .about-version__fact {
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+}

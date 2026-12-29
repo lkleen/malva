@@ -12,6 +12,11 @@
 #                 optional, a file holding Malva's FinTS product ID. Set only by the official
 #                 release workflow; the ID is embedded into the archives' backend, never into
 #                 packages/backend/dist. Unset: the archives have no FinTS product ID.
+#   RELEASE_BUILD
+#                 optional, `true` marks the archives as the tagged release itself; <version> must
+#                 then be the one in packages/backend/package.json. Set only by release.yml on a
+#                 tag. Otherwise they count as the commit checked out, with or without
+#                 uncommitted changes.
 #
 # Output: release/malva-<version>-<target>.(tar.gz|zip); downloads cached in
 # release/.cache.
@@ -80,11 +85,12 @@ fetch_node() {
 write_readme() {
   local file="$1" start="$2"
   cat >"$file" <<README
-Malva $VERSION - local test build
-=================================
+Malva $VERSION
+============
 
-Malva is a self-hosted personal-finance web app. This archive contains everything it needs
-(including Node.js); no Docker and no Node install required.
+Malva is a self-hosted personal-finance web app. This package runs it for one person on one
+computer and contains everything it needs (including Node.js); no Docker and no Node install
+required.
 
 Start:   run $start
          It asks whether to use the demo data or a local database stored in ~/.malva/data.
@@ -95,7 +101,7 @@ Options: $start --help
 macOS: if the system blocks the start, remove the quarantine flag once:
   xattr -dr com.apple.quarantine <this folder>
 
-For testing only. Do not use it to serve other people.
+This package is not meant for a server. Do not use it to serve other people.
 README
 }
 
@@ -109,6 +115,24 @@ if echo "$TARGETS" | grep -q "win-x64" && ! command -v zip >/dev/null 2>&1; then
 fi
 
 cd "$ROOT_DIR"
+
+# Taken before the build, so they describe the sources it starts from. Assigned one by one: a
+# failing git call stops the script instead of reading as "no changes".
+COMMIT="$(git rev-parse HEAD)"
+CHANGES="$(git status --porcelain)"
+if [ "${RELEASE_BUILD:-}" = "true" ]; then
+  PACKAGE_VERSION="$(node -p "require('./packages/backend/package.json').version")"
+  if [ "$VERSION" != "$PACKAGE_VERSION" ]; then
+    echo "Release $VERSION differs from packages/backend/package.json ($PACKAGE_VERSION)" >&2
+    exit 1
+  fi
+  BUILD_STATE="release"
+elif [ -n "$CHANGES" ]; then
+  BUILD_STATE="uncommitted"
+else
+  BUILD_STATE="commit"
+fi
+
 pnpm build
 
 mkdir -p "$OUT_DIR" "$CACHE_DIR"
@@ -134,6 +158,7 @@ cp -R "$ROOT_DIR/packages/backend/dist" "$APP_STAGE/dist"
 if [ -n "${FINTS_PRODUCT_ID_FILE:-}" ]; then
   node "$APP_STAGE/dist/fints/embed-product-id.js" "$FINTS_PRODUCT_ID_FILE" "$APP_STAGE/dist"
 fi
+node "$APP_STAGE/dist/about/write-build-info.js" "$COMMIT" "$BUILD_STATE" "$APP_STAGE/dist"
 cp -R "$ROOT_DIR/packages/frontend/dist/frontend/browser" "$APP_STAGE/public"
 cp "$DEMO_DATA" "$APP_STAGE/demo-data/"
 cp -R "$ROOT_DIR/packages/launcher/dist" "$APP_STAGE/launcher/dist"

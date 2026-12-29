@@ -1,0 +1,16 @@
+<app-view-toolbar titleKey="about.title" />
+
+<div class="view-body">
+  <div class="about">
+    <app-about-version />
+
+    <app-tab-nav
+      class="about__tabs"
+      [tabs]="tabs"
+      [basePath]="['/', locale(), 'about']"
+      ariaLabelKey="about.title"
+    />
+
+    <router-outlet />
+  </div>
+</div>

@@ -1,9 +1,10 @@
 import type { Express } from 'express';
 import type { Server } from 'node:http';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Logger } from 'pino';
 import { createApp } from './app';
+import { createAboutProvider, readAppVersion } from './about/build-info';
+import type { AboutProvider } from './about/build-info';
 import { createBankServices } from './bank-connections/create-bank-services';
 import type { BankServices } from './bank-connections/create-bank-services';
 import { startSyncScheduler } from './bank-connections/scheduler';
@@ -28,12 +29,7 @@ const KEEP_ALIVE_TIMEOUT_MS: number = 130_000;
 
 /** Malva's major.minor as the FinTS product version, from the backend's own `package.json`. */
 function readProductVersion(): string {
-  const path: string = join(__dirname, '..', 'package.json');
-  const pkg: { version?: unknown } = JSON.parse(readFileSync(path, 'utf8')) as {
-    version?: unknown;
-  };
-  if (typeof pkg.version !== 'string') throw new Error(`${path} has no version`);
-  return fintsProductVersion(pkg.version);
+  return fintsProductVersion(readAppVersion(join(__dirname, '..', 'package.json')));
 }
 
 async function start(config: Config, logger: Logger): Promise<void> {
@@ -61,10 +57,16 @@ async function start(config: Config, logger: Logger): Promise<void> {
       productVersion: readProductVersion(),
     }),
   });
+  // Reads the embedded build info now, so a malformed file fails here.
+  const about: AboutProvider = createAboutProvider({
+    version: readAppVersion(join(__dirname, '..', 'package.json')),
+    distDir: __dirname,
+  });
   const app: Express = createApp({
     config,
     dataSource,
     bankServices,
+    about,
     publicDir: join(__dirname, '..', 'public'),
   });
 

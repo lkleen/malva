@@ -151,6 +151,7 @@ other route answers `409` `{ error: 'database-not-configured' }` until the user 
 | Method & path                                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/me`                                 | The authenticated identity, `database: 'configured' \| 'unconfigured'` and `dataSource` (`Me`)                                                                                                                                                                                                                                                                                                                          |
+| `GET /api/about`                              | The running version and build (`About`: `version`, the last release; `build` with `state` `release`, `commit` or `uncommitted`, or `null` when the commit is unknown). Behind the auth gate, but needs no user database                                                                                                                                                                                                 |
 | `GET /api/user/database`                      | The user's database settings (`UserDatabase`, password never returned) and the operator's `allowedHosts` (`UserDatabaseResponse`)                                                                                                                                                                                                                                                                                       |
 | `PUT /api/user/database`                      | Save host, port, name, user and optionally the password (`UserDatabaseUpdateRequest`); the connection is tested first, and on success Malva creates or updates its tables; `204`; `400` `host-not-allowed`, a failed test, or a database holding other tables (`schema: 'other'`); `409` `schema-too-new`; `409` `busy` while an operation of the user runs; `409` `database-in-use` when another user has the database |
 | `POST /api/user/database/test`                | Test a connection without saving (`UserDatabaseTestResponse`: `ok`, `schema` — `empty`, `malva` or `other` —, `error`); the allowlist applies; `409` `schema-too-new`                                                                                                                                                                                                                                                   |
@@ -693,6 +694,12 @@ in-memory database between all of them.
   is disabled).
 - **Settings → Database** shows the same form (an empty password keeps the stored one); in
   `local` mode a read-only note, in `demo` mode the demo notice.
+- **About** (`features/about`, lazy): opened from the user menu. The route `/:locale/about` has only
+  `supportedLocaleGuard`, so it works before the database is set up. Its children are `project`
+  (the default: author, focus, origin) and `release-notes` (newest first, from
+  `packages/frontend/src/release-notes/{en,de}.json`, bundled with the app). The version, source and
+  license links stay on top. The version shows as `0.1.0` (release, with its date), `0.1.0.f6c2999`
+  (another commit), `0.1.0.f6c2999+uncommitted` (local changes) or `0.1.0+unknown` (commit not known).
 
 ## Authentication
 
@@ -874,12 +881,28 @@ The start scripts run the launcher, which asks for demo data or the local databa
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: format check,
 lint, typecheck and tests (with the build they depend on), the same as the pre-push hook. On a
 push to `main` it then calls `.github/workflows/image.yml` to build the image with the FinTS
-product ID and push it as `latest` and `sha-<commit>`; pull requests build no image.
+product ID and push it as `edge` and `sha-<commit>`; pull requests build no image.
 
-`.github/workflows/release.yml` runs on a semver tag push: lint and test, then the image
-(`linux/amd64`, `linux/arm64`, via `image.yml`) pushed to `ghcr.io/lkleen/malva` as `<version>` and
-`<major>.<minor>`, then package and `gh release create` with all archives. `workflow_dispatch` is a dry run that uploads workflow artifacts and builds the image
-without pushing. `NODE_VERSION` is pinned in the workflow.
+Versions: `packages/backend/package.json` is the only version source. The release commit bumps it
+(`claude --agent create-tag` does this locally; CI never creates tags). The other packages stay at
+`0.0.0`. Tags are `x.y.z` without `v`.
+
+`.github/workflows/release.yml` runs on a semver tag push. Its `checks` job first runs
+`scripts/release-notes.mjs <version>`, which fails unless the tag, the backend version and the newest
+entry of both notes files agree, and it checks that the tagged commit is on `main`. Then it runs lint,
+typecheck and test, the image (`linux/amd64`, `linux/arm64`, via `image.yml`) pushed to
+`ghcr.io/lkleen/malva` as `<version>`, `<major>.<minor>` and `latest`, and package, then
+`gh release create --notes-file` with the English entry and all archives. `workflow_dispatch` is a
+dry run that uploads workflow artifacts and builds the image without pushing. `NODE_VERSION` is pinned
+in the workflow. `latest` is the newest release; `edge` follows `main`. See
+[ADR 0006](adr/0006-version-source-tag-flow-and-image-tags.md).
+
+Build info: a built backend carries `dist/build-info.json` (`state` `release`, `commit` or
+`uncommitted`, and `commit`), written by `dist/about/write-build-info.js`. The image gets the commit
+and state as build args `BUILD_COMMIT` and `BUILD_STATE`, because `.git` is not in its build context.
+`scripts/package-release.sh` asks git instead; it sets the release state only when `RELEASE_BUILD=true`,
+which only `release.yml` on a tag sets. Without the file (`pnpm start:local`), the backend asks git on
+each `GET /api/about`; without git the commit is unknown.
 
 Only official builds (pushes to `main`, version tags) embed the FinTS product ID: the workflow
 writes the repository secret

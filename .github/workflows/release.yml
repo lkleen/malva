@@ -18,16 +18,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the history and origin/main, to see where a tag sits
+
+      # Before anything else, so that a bad tag stops before anything is published.
+      - name: Check the release
+        if: github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          node scripts/release-notes.mjs "$REF_NAME"
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tagged commit is not on main"
+            exit 1
+          fi
+
       - uses: pnpm/setup@v3 # pnpm from package.json, Node from .nvmrc
         with:
           cache: true
           require-lockfile: true # runs `pnpm install --frozen-lockfile`
       - run: pnpm format:check
       - run: pnpm lint
+      - run: pnpm typecheck
       - run: pnpm test
 
-  # Tag builds push `<version>` and `<major>.<minor>`; `latest` follows main (ci.yml). A dry run
-  # builds without the FinTS product ID and pushes nothing.
+  # Tag builds push `<version>`, `<major>.<minor>` and `latest`. Releases are cut from main only,
+  # so every tag is taken to be the newest one: a patch for an older line would move `latest` back.
+  # A dry run builds without the FinTS product ID and pushes nothing.
   image:
     needs: checks
     permissions:
@@ -36,9 +53,11 @@ jobs:
     uses: ./.github/workflows/image.yml
     with:
       official: ${{ github.ref_type == 'tag' }}
+      release: ${{ github.ref_type == 'tag' }}
       tags: |
         type=semver,pattern={{version}}
         type=semver,pattern={{major}}.{{minor}}
+        type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
         type=sha,enable=${{ github.ref_type != 'tag' }}
     secrets:
       FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}
@@ -82,6 +101,8 @@ jobs:
         run: |
           if [ "$REF_TYPE" = "tag" ]; then
             VERSION="$REF_NAME"
+            # Marks the archives' backend as the release itself, not just another commit.
+            export RELEASE_BUILD=true
           else
             VERSION="0.0.0-dryrun-${SHA::7}"
           fi
@@ -91,7 +112,10 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*.zip --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$GITHUB_REF_NAME" release/*.tar.gz release/*.zip \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
 
       - name: Upload dry-run artifacts
         if: github.ref_type != 'tag'

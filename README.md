@@ -283,8 +283,9 @@ The dev proxy (`packages/frontend/proxy.config.mjs`) signs every request in as
 
 ## Docker
 
-Official images are on the GitHub Container Registry, for `linux/amd64` and `linux/arm64`:
-`<version>` for releases, `latest` for the newest state of `main`.
+Official images are on the GitHub Container Registry, for `linux/amd64` and `linux/arm64`. A release
+gets `<version>`, `<major>.<minor>` and `latest`, so `latest` is the newest release. To follow the
+newest state of `main` instead, use `edge`.
 
 ```bash
 docker pull ghcr.io/lkleen/malva:<version>
@@ -296,7 +297,18 @@ To build one yourself:
 docker build -t malva .
 ```
 
-A self-built image has no FinTS product ID; see [FinTS product ID](#fints-product-id).
+A self-built image has no FinTS product ID; see [FinTS product ID](#fints-product-id). Its About page
+shows the version as an unreleased build with an unknown commit (`0.1.0+unknown`), unless you pass the
+commit and the build state, for example:
+
+```bash
+docker build \
+  --build-arg BUILD_COMMIT="$(git rev-parse HEAD)" \
+  --build-arg BUILD_STATE=commit \
+  -t malva .
+```
+
+Use `commit` for a clean checkout. The release workflow sets the state `release` on a version tag.
 
 The image serves both the API and the built frontend on a single port (`3000`) and expects to
 sit behind a forward-auth proxy on an internal Docker network — see below for a runnable
@@ -307,23 +319,32 @@ reference, and `.env.example` for the full list of required configuration.
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request: format check,
 lint, typecheck and the frontend, backend and launcher tests (which build first). These are the
 checks of the pre-push hook (`.githooks/pre-push`). After they pass, a push to `main` builds the
-image (with the FinTS product ID) and pushes it to `ghcr.io/lkleen/malva` as `latest` and
+image (with the FinTS product ID) and pushes it to `ghcr.io/lkleen/malva` as `edge` and
 `sha-<commit>`. Pull requests build no image.
 
 ### Releases
 
-Pushing a semver tag runs `.github/workflows/release.yml`: lint, test and build, then one archive
-per platform is attached to a GitHub release, and the image is pushed to
-`ghcr.io/lkleen/malva` as `<version>` and `<major>.<minor>` (`latest` follows `main`). Running the workflow by hand
-is a dry run: it uploads the archives as workflow artifacts and builds the image without pushing
-it. Neither carries the FinTS product ID. To build an archive locally:
+A release is a tag `x.y.z` without a `v`, for example `0.1.0`. Cut it locally with
+`claude --agent create-tag`: it picks the version, writes the release notes in English and German
+(`packages/frontend/src/release-notes/`), sets the version in `packages/backend/package.json`, commits,
+tags and pushes. It asks before each step. CI never creates tags.
+
+The tag starts `.github/workflows/release.yml`. First it checks that the tag, the backend version and
+the newest entry in both notes files agree, and that the commit is on `main`; a bad tag stops there,
+before anything is published. Then it runs lint, typecheck, test and build, pushes the image as
+`<version>`, `<major>.<minor>` and `latest`, attaches one archive per platform to a GitHub release, and
+uses the English notes as its text. Running the workflow by hand is a dry run: it uploads the archives
+as workflow artifacts and builds the image without pushing it. Neither carries the FinTS product ID.
+
+To build an archive locally:
 
 ```bash
 NODE_VERSION=<x> TARGETS=<target> bash scripts/package-release.sh <version>
 ```
 
 `TARGETS` is optional and takes a subset of `linux-x64 linux-arm64 darwin-x64 darwin-arm64
-win-x64`. The result is in `release/`. See
+win-x64`. The result is in `release/`. `RELEASE_BUILD=true` marks the archive as an official release;
+only `release.yml` sets it, so leave it unset for your own archives. See
 [Release packaging](docs/architecture.md#release-packaging).
 
 ### FinTS product ID

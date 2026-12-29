@@ -144,6 +144,16 @@ describe('UserMenuComponent', () => {
     expect(settingsLink).toBeTruthy();
     expect(settingsLink?.getAttribute('href')).toMatch(/\/settings$/);
   });
+
+  it('includes a link to the About page below the settings link', () => {
+    openPanel();
+
+    const aboutLink: HTMLAnchorElement | null = document.querySelector<HTMLAnchorElement>(
+      '.user-menu__settings-link + .user-menu__about-link',
+    );
+    expect(aboutLink?.textContent?.trim()).toBe('About Malva');
+    expect(aboutLink?.getAttribute('href')).toMatch(/\/about$/);
+  });
 });
 
 describe('UserMenuComponent identity error', () => {

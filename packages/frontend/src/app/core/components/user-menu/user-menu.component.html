@@ -109,5 +109,14 @@
       <span class="user-menu__item-lead"></span>
       <span class="user-menu__item-label">{{ i18n.t('userMenu.settings') }}</span>
     </a>
+
+    <a
+      class="user-menu__item user-menu__about-link"
+      cdkMenuItem
+      [routerLink]="['/', locale(), 'about']"
+    >
+      <span class="user-menu__item-lead"></span>
+      <span class="user-menu__item-label">{{ i18n.t('userMenu.about') }}</span>
+    </a>
   </div>
 </ng-template>

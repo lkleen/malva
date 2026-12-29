@@ -1,0 +1,43 @@
+<section class="project-tab__section">
+  <img
+    class="project-tab__photo"
+    ngSrc="/about/lars-kleen.jpg"
+    width="1014"
+    height="676"
+    priority
+    [alt]="i18n.t('about.author.photoAlt')"
+  />
+  <h2 class="project-tab__heading">{{ i18n.t('about.author.title') }}</h2>
+  <p class="project-tab__text">{{ i18n.t('about.author.bio') }}</p>
+  <p class="project-tab__text">{{ i18n.t('about.author.values') }}</p>
+  <p class="project-tab__text project-tab__links">
+    <app-external-link href="https://larsworks.de" [text]="i18n.t('about.author.website')" />
+    <app-external-link href="https://www.linkedin.com/in/lars-kleen-810189131/" text="LinkedIn" />
+  </p>
+</section>
+
+<section class="project-tab__section">
+  <h2 class="project-tab__heading">{{ i18n.t('about.focus.title') }}</h2>
+  <p class="project-tab__text">{{ i18n.t('about.focus.web') }}</p>
+  <p class="project-tab__text">{{ i18n.t('about.focus.container') }}</p>
+  <p class="project-tab__text">{{ i18n.t('about.focus.package') }}</p>
+  <dl class="project-tab__targets">
+    @for (target of targets; track target.labelKey) {
+      <div class="project-tab__target">
+        <dt class="project-tab__term">{{ i18n.t(target.labelKey) }}</dt>
+        <dd class="project-tab__value">{{ target.products }}</dd>
+      </div>
+    }
+  </dl>
+</section>
+
+<section class="project-tab__section">
+  <h2 class="project-tab__heading">{{ i18n.t('about.origin.title') }}</h2>
+  <p class="project-tab__text">
+    {{ i18n.t('about.origin.beforeLink') }}
+    <app-external-link href="https://www.willuhn.de/products/hibiscus/" text="Hibiscus" />{{
+      i18n.t('about.origin.afterLink')
+    }}
+  </p>
+  <p class="project-tab__text">{{ i18n.t('about.origin.fints') }}</p>
+</section>

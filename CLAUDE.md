@@ -45,6 +45,7 @@ edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-s
 | Architecture decisions, ADRs (`docs/adr/`)                                | `adr` skill                                                            |
 | Planning / plan mode (writing or updating a plan)                         | `plan-mode` skill                                                      |
 | Executing an approved plan                                                | `plan-execution` skill (`.claude/skills/plan-execution`)               |
+| Cutting a release, release notes                                          | `release-notes` skill + `next-tag` skill                               |
 
 **No Angular Material.** This project uses `@angular/cdk` primitives plus the custom token/component
 system described in the `frontend-theming`/`frontend-theming-custom` skills — do not add
@@ -63,6 +64,18 @@ in a feature template. The table still follows the active theme through the CSS 
 MIT-licensed. PrimeNG 22 moved to the commercial PrimeUI model, whose free Community tier requires a
 small-company profile this project cannot assume — so a 21 → 22 bump is a licensing decision, not a
 version bump. Raise it, never do it silently.
+
+## Releases
+
+- **Release branch:** `main`, pushed to the remote `origin`.
+- **Release notes:** `packages/frontend/src/release-notes/en.json` and `packages/frontend/src/release-notes/de.json`.
+- **Languages:** write English first, then translate to German. Use the tone of
+  `packages/frontend/src/i18n/de.json` and address the reader as "Sie".
+- **Entry format:** `{ "version", "date", "highlights": string[] }`, newest first.
+- **Audience:** people who use or host Malva, not developers.
+- **Format command:** `pnpm format:fix` after editing the notes files.
+- **Version files:** `packages/backend/package.json` is the only version source; the other packages stay at `0.0.0`.
+- Every release needs an entry in both languages; CI refuses a tag without one.
 
 ## Project checklist
 

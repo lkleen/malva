@@ -13,6 +13,10 @@ on:
         description: Embed the FinTS product ID and push the image.
         type: boolean
         required: true
+      release:
+        description: Mark the build as a tagged release, not just another commit.
+        type: boolean
+        default: false
       tags:
         description: Tag rules for docker/metadata-action, one per line.
         type: string
@@ -63,6 +67,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE }}
+          # Every tag is listed by the caller; `auto` would add `latest` to version tags.
+          flavor: latest=false
           tags: ${{ inputs.tags }}
 
       # `no-cache`: a cached layer from a build without the secret must never stand in for the
@@ -76,6 +82,10 @@ jobs:
           no-cache: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # `.git` is not in the build context, so the commit has to be passed in.
+          build-args: |
+            BUILD_COMMIT=${{ github.sha }}
+            BUILD_STATE=${{ inputs.release && 'release' || 'commit' }}
           secret-files: ${{ inputs.official && format('fints_product_id={0}/fints_product_id', runner.temp) || '' }}
 
       - name: Check that the image carries the FinTS product ID
@@ -83,6 +93,12 @@ jobs:
         env:
           TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
         run: docker run --rm --entrypoint test "$TAG" -s dist/fints/product-id.embedded.json
+
+      - name: Check that the image carries the build info
+        if: inputs.official
+        env:
+          TAG: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        run: docker run --rm --entrypoint test "$TAG" -s dist/build-info.json
 
       - name: Remove the FinTS product ID file
         if: always()

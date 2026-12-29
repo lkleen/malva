@@ -2,7 +2,8 @@ name: CI
 
 # The same checks as the pre-push hook (.githooks/pre-push), on every push to main and every pull
 # request. `pnpm test` depends on `build` (turbo.json), so the production build runs here too.
-# After the checks, a push to main builds the image and pushes it as `latest`.
+# After the checks, a push to main builds the image and pushes it as `edge` and `sha-<commit>`;
+# `latest` is the newest release (release.yml).
 on:
   push:
     branches: [main]
@@ -44,7 +45,7 @@ jobs:
     with:
       official: true
       tags: |
-        type=raw,value=latest
+        type=raw,value=edge
         type=sha
     secrets:
       FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}

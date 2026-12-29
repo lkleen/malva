@@ -39,6 +39,16 @@ RUN --mount=type=secret,id=fints_product_id \
       node packages/backend/dist/fints/embed-product-id.js /run/secrets/fints_product_id packages/backend/dist; \
     fi
 
+# Which commit this is, for the About page. `.git` is not in the build context, so it comes in as
+# build args. Without them nothing is written and the app shows an unknown build; a commit without
+# a state fails rather than passing for something it may not be.
+ARG BUILD_COMMIT
+ARG BUILD_STATE
+RUN if [ -n "$BUILD_COMMIT" ]; then \
+      node packages/backend/dist/about/write-build-info.js "$BUILD_COMMIT" \
+        "${BUILD_STATE:?BUILD_STATE is required with BUILD_COMMIT}" packages/backend/dist; \
+    fi
+
 # Stage 2: Backend production deps, installed on the image's platform
 FROM node:22-alpine AS prod-deps
 WORKDIR /app

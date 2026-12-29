@@ -16,6 +16,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/setup/setup.component').then((m) => m.SetupComponent),
   },
   {
+    // Before `:locale`: which Malva runs can be read before a database is set up.
+    path: ':locale/about',
+    canMatch: [supportedLocaleGuard],
+    loadChildren: () => import('./features/about/about.routes').then((m) => m.ABOUT_ROUTES),
+  },
+  {
     // Everything else needs the user's database: without it the guard redirects to setup.
     path: ':locale',
     canMatch: [supportedLocaleGuard, databaseConfiguredGuard],

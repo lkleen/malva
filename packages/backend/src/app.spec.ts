@@ -9,6 +9,7 @@ import type { Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { createApp } from './app';
+import type { About } from '@malva/shared/contracts/about';
 import type { BankServices } from './bank-connections/create-bank-services';
 import type { DemoConfig } from './config/config';
 import { CredentialCrypto } from './db/credential-crypto';
@@ -46,6 +47,8 @@ let baseUrl: string;
 let lastResponse: ServerResponse | null;
 /** Runs inside every data request, where the user's database is looked up. */
 let duringRequest: Mock<(user: string) => Promise<void>>;
+/** Whether the signed-in user has a database set up. */
+let hasDatabase: boolean;
 
 function traceparent(traceId: string): string {
   return `00-${traceId}-${'b2'.repeat(8)}-01`;
@@ -89,6 +92,7 @@ beforeEach(async () => {
   capture = captureLogs();
   duringRequest = vi.fn().mockResolvedValue(undefined);
   lastResponse = null;
+  hasDatabase = true;
   // Express decides by this whether it prints errors itself; production must not either.
   vi.stubEnv('NODE_ENV', 'production');
   const app: Express = createApp({
@@ -96,11 +100,13 @@ beforeEach(async () => {
     publicDir,
     // Demo data: these requests end before a bank service is used.
     bankServices: {} as BankServices,
+    about: async (): Promise<About> => ({ version: '1.2.3', build: null }),
     dataSource: {
       repositories: createRepositories({} as AppUserRepository),
       databases: {
         acquire: async (user: string) => {
           await duringRequest(user);
+          if (!hasDatabase) return { status: 'unconfigured' };
           return {
             status: 'configured',
             database: { db, settings: { host: 'h', port: 1, name: 'n', user: 'u' } },
@@ -419,5 +425,34 @@ describe('static files and the app shell', () => {
     expect(await linesOnceLogged(1)).toMatchObject([
       { level: 'info', traceId: traceIdOf(response), req: { method: 'GET', url: '/%E0' } },
     ]);
+  });
+});
+
+describe('GET /api/about', () => {
+  it('answers which Malva runs for a signed-in user', async () => {
+    const response: Response = await fetch(`${baseUrl}/api/about`, { headers: signedIn() });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ version: '1.2.3', build: null });
+  });
+
+  it('refuses a request without the proxy secret the same way as the other routes', async () => {
+    const about: Response = await fetch(`${baseUrl}/api/about`, {
+      headers: { 'x-forwarded-user': 'canary-user-0' },
+    });
+    const accounts: Response = await fetch(`${baseUrl}/api/accounts`, {
+      headers: { 'x-forwarded-user': 'canary-user-0' },
+    });
+
+    expect(about.status).toBe(401);
+    expect(about.status).toBe(accounts.status);
+  });
+
+  it('answers a user without a database', async () => {
+    hasDatabase = false;
+    const response: Response = await fetch(`${baseUrl}/api/about`, { headers: signedIn() });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ version: '1.2.3', build: null });
   });
 });
