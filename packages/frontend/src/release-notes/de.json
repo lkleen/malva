@@ -1,1 +1,31 @@
-[]
+[
+  {
+    "version": "0.1.0",
+    "date": "2026-12-29",
+    "sections": [
+      {
+        "category": "features",
+        "items": [
+          "Andockbare Bereiche in Übersicht, Konten, Umsätze und Kategorien: andocken, lösen, Größe ändern, maximieren",
+          "Layout wird pro Seite gespeichert und lässt sich zurücksetzen",
+          "Deutsch und Englisch",
+          "Heller und dunkler Modus",
+          "Sechs Designs",
+          "Übersicht mit Gesamtsaldo, Einnahmen und Ausgaben, größten Ausgabenkategorien und letzten Umsätzen",
+          "Bankverbindungen über FinTS, nur lesend: Umsätze und Salden, auf Wunsch oder nach Zeitplan",
+          "Import von CAMT-Kontoauszügen mit Vorschau",
+          "Import einer vorhandenen Hibiscus-Datenbank (MariaDB)",
+          "Umsatztabelle mit Suche, Filtern, Sortierung und anpassbaren Spalten",
+          "Ein Zeitraum für alle Seiten, mit eigenen Voreinstellungen",
+          "Kommentare und Kategorien für Umsätze, auch für mehrere auf einmal",
+          "Kategorienbaum mit Farben und automatischer Zuordnung über Muster",
+          "Steuerbereiche für Kategorien (deutsche Einkommensteuer)",
+          "Export als CSV, PDF und JSON, als Liste oder nach Kategorien",
+          "Container-Image für mehrere Benutzer, je Benutzer eine Datenbank",
+          "Eigenständiges Paket für Windows, macOS und Linux, mit Demodaten",
+          "Seite „Über Malva“ mit Version, Projektinformationen und Versionshinweisen"
+        ]
+      }
+    ]
+  }
+]

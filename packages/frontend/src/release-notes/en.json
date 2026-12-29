@@ -1,1 +1,31 @@
-[]
+[
+  {
+    "version": "0.1.0",
+    "date": "2026-12-29",
+    "sections": [
+      {
+        "category": "features",
+        "items": [
+          "Dockable panels on Overview, Accounts, Transactions and Categories: dock, float, resize, maximize",
+          "Panel layout saved per page, with reset",
+          "English and German",
+          "Light and dark mode",
+          "Six themes",
+          "Overview with total balance, income and expenses, top expense categories and recent transactions",
+          "Read-only bank connections via FinTS: transactions and balances, on demand or scheduled",
+          "Import of CAMT bank statements with preview",
+          "Import of an existing Hibiscus database (MariaDB)",
+          "Transactions table with search, filters, sorting and adjustable columns",
+          "One period for all pages, with custom presets",
+          "Comments and categories on transactions, also for several at once",
+          "Category tree with colors and automatic assignment by pattern",
+          "Tax sections for categories (German income tax)",
+          "Export as CSV, PDF and JSON, as a list or by category",
+          "Container image for several users, one database per user",
+          "Self-contained package for Windows, macOS and Linux, with demo data",
+          "About page with version, project information and release notes"
+        ]
+      }
+    ]
+  }
+]
