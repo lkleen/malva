@@ -1,6 +1,6 @@
 # Versioned releases, release notes and an About page
 
-**Status:** implementing
+**Status:** done
 
 ## Context
 
@@ -164,9 +164,9 @@ GitHub), automatic version bumps.
 
 ### Phase D — Verify, push, first release
 
-- **Status:** in progress
+- **Status:** done
 - **Started:** 2026-12-29 10:51
-- **Ended:**
+- **Ended:** 2026-12-29 12:18
 
 1. Run the verification below, commit, push to `main`, watch CI.
 2. **User:** anything that pulls `latest` and should keep following `main` must switch to `edge`.
