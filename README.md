@@ -57,10 +57,10 @@ that.
 
 ## Setting up Malva
 
-One deployment serves several people. Everyone signs in through your identity provider and
-connects **their own PostgreSQL database** in the web UI. The setup has two parts: the operator
-runs the app once (1), then every person gets an empty database (2) and goes through the first
-login (3).
+One deployment serves several people. Everyone signs in through your identity provider and shares
+**one PostgreSQL finance database**, with a role each: owner, editor or viewer (see
+[Users and roles](#users-and-roles)). The setup has three parts: the operator runs the app once
+(1), creates an empty database (2), and the first owner saves the connection (3).
 
 ### 1. Operator setup
 
@@ -76,11 +76,11 @@ startup):
 | Variable                                                  | What it is                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `AUTH_HEADER_USER`                                        | Name of the header your proxy fills with the signed-in username, e.g. `X-Forwarded-User`. This username is the only identity the app knows; it stores one small record per username.                                                                                                                                                                                             |
-| `ALLOWED_USERS`                                           | Comma-separated usernames (or emails) that may use the app, exactly as the proxy asserts them. Anyone else gets `403`.                                                                                                                                                                                                                                                           |
+| `INITIAL_OWNER`                                           | The username (or email) of the person who sets Malva up, exactly as the proxy asserts it. One name, not a list. Until the database connection is saved, only this user is owner. The first save makes them an owner; after that the variable has no effect, so a typo is fixed by restarting before setup. Required.                                                             |
 | `INTERNAL_PROXY_SECRET`                                   | Pre-shared secret your proxy must send in the fixed header `X-Internal-Auth-Secret`. Use a long random value: `openssl rand -hex 32`.                                                                                                                                                                                                                                            |
-| `DATA_SOURCE`                                             | `postgres` (production: an app database plus one database per user), `local` (one embedded database in `LOCAL_DB_DIR`, exactly one user; what the launcher uses) or `demo` (built-in sample data in memory; for evaluation).                                                                                                                                                     |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The **app database** (PostgreSQL; `DB_PORT` defaults to 5432). It holds one table, `app_users` (each user's database settings), created at startup. The users' own databases are configured in the web UI. A dedicated database and role are recommended.                                                                                                                        |
-| `ALLOWED_DB_HOSTS`                                        | Comma-separated database hosts users may connect to, as `host` or `host:port` (e.g. `db,db.internal:5433`). A host without a port allows every port. Users pick from this list in the UI; the check runs when they test and save and before every connection.                                                                                                                    |
+| `DATA_SOURCE`                                             | `postgres` (production: an app database plus one shared finance database), `local` (one embedded database in `LOCAL_DB_DIR`, exactly one user; what the launcher uses) or `demo` (built-in sample data in memory; for evaluation).                                                                                                                                               |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The **app database** (PostgreSQL; `DB_PORT` defaults to 5432). It holds the tables `app_users` (each user's role or open access request) and `database_connection` (the finance database's settings), created at startup. The finance database is configured in the web UI. A dedicated database and role are recommended.                                                       |
+| `ALLOWED_DB_HOSTS`                                        | Comma-separated database hosts users may connect to, as `host` or `host:port` (e.g. `db,db.internal:5433`). A host without a port allows every port. The owner picks from this list in the UI; the check runs when they test and save and before every connection.                                                                                                               |
 | `CREDENTIALS_KEY`                                         | The **server key**: base64 of exactly 32 bytes, generate it with `openssl rand -base64 32`. Required with `postgres` and `local`. It encrypts the users' database passwords (`postgres`) and the bank PINs (both). The launcher creates it itself in its data folder (`credentials.key`). Keep a copy somewhere safe: losing it means re-entering every stored password and PIN. |
 | `LOCAL_DB_DIR`                                            | Only with `DATA_SOURCE=local`: the folder of the embedded database (created if missing).                                                                                                                                                                                                                                                                                         |
 | `PORT`                                                    | Port the app listens on inside its container, e.g. `3000`.                                                                                                                                                                                                                                                                                                                       |
@@ -88,6 +88,7 @@ startup):
 | `FINTS_PRODUCT_ID`                                        | Optional, and only for builds you make yourself: the product registration number of **your own** FinTS registration. Official images and archives already carry Malva's. See [FinTS product ID](#fints-product-id).                                                                                                                                                              |
 
 `DB_*` and `ALLOWED_DB_HOSTS` are only used with `DATA_SOURCE=postgres`; `CREDENTIALS_KEY` with `postgres` and `local`.
+`INITIAL_OWNER` is used with every `DATA_SOURCE`; with `local` and `demo` it is the only user.
 `FINTS_PRODUCT_ID` is the only optional variable.
 
 `.env.example` lists all of them with local-development values.
@@ -104,7 +105,7 @@ provider, with a public password, so never use it for real data:
 docker compose -f docker-compose.example.yml --profile demo-idp up -d
 ```
 
-Open <http://malva.localhost:8080> and sign in as `demo@example.com` with the password `password`. If
+Set `MALVA_INITIAL_OWNER=demo@example.com` in `.env`, then open <http://malva.localhost:8080> and sign in as `demo@example.com` with the password `password`. If
 your browser does not find the address, add `127.0.0.1 malva.localhost auth.localhost` to your hosts
 file.
 
@@ -113,8 +114,10 @@ Entra ID):
 
 1. Register Malva there as a confidential client with the redirect URL `<MALVA_URL>/oauth2/callback`.
 2. Put its issuer URL, client ID and client secret into `.env` (`MALVA_OIDC_*`), set `MALVA_URL` to
-   your public address, `MALVA_COOKIE_SECURE=true`, and `MALVA_ALLOWED_USERS` to the emails of the
-   people who may use Malva. The provider must confirm those emails as verified.
+   your public address, `MALVA_COOKIE_SECURE=true`, and `MALVA_INITIAL_OWNER` to the email of the
+   person who sets Malva up. The provider must confirm those emails as verified. Everyone who can
+   sign in at the provider can ask for access in Malva, so restrict sign-in there to the people who
+   should use it.
 3. Change the ports of `caddy` to `80:80` and `443:443`; it gets the certificate for an `https` address
    itself.
 4. Start it without the demo login: `docker compose -f docker-compose.example.yml up -d`
@@ -124,6 +127,16 @@ network `proxy` and let it forward to `http://malva:3000` with the two headers.
 
 **Upgrading an older deployment?** `LOG_LEVEL` is required now. Set it (`LOG_LEVEL=info`) before you
 start the new version, or the app stops at startup.
+
+**Upgrading from 0.1.x to 1.0.0?** This is a major change, and there is no migration of users:
+
+- Replace `ALLOWED_USERS` by `INITIAL_OWNER` (in `.env`: `MALVA_INITIAL_OWNER`), with the username of
+  the person who will be the owner.
+- Keep `CREDENTIALS_KEY`. Accounts, transactions, categories, bank connections and their PINs stay
+  in the finance database.
+- Enter the database connection once more in setup. Saved date presets and table densities return
+  to the defaults.
+- Other users request access again. Their former own databases are not connected any more.
 
 #### Logs
 
@@ -163,17 +176,16 @@ COMPOSE_FILE=docker-compose.example.yml scripts/find-trace.sh <trace id>
 - The collector needs Docker's `json-file` log driver, which the example sets for Malva.
 - Malva runs the same without the collector, and keeps running when it is down.
 
-### 2. A database per user
+### 2. The finance database
 
-Each person gets an **empty** PostgreSQL database of their own; Malva creates its tables in it at
-the first save. Each database belongs to one user of the app. The users' databases need
-PostgreSQL 15 or newer.
+All users of this installation share one finance database. Malva creates its tables in it when the
+connection is saved for the first time. The database needs PostgreSQL 15 or newer.
 
-1. **Create a role and a database** that only this person's Malva uses:
+1. **Create a role and an empty database** that only Malva uses:
 
    ```bash
-   psql -h <host> -U postgres -c "CREATE ROLE anna LOGIN PASSWORD 'a-strong-password'" \
-     -c "CREATE DATABASE malva_anna OWNER anna"
+   psql -h <host> -U postgres -c "CREATE ROLE malva LOGIN PASSWORD 'a-strong-password'" \
+     -c "CREATE DATABASE malva_finance OWNER malva"
    ```
 
    With the `db` service of `docker-compose.example.yml`, start the command with
@@ -183,32 +195,62 @@ PostgreSQL 15 or newer.
 2. **Make the database reachable from the app's container** (`listen_addresses` and
    `pg_hba.conf` on the PostgreSQL server, and the firewall on its port, default `5432`).
 3. **Allow the host.** Add the host (or `host:port`) to `ALLOWED_DB_HOSTS` and restart the app.
-   Users can only pick hosts from that list.
-4. **Hand over the details.** Tell the person host, port, database name, user and password;
-   they enter them at their first login.
+   The owner can only pick hosts from that list.
+4. **Enter the details in setup.** The owner enters host, port, database name, user and password
+   (see the next section).
 
-Back up these databases like any other (`pg_dump`), and never commit a dump (`*.sql` is
+Back up this database like any other (`pg_dump`), and never commit a dump (`*.sql` is
 gitignored).
 
-### 3. First login per user
+### 3. Setup as owner
 
-A user who signs in without a database lands on the setup page. Pick the host from the allowed
-list, enter port, database name, user and password and press "Test connection". It reports whether
-the connection works and whether the database is empty (Malva creates its tables when you save),
-already a Malva database (used as it is) or holds other tables (refused). Save. Every database can
-belong to **one user only**: saving a database another user already uses is refused.
+Only the user named in `INITIAL_OWNER` can open the setup before the connection is saved; everyone
+else with no role sees the [access page](#users-and-roles). Pick the host from the allowed list,
+enter port, database name, user and password and press "Test connection". It reports whether the
+connection works and whether the database is empty (Malva creates its tables when you save), already
+a Malva database (used as it is) or holds other tables (refused). Save. Saving makes you an owner.
 
 Next, setup offers to import an existing Hibiscus database (see below), or to start empty.
 Afterwards Settings → **Database** changes the connection (an empty password keeps the stored
-one).
+one). Only owners can change it.
+
+### Users and roles
+
+Malva keeps a role for each user in the app database. A user without a role has no access to any
+financial data.
+
+| Role   | What the user can do                                                                                                                                                                                 |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| none   | Sees their own status and the About page, and can request access.                                                                                                                                    |
+| viewer | Sees accounts, transactions, categories, tax sections, bank connections and their runs, and exports. Keeps their own date presets and table densities.                                               |
+| editor | Everything a viewer can, and edits transactions, categories, account types and tax sections. Starts a bank sync ("Sync now") and answers its TAN.                                                    |
+| owner  | Everything an editor can, and adds, changes and deletes bank connections, sets PINs and account links, runs CAMT and Hibiscus imports, changes the database connection, and grants or removes roles. |
+
+- **Request.** A user without a role opens the access page and presses "Request access". The request
+  shows in Settings → **Users** of the owners, with the open requests first.
+- **Grant.** An owner gives the user a role (viewer, editor or owner) there, or declines the request.
+  The user only sees the change on their next request; no restart is needed.
+- **Remove.** An owner removes a user's role. The user is then back on the access page.
+- **Owners.** There can be several owners, but never none: the last owner cannot be removed or
+  made a viewer or editor.
+
+Everyone who can sign in at the identity provider can ask for access. To limit who can ask,
+restrict sign-in at the provider.
+
+**No owner can sign in?** An operator can restore one with SQL on the app database (replace the
+username):
+
+```bash
+psql -h <host> -U <DB_USER> <DB_NAME> -c "INSERT INTO app_users (username, role) VALUES ('<username>', 'owner') ON CONFLICT (username) DO UPDATE SET role = 'owner'"
+```
 
 ### Importing from Hibiscus
 
 Settings → **Import** (and the second setup step) copies the accounts, transactions and categories
-of a Hibiscus database on MariaDB/MySQL into your Malva database, together with the tax sections,
+of a Hibiscus database on MariaDB/MySQL into the Malva finance database, together with the tax sections,
 tax tags and settings an earlier version of this app stored there. Malva only reads the Hibiscus
-database; it changes nothing in it and does not store its password. The import is available only
-while your Malva database is empty, and lands completely or not at all.
+database; it changes nothing in it and does not store its password. Owners only. The import is available only
+while the finance database is empty, and lands completely or not at all.
 
 Enter host, port (usually 3306), database name, user and password, press "Test connection" to see
 what will be imported, then "Import". On a server (`DATA_SOURCE=postgres`) the host must be on
@@ -229,7 +271,7 @@ pnpm start:local   # see below
 - generates `.env.dev.local` (gitignored) from `.env.example`, with fresh random secrets —
   including `INTERNAL_PROXY_SECRET` — instead of the placeholder values
 - starts the local PostgreSQL container (`docker-compose.dev.yml`): the app database `malva_app`
-  and, created by `docker/postgres-init/`, the empty user database `malva`
+  and, created by `docker/postgres-init/`, the empty finance database `malva`
 - starts the backend and frontend dev servers, with the frontend's dev proxy
   (`packages/frontend/proxy.config.mjs`) automatically satisfying the auth contract so there's
   no login step to click through locally (see
@@ -237,9 +279,9 @@ pnpm start:local   # see below
   doesn't weaken the production guarantee — it's the same check, unconditionally, just fed real
   values by the dev tooling instead of a real proxy)
 
-Open the app and complete the setup (see [First login per user](#3-first-login-per-user)) with
+Open the app and complete the setup (see [Setup as owner](#3-setup-as-owner)) with
 host `127.0.0.1`, port `5432`, database `malva` and the `DB_USER`/`DB_PASSWORD` from
-`.env.dev.local`. `ALLOWED_DB_HOSTS` already allows `127.0.0.1`.
+`.env.dev.local`. The dev setup sets `INITIAL_OWNER=local-dev@example.com`, the dev proxy's user, so you are the owner. `ALLOWED_DB_HOSTS` already allows `127.0.0.1`.
 
 **Coming from the MariaDB setup?** An older `.env.dev.local` is migrated once (a backup
 `.env.dev.local.bak-<timestamp>` is written first): its MariaDB values move to `HIBISCUS_DB_*`,
@@ -260,26 +302,16 @@ After each Bundesbank release, run `node scripts/generate-bank-directory.mts <BL
 ### Testing with a second user
 
 The dev proxy (`packages/frontend/proxy.config.mjs`) signs every request in as
-`local-dev@example.com`. To see how a second person's setup behaves, with their own database:
+`local-dev@example.com`, the owner. To see what a second person without a role gets:
 
-1. Create a second, empty database on the dev PostgreSQL:
+1. Start as the second person: `DEV_AUTH_USER=second@example.com pnpm start:local`. They see only
+   the access page. Press "Request access".
+2. Stop the servers (Ctrl+C) and start as the owner again with `pnpm start:local`. In Settings →
+   **Users**, grant `second@example.com` a role, for example editor.
+3. Start as the second person again. The controls follow their role, and a direct API call beyond
+   it gets `403`.
 
-   ```bash
-   set -a; source .env.dev.local; set +a
-   PGPASSWORD="$DB_PASSWORD" psql -h 127.0.0.1 -U "$DB_USER" -d "$DB_NAME" \
-     -c "CREATE DATABASE malva_user2"
-   ```
-
-2. Allow the second user: in `.env.dev.local` set
-   `ALLOWED_USERS=local-dev@example.com,second@example.com`.
-3. Restart with the second identity, then go through the setup with database `malva_user2`:
-
-   ```bash
-   DEV_AUTH_USER=second@example.com pnpm start:local
-   ```
-
-   Restart without `DEV_AUTH_USER` to be the first user again. Each user only sees their own
-   accounts.
+No second database is needed: all users share the one finance database.
 
 ## Docker
 

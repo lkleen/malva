@@ -11,7 +11,7 @@
             <app-logo [size]="'md'" [wordmark]="false" />
           </a>
           <nav class="shell__nav" [attr.aria-label]="i18n.t('nav.main')">
-            @for (link of navLinks; track link.path) {
+            @for (link of navLinks(); track link.path) {
               <a
                 class="shell__nav-link"
                 [class.shell__nav-link--end]="link.path === 'settings'"
@@ -41,47 +41,49 @@
           <div class="shell__actions">
             <app-dark-mode-toggle />
             <app-user-menu />
-            <button
-              class="shell__menu-button"
-              type="button"
-              [attr.aria-label]="menuButtonLabel()"
-              [attr.aria-expanded]="drawerOpen()"
-              (click)="toggleDrawer(menuButton)"
-              #menuButton
-            >
-              <span class="shell__menu-icon" [attr.aria-hidden]="true">
-                @if (drawerOpen()) {
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                } @else {
-                  <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <line x1="3" y1="12" x2="21" y2="12" />
-                    <line x1="3" y1="6" x2="21" y2="6" />
-                    <line x1="3" y1="18" x2="21" y2="18" />
-                  </svg>
-                }
-              </span>
-            </button>
+            @if (navLinks().length > 0) {
+              <button
+                class="shell__menu-button"
+                type="button"
+                [attr.aria-label]="menuButtonLabel()"
+                [attr.aria-expanded]="drawerOpen()"
+                (click)="toggleDrawer(menuButton)"
+                #menuButton
+              >
+                <span class="shell__menu-icon" [attr.aria-hidden]="true">
+                  @if (drawerOpen()) {
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  } @else {
+                    <svg
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <line x1="3" y1="12" x2="21" y2="12" />
+                      <line x1="3" y1="6" x2="21" y2="6" />
+                      <line x1="3" y1="18" x2="21" y2="18" />
+                    </svg>
+                  }
+                </span>
+              </button>
+            }
           </div>
         </header>
       }

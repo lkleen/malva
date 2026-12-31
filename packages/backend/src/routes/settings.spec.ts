@@ -152,7 +152,7 @@ describe('settings router', () => {
       expect(response.body).not.toBeNull();
     });
 
-    it('leaves getUserSetting to the requesting user’s own database (no user argument)', async () => {
+    it('passes getUserSetting no user: the repository takes it from the request’s context', async () => {
       vi.mocked(getUserSetting).mockResolvedValueOnce(undefined);
 
       await fetchSettings({
@@ -359,7 +359,7 @@ describe('settings router', () => {
       expect(putUserSetting).not.toHaveBeenCalled();
     });
 
-    it('leaves putUserSetting to the requesting user’s own database (no user argument)', async () => {
+    it('passes putUserSetting no user: the repository takes it from the request’s context', async () => {
       const presets: DatePresetList = [
         {
           id: 'test',
@@ -511,7 +511,7 @@ describe('settings router', () => {
       expect(deleteUserSetting).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves deleteUserSetting to the requesting user’s own database (no user argument)', async () => {
+    it('passes deleteUserSetting no user: the repository takes it from the request’s context', async () => {
       vi.mocked(deleteUserSetting).mockResolvedValueOnce(undefined);
 
       await fetchSettings({

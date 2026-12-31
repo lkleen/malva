@@ -1,6 +1,5 @@
-# Local development database only — PostgreSQL for the app database (holds app_users) and each
-# user's own database. Adapted to match the new own-database design where Malva uses its own
-# PostgreSQL schema instead of reading Hibiscus MariaDB directly.
+# Local development database only — PostgreSQL for the app database (users, roles and the database
+# connection) and the finance database all users share.
 #
 # The old Hibiscus MariaDB is under the `hibiscus` profile: it keeps your existing data importable.
 # See scripts/start-local.sh for how the script decides whether to start it.

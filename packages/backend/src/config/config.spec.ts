@@ -11,7 +11,7 @@ const BASE_ENV: Record<string, string> = {
   PORT: '3000',
   LOG_LEVEL: 'info',
   AUTH_HEADER_USER: 'X-Forwarded-User',
-  ALLOWED_USERS: 'alice@example.com',
+  INITIAL_OWNER: 'alice@example.com',
   INTERNAL_PROXY_SECRET: 'secret',
   CREDENTIALS_KEY: Buffer.alloc(32, 7).toString('base64'),
   ALLOWED_DB_HOSTS: 'user-db',
@@ -119,12 +119,6 @@ describe('loadConfig DATA_SOURCE', () => {
     expect(() => loadConfig()).toThrow('Invalid environment variables');
   });
 
-  it('fails startup for local with more than one allowed user', () => {
-    withEnv({ ...LOCAL_ENV, ALLOWED_USERS: 'alice@example.com,bob@example.com' });
-
-    expect(() => loadConfig()).toThrow('DATA_SOURCE=local requires exactly one ALLOWED_USERS');
-  });
-
   it.each([
     ['missing', undefined],
     ['empty', ''],
@@ -134,6 +128,32 @@ describe('loadConfig DATA_SOURCE', () => {
 
     expect(() => loadConfig()).toThrow(
       'DATA_SOURCE is required and must be one of: postgres, local, demo',
+    );
+  });
+});
+
+describe('loadConfig INITIAL_OWNER', () => {
+  it('is one username, trimmed', () => {
+    withEnv({ INITIAL_OWNER: '  alice@example.com ' });
+
+    expect(loadConfig().INITIAL_OWNER).toBe('alice@example.com');
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['empty', ''],
+    ['only spaces', '   '],
+  ])('fails startup when it is %s', (_label: string, value: string | undefined) => {
+    withEnv({ INITIAL_OWNER: value });
+
+    expect(() => loadConfig()).toThrow('INITIAL_OWNER');
+  });
+
+  it('fails startup for a list of usernames with a clear message', () => {
+    withEnv({ INITIAL_OWNER: 'alice@example.com,bob@example.com' });
+
+    expect(() => loadConfig()).toThrow(
+      'INITIAL_OWNER must be a single username, not a comma-separated list',
     );
   });
 });

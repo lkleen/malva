@@ -1,0 +1,86 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
+.users-tab__roles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--text-sm);
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  @media (min-width: 640px) {
+    // --ds-breakpoint-sm
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+}
+
+.users-tab__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.users-tab__load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.users-tab__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.users-tab__heading {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.users-tab__empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.users-tab__name {
+  overflow-wrap: anywhere;
+}
+
+.users-tab__you {
+  --users-tab-you-color: var(--text-muted);
+  --users-tab-you-border-color: var(--surface-border);
+
+  display: inline-block;
+  margin-inline-start: 0.5rem;
+  padding-inline: 0.4rem;
+  color: var(--users-tab-you-color);
+  border: 1px solid var(--users-tab-you-border-color);
+  border-radius: var(--radius-base);
+  font-size: var(--text-xs);
+}
+
+.users-tab__picker {
+  inline-size: auto;
+}
+
+.users-tab__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

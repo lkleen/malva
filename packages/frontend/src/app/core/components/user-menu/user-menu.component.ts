@@ -46,6 +46,7 @@ export class UserMenuComponent {
 
   protected readonly user: Signal<string | null> = this.meService.user;
   protected readonly loadError: Signal<RequestFailure | null> = this.meService.error;
+  protected readonly navigable: Signal<boolean> = this.meService.navigable;
 
   protected readonly theme = this.themeService.currentTheme;
 

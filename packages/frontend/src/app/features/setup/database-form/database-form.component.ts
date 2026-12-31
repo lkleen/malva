@@ -10,7 +10,11 @@ import {
   type Signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { UserDatabaseResponse, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
+import type {
+  DatabaseConnectionResponse,
+  DatabaseConnectionTestResponse,
+  UserError,
+} from '@malva/shared/contracts/user';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { MeService } from '../../../core/services/me.service';
@@ -31,7 +35,7 @@ import { type RequestFailure, requestFailureOf, traceIdOf } from '../../../core/
 
 /** What the connection test answered; `traceId` is set when the request itself failed. */
 interface TestOutcome extends RequestFailure {
-  readonly response: UserDatabaseTestResponse;
+  readonly response: DatabaseConnectionTestResponse;
 }
 
 /** Why the last test or save was refused. */
@@ -39,8 +43,32 @@ interface SaveFailure extends RequestFailure {
   readonly key: TranslationKey;
 }
 
+/** What a refused test or save says, per error code. */
+const ERROR_KEYS: Record<UserError['error'], TranslationKey> = {
+  'access-required': 'database.error.role',
+  'role-not-sufficient': 'database.error.role',
+  'host-not-allowed': 'database.error.host',
+  busy: 'database.error.busy',
+  'schema-too-new': 'database.error.schemaTooNew',
+  'demo-mode': 'database.error.demo',
+  'local-mode': 'database.error.local',
+  // Not answered by the database routes.
+  'unknown-user': 'database.error.failed',
+  'last-owner': 'database.error.failed',
+  'database-not-configured': 'database.error.failed',
+};
+
+/** The codes that say why the test never ran; anything else is shown as its result. */
+const TEST_REFUSALS: ReadonlySet<UserError['error']> = new Set<UserError['error']>([
+  'access-required',
+  'role-not-sufficient',
+  'host-not-allowed',
+  'demo-mode',
+  'local-mode',
+]);
+
 /**
- * The user's PostgreSQL database connection: host (from the operator's allowlist), port, name, user
+ * The installation's PostgreSQL database connection: host (from the operator's allowlist), port, name, user
  * and password, with a connection test. Used by the first-run setup and by Settings → Database.
  * An empty password keeps the stored one.
  */
@@ -60,7 +88,7 @@ export class DatabaseFormComponent {
   /** Emits after the settings were stored. */
   readonly saved = output<void>();
 
-  protected readonly loaded = signal<UserDatabaseResponse | null>(null);
+  protected readonly loaded = signal<DatabaseConnectionResponse | null>(null);
   protected readonly loadError = signal<RequestFailure | null>(null);
   protected readonly draft = signal<DatabaseDraft>(draftOfDatabase(null));
   protected readonly showProblems = signal(false);
@@ -82,10 +110,10 @@ export class DatabaseFormComponent {
 
   constructor() {
     this.api
-      .getUserDatabase()
+      .getDatabase()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (response: UserDatabaseResponse): void => {
+        next: (response: DatabaseConnectionResponse): void => {
           this.loaded.set(response);
           this.draft.set(draftOfDatabase(response.database));
         },
@@ -118,28 +146,16 @@ export class DatabaseFormComponent {
     this.testing.set(true);
     this.testResult.set(null);
     this.saveError.set(null);
-    this.api.testUserDatabase(databaseRequestOf(this.draft())).subscribe({
-      next: (result: UserDatabaseTestResponse): void => {
+    this.api.testDatabase(databaseRequestOf(this.draft())).subscribe({
+      next: (result: DatabaseConnectionTestResponse): void => {
         this.testing.set(false);
         this.testResult.set({ response: result, traceId: null });
       },
       error: (failure: unknown): void => {
         this.testing.set(false);
-        const testCode = userErrorOf(failure);
-        if (
-          testCode === 'host-not-allowed' ||
-          testCode === 'demo-mode' ||
-          testCode === 'local-mode'
-        ) {
-          this.saveError.set({
-            key:
-              testCode === 'demo-mode'
-                ? 'database.error.demo'
-                : testCode === 'local-mode'
-                  ? 'database.error.local'
-                  : 'database.error.host',
-            traceId: traceIdOf(failure),
-          });
+        const code: UserError['error'] | null = userErrorOf(failure);
+        if (code !== null && TEST_REFUSALS.has(code)) {
+          this.saveError.set({ key: ERROR_KEYS[code], traceId: traceIdOf(failure) });
           return;
         }
         this.testResult.set({
@@ -160,11 +176,11 @@ export class DatabaseFormComponent {
     this.saving.set(true);
     this.saveError.set(null);
     this.savedNotice.set(false);
-    this.api.saveUserDatabase(databaseRequestOf(this.draft())).subscribe({
+    this.api.saveDatabase(databaseRequestOf(this.draft())).subscribe({
       next: (): void => {
         this.draft.update((draft: DatabaseDraft) => ({ ...draft, password: '' }));
-        this.api.getUserDatabase().subscribe({
-          next: (response: UserDatabaseResponse): void => this.loaded.set(response),
+        this.api.getDatabase().subscribe({
+          next: (response: DatabaseConnectionResponse): void => this.loaded.set(response),
           error: (failure: unknown): void =>
             this.saveError.set({ key: 'database.error.refresh', traceId: traceIdOf(failure) }),
         });
@@ -183,30 +199,17 @@ export class DatabaseFormComponent {
       },
       error: (failure: unknown): void => {
         this.saving.set(false);
-        const result: UserDatabaseTestResponse | null = testResultOf(failure);
+        const result: DatabaseConnectionTestResponse | null = testResultOf(failure);
         if (result !== null) {
           // The id is shown once, under the save error below the result.
           this.testResult.set({ response: result, traceId: null });
           this.saveError.set({ key: 'database.error.connection', traceId: traceIdOf(failure) });
           return;
         }
-        const code = userErrorOf(failure);
+        const code: UserError['error'] | null = userErrorOf(failure);
         this.saveError.set({
           traceId: traceIdOf(failure),
-          key:
-            code === 'demo-mode'
-              ? 'database.error.demo'
-              : code === 'local-mode'
-                ? 'database.error.local'
-                : code === 'host-not-allowed'
-                  ? 'database.error.host'
-                  : code === 'busy'
-                    ? 'database.error.busy'
-                    : code === 'database-in-use'
-                      ? 'database.error.inUse'
-                      : code === 'schema-too-new'
-                        ? 'database.error.schemaTooNew'
-                        : 'database.error.failed',
+          key: code === null ? 'database.error.failed' : ERROR_KEYS[code],
         });
       },
     });

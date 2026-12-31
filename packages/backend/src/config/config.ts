@@ -31,7 +31,7 @@ const AllowedDbHostSchema = z
 
 /**
  * The server key (AES-256-GCM): base64 of exactly 32 bytes (`openssl rand -base64 32`). Shared by
- * `postgres` (encrypts the users' database passwords) and `local` (encrypts the bank PINs; the
+ * `postgres` (encrypts the database password) and `local` (encrypts the bank PINs; the
  * launcher creates it). Losing it means re-entering every stored password and PIN.
  */
 const CredentialsKeySchema = z
@@ -72,18 +72,19 @@ const CommonConfigSchema = z.object({
   }),
   PORT: z.coerce.number().int().positive(),
   AUTH_HEADER_USER: z.string().min(1, 'AUTH_HEADER_USER is required'),
-  ALLOWED_USERS: z
+  /**
+   * The one user who sets Malva up, exactly as the proxy asserts the name. It counts only until the
+   * database connection is first saved: that save makes this user an owner, and from then on only
+   * the stored roles count. With `local` and `demo` it is the fixed owner. Deployment-scoped: each
+   * installation has its own people.
+   */
+  INITIAL_OWNER: z
     .string()
-    .min(1, 'ALLOWED_USERS is required')
-    .transform((value: string): string[] =>
-      value
-        .split(',')
-        .map((entry: string): string => entry.trim())
-        .filter((entry: string): boolean => entry.length > 0),
-    )
+    .trim()
+    .min(1, 'INITIAL_OWNER is required')
     .refine(
-      (users: string[]): boolean => users.length > 0,
-      'ALLOWED_USERS must contain at least one username after parsing',
+      (user: string): boolean => !user.includes(','),
+      'INITIAL_OWNER must be a single username, not a comma-separated list',
     ),
   INTERNAL_PROXY_SECRET: z.string().min(1, 'INTERNAL_PROXY_SECRET is required'),
   /**
@@ -102,19 +103,19 @@ const CommonConfigSchema = z.object({
 });
 
 /**
- * `DATA_SOURCE=postgres`: the app database and each user's own PostgreSQL database. Users
- * configure their database in setup; the app database holds only `app_users`.
+ * `DATA_SOURCE=postgres`: the app database and one PostgreSQL database shared by all users. An
+ * owner configures it in setup; the app database holds the users' roles and that connection.
  */
 const PostgresConfigSchema = CommonConfigSchema.extend({
   DATA_SOURCE: z.literal('postgres'),
-  /** `DB_*`: the app database. It holds only `app_users`; each user's data is elsewhere. */
+  /** `DB_*`: the app database (`app_users`, `database_connection`); finance data is elsewhere. */
   DB_HOST: z.string().min(1, 'DB_HOST is required'),
   DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_NAME: z.string().min(1, 'DB_NAME is required'),
   DB_USER: z.string().min(1, 'DB_USER is required'),
   DB_PASSWORD: z.string().min(1, 'DB_PASSWORD is required'),
   /**
-   * The database hosts users may point their database at: comma-separated `host` or `host:port`.
+   * The database hosts an owner may point the database connection at: comma-separated `host` or `host:port`.
    * Checked when the settings are saved and again before every pool is created.
    */
   ALLOWED_DB_HOSTS: z
@@ -131,8 +132,8 @@ const PostgresConfigSchema = CommonConfigSchema.extend({
 });
 
 /**
- * `DATA_SOURCE=local`: one embedded PGlite database in a local folder. Exactly one user is
- * allowed. The server key encrypts the bank PINs.
+ * `DATA_SOURCE=local`: one embedded PGlite database in a local folder. `INITIAL_OWNER` is its
+ * only user. The server key encrypts the bank PINs.
  */
 const LocalConfigSchema = CommonConfigSchema.extend({
   DATA_SOURCE: z.literal('local'),
@@ -174,7 +175,7 @@ const ConfigSchema = z.discriminatedUnion(
 
 export type Config = z.infer<typeof ConfigSchema>;
 
-/** Where the users' data comes from: Postgres, local PGlite, or demo data. */
+/** Where the finance data comes from: Postgres, local PGlite, or demo data. */
 export type DataSource = Config['DATA_SOURCE'];
 
 /** The configuration of `DATA_SOURCE=postgres`, with the `DB_*` values and `ALLOWED_DB_HOSTS`. */
@@ -214,12 +215,5 @@ export function loadConfig(): Config {
     );
     throw new Error(`Invalid environment variables:\n${problems.join('\n')}`);
   }
-  const config = result.data;
-
-  // Additional validation for local mode
-  if (config.DATA_SOURCE === 'local' && config.ALLOWED_USERS.length !== 1) {
-    throw new Error('DATA_SOURCE=local requires exactly one ALLOWED_USERS');
-  }
-
-  return config;
+  return result.data;
 }

@@ -1,4 +1,4 @@
-import { Injectable, inject, signal, type Signal } from '@angular/core';
+import { Injectable, effect, inject, signal, untracked, type Signal } from '@angular/core';
 import type {
   BankConnection,
   ConnectionSyncState,
@@ -8,6 +8,7 @@ import type {
 import { Observable, Subject, Subscription, defer, switchMap, tap, timer } from 'rxjs';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { ApiService } from '../../core/services/api.service';
+import { MeService } from '../../core/services/me.service';
 import { type RequestFailure, requestFailureOf } from '../../core/utils/trace-id';
 import { bankConnectionErrorOf } from './bank-connection-errors';
 
@@ -23,11 +24,13 @@ const STARTING: ConnectionSyncState = { running: true, run_id: null, challenge: 
  * {@link SYNC_POLL_MS} until it ends; then the list is reloaded and `runEnded` emits the
  * connection's id. Each poll and TAN answer takes a ticket, and an answer older than the last one
  * applied is dropped, so a slow poll can never put back a challenge that was already answered.
+ * A sync's state is for owners and editors: nobody else follows one.
  */
 @Injectable({ providedIn: 'root' })
 export class BankConnectionsService {
   private readonly api = inject(ApiService);
   private readonly finance = inject(FinanceStore);
+  private readonly me = inject(MeService);
   private readonly list = signal<readonly BankConnection[] | null>(null);
   private readonly states = signal<ReadonlyMap<number, ConnectionSyncState>>(
     new Map<number, ConnectionSyncState>(),
@@ -47,6 +50,12 @@ export class BankConnectionsService {
   readonly refreshError = signal<RequestFailure | null>(null);
   /** Emits a connection's id once its followed sync ended and the list was reloaded. */
   readonly runEnded: Observable<number> = this.ended.asObservable();
+
+  constructor() {
+    effect((): void => {
+      if (!this.me.canEdit()) untracked((): void => this.unwatchAll());
+    });
+  }
 
   refresh(): Observable<readonly BankConnection[]> {
     return defer((): Observable<readonly BankConnection[]> => {
@@ -106,7 +115,7 @@ export class BankConnectionsService {
 
   /** Follows the connection's run until it ends; a no-op while it is followed already. */
   watch(id: number): void {
-    if (this.watchers.has(id)) return;
+    if (!this.me.canEdit() || this.watchers.has(id)) return;
     if (!this.states().has(id)) this.setState(id, STARTING);
     this.schedule(id, 0);
   }
@@ -122,6 +131,12 @@ export class BankConnectionsService {
         }),
       );
     });
+  }
+
+  private unwatchAll(): void {
+    for (const watcher of this.watchers.values()) watcher.unsubscribe();
+    this.watchers.clear();
+    this.states.set(new Map<number, ConnectionSyncState>());
   }
 
   private schedule(id: number, delayMs: number): void {

@@ -18,17 +18,26 @@ import {
 } from './logging/http-logging';
 import { getLogger } from './logging/logger';
 import { createAuthMiddleware } from './middleware/auth';
-import { createUserDbMiddleware } from './middleware/user-db';
-import type { UserDatabases } from './db/user-databases';
+import {
+  createAccessMiddleware,
+  createAccessResolver,
+  requireReadWriteRole,
+  requireRole,
+} from './middleware/access';
+import type { AccessResolver } from './middleware/access';
+import { createFinanceDbMiddleware } from './middleware/finance-db';
+import { createHideUsernamesMiddleware } from './middleware/hide-usernames';
+import type { FinanceDatabase } from './db/finance-database';
 import { MysqlHibiscusReader } from './import/hibiscus-reader';
 import { ImportService } from './import/import-service';
-import type { AppUserRepository } from './repositories/app-user';
 import type { Repositories } from './repositories/repositories';
 import { createAboutRouter } from './routes/about';
+import { createAccessRequestRouter } from './routes/access-request';
 import { createAccountsRouter } from './routes/accounts';
 import { createBankConnectionsRouter } from './routes/bank-connections';
 import { createBanksRouter } from './routes/banks';
 import { createCategoriesRouter } from './routes/categories';
+import { createDatabaseRouter } from './routes/database';
 import { createImportRouter } from './routes/import';
 import { createMeRouter } from './routes/me';
 import { createSettingsRouter } from './routes/settings';
@@ -38,7 +47,7 @@ import { StatementService } from './statements/statement-service';
 import { createTaxSectionsRouter } from './routes/tax-sections';
 import { createTaxTagsRouter } from './routes/tax-tags';
 import { createTransactionsRouter } from './routes/transactions';
-import { createUserDatabaseRouter } from './routes/user-database';
+import { createUsersRouter } from './routes/users';
 
 export interface AppParams {
   readonly config: Config;
@@ -54,8 +63,7 @@ export interface AppParams {
 export function createApp(params: AppParams): Express {
   const { config, dataSource, bankServices, about, publicDir } = params;
   const repositories: Repositories = dataSource.repositories;
-  const databases: UserDatabases = dataSource.databases;
-  const appUsers: AppUserRepository = repositories.appUsers;
+  const financeDatabase: FinanceDatabase = dataSource.financeDatabase;
   const logger: Logger = getLogger();
 
   const app: Express = express();
@@ -65,6 +73,7 @@ export function createApp(params: AppParams): Express {
 
   // First, so every response has a trace id: also a refused, malformed or unknown request.
   app.use(createTraceMiddleware(logger));
+  app.use(createHideUsernamesMiddleware());
   app.use(createRequestLogger(logger));
 
   // The proxy in front of this app is the real access control, not CORS — see
@@ -80,33 +89,94 @@ export function createApp(params: AppParams): Express {
   // unauthenticated route in this app.
   const api: Router = express.Router();
   api.use(requireAuth);
-  // After the gate, so nobody else's body is read.
+  // The user's role, looked up anew on every request.
+  const resolveAccess: AccessResolver = createAccessResolver({
+    config,
+    appUsers: repositories.appUsers,
+    databaseConnection: repositories.databaseConnection,
+  });
+  api.use(createAccessMiddleware(resolveAccess));
+
+  // For everyone who is signed in, also without a role. None of them reads a body.
+  api.use('/me', createMeRouter({ financeDatabase, dataSource: config.DATA_SOURCE }));
+  api.use(
+    '/access-request',
+    createAccessRequestRouter({
+      appUsers: repositories.appUsers,
+      dataSource: config.DATA_SOURCE,
+    }),
+  );
+  api.use('/about', createAboutRouter(about));
+
+  // Everything below needs a role. Each router is mounted with its own minimum on top; the table of
+  // all routes in `app.spec.ts` fails for a route that is missing there.
+  api.use(requireRole('viewer'));
+  // After the role check, so nobody else's body is read.
   // `limit`: the default 100kb would reject `POST /api/transactions/assign-category` well below
   // its 10,000-row cap (each row carries its expected comment); 10mb covers that with ordinary
   // comments.
   api.use(express.json({ limit: '10mb' }));
-  // The bank directory needs no user database.
+
+  // These work without a finance database.
   api.use(
-    '/banks',
-    createBanksRouter({ dataSource: config.DATA_SOURCE, directory: loadBankDirectory() }),
-  );
-  // Also without a user database: it says which Malva runs, for anyone signed in.
-  api.use('/about', createAboutRouter(about));
-  // Every route below runs in the user's context, on the user's own database.
-  api.use(createUserDbMiddleware(databases));
-  api.use('/me', createMeRouter({ databases, dataSource: config.DATA_SOURCE }));
-  api.use(
-    '/user/database',
-    createUserDatabaseRouter({
-      databases,
-      appUsers,
+    '/database',
+    requireRole('owner'),
+    createDatabaseRouter({
+      financeDatabase,
+      databaseConnection: repositories.databaseConnection,
+      resolveAccess,
       crypto: dataSource.crypto,
       allowedHosts: dataSource.allowedDbHosts,
       test: dataSource.testDatabase,
       dataSource: config.DATA_SOURCE,
     }),
   );
-  api.use('/accounts', createAccountsRouter(repositories));
+  api.use(
+    '/users',
+    requireRole('owner'),
+    createUsersRouter({ appUsers: repositories.appUsers, dataSource: config.DATA_SOURCE }),
+  );
+  // Only the wizard that adds a bank connection searches the bank directory.
+  api.use(
+    '/banks',
+    requireRole('owner'),
+    createBanksRouter({ dataSource: config.DATA_SOURCE, directory: loadBankDirectory() }),
+  );
+
+  // Every route below runs on the finance database, in the user's context.
+  api.use(createFinanceDbMiddleware(financeDatabase));
+  api.use(
+    '/accounts',
+    requireReadWriteRole({ read: 'viewer', write: 'editor' }),
+    createAccountsRouter(repositories),
+  );
+  api.use(
+    '/transactions',
+    requireReadWriteRole({ read: 'viewer', write: 'editor' }),
+    createTransactionsRouter(repositories),
+  );
+  api.use(
+    '/categories',
+    requireReadWriteRole({ read: 'viewer', write: 'editor' }),
+    createCategoriesRouter(repositories),
+  );
+  api.use(
+    '/tax-sections',
+    requireReadWriteRole({ read: 'viewer', write: 'editor' }),
+    createTaxSectionsRouter(repositories),
+  );
+  api.use(
+    '/tax-tags',
+    requireReadWriteRole({ read: 'viewer', write: 'owner' }),
+    createTaxTagsRouter(repositories),
+  );
+  // Each user's own settings.
+  api.use(
+    '/settings',
+    requireReadWriteRole({ read: 'viewer', write: 'viewer' }),
+    createSettingsRouter(repositories),
+  );
+  // Sets the role on every route itself.
   api.use(
     '/bank-connections',
     createBankConnectionsRouter({
@@ -116,20 +186,17 @@ export function createApp(params: AppParams): Express {
       ...bankServices,
     }),
   );
-  api.use('/transactions', createTransactionsRouter(repositories));
-  api.use('/categories', createCategoriesRouter(repositories));
-  api.use('/settings', createSettingsRouter(repositories));
-  api.use('/tax-sections', createTaxSectionsRouter(repositories));
-  api.use('/tax-tags', createTaxTagsRouter(repositories));
   // Before `/import`, so `/import/camt` is not swallowed by it.
   api.use(
     '/import/camt',
+    requireReadWriteRole({ read: 'owner', write: 'owner' }),
     createStatementRouter({
       statements: new StatementService({ dataSource: config.DATA_SOURCE, parse: parseCamt }),
     }),
   );
   api.use(
     '/import',
+    requireReadWriteRole({ read: 'owner', write: 'owner' }),
     createImportRouter({
       imports: new ImportService({
         dataSource: config.DATA_SOURCE,

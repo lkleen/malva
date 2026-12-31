@@ -43,7 +43,8 @@ other is misconfigured:
    service publishes one, and the app sits on an internal Docker network.
 2. **Shared secret, checked unconditionally.** Every request needs the identity header
    (`AUTH_HEADER_USER`) and a header carrying `INTERNAL_PROXY_SECRET`, compared in constant time;
-   missing or wrong → `401`. A user not in `ALLOWED_USERS` → `403`.
+   missing or wrong → `401`. A signed-in user without a role gets `403` on everything except their
+   own status, About and the access request (see [ADR 0007](0007-roles-and-shared-database.md)).
 
 No environment flag (`APP_ENV` or any other) may add a bypass. Local development and the release
 launcher get their convenience from outside the app: they act as the proxy and inject a generated
@@ -57,10 +58,11 @@ secret and a fixed identity. TLS termination is the proxy's job.
   shared secret, and a proxy bug (e.g. leaking the secret in a response header) is a real risk,
   as the first Compose demo showed.
 - **Neutral:** the only identity is the username the proxy asserts; nothing from the identity
-  provider is stored.
+  provider is stored. Roles are kept in Malva's own app database, not in the identity provider.
 
 ## Related
 
+- [0007. Roles and one shared finance database](0007-roles-and-shared-database.md)
 - `docs/architecture.md#authentication`, `docs/architecture.md#multi-user`
 - `docker-compose.example.yml`, `docker/auth/Caddyfile`
 - `docs/plans/20261030-multi-user-done.md`

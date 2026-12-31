@@ -10,8 +10,8 @@ import type {
 } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import type { CredentialCrypto, EncryptedSecret } from '../db/credential-crypto';
-import { getDb } from '../db/database';
-import { UserBusyError, whileUserBusy } from '../db/user-activity';
+import { BusyError, whileBusy } from '../db/activity';
+import { getDb, inTransaction } from '../db/database';
 import { FintsError, loggableDetails, TanRequiredError } from '../fints/fints-session';
 import type {
   FintsAccountRef,
@@ -32,12 +32,7 @@ import type { MergeCounts } from '../statements/statement-merge';
 import { BankConnectionServiceError } from './bank-connection-error';
 import { readBankingInformation } from './banking-information';
 import type { StoredBankingInformation } from './banking-information';
-import {
-  busyUserError,
-  inUserTransaction,
-  lockAccountTables,
-  requireUserContext,
-} from './user-transaction';
+import { lockAccountTables, reconfiguringError } from './connection-writes';
 
 /** Days fetched again before an account's newest booked transaction, for late bookings. */
 export const OVERLAP_DAYS = 10;
@@ -47,7 +42,7 @@ export const KEPT_RUNS = 50;
 export interface SyncServiceDeps {
   readonly dataSource: DataSource;
   readonly sessions: FintsSessionFactory;
-  /** Shared with the setup service; a run's challenge is under `runKey(user, connectionId)`. */
+  /** Shared with the setup service; a run's challenge is under `runKey(target)`. */
   readonly registry: PendingTanRegistry;
   /** Decrypts the stored PIN (`CREDENTIALS_KEY`). */
   readonly crypto: CredentialCrypto;
@@ -67,8 +62,6 @@ export interface SyncServiceDeps {
 }
 
 interface SyncTarget {
-  /** The signed-in user (`currentUser()`); the call must run in that user's context. */
-  readonly user: string;
   readonly connectionId: number;
 }
 
@@ -95,6 +88,8 @@ interface RunContext {
   readonly connection: BankConnection;
   /** In memory for this run only; never stored, logged or put in an error. */
   readonly pin: string;
+  /** The stored PIN when the run began, still encrypted; `null` when none was stored. */
+  readonly storedPin: EncryptedSecret | null;
   readonly stored: StoredBankingInformation;
 }
 
@@ -114,9 +109,12 @@ interface FetchedAccount {
   readonly balance: StatementBalance | null;
 }
 
-/** The registry key (and slot key) of a connection's sync. */
+/**
+ * The registry key (and slot key) of a connection's sync. The connection only: whoever starts a run
+ * holds the slot for everyone, and any user who may sync can read its state and answer its TAN.
+ */
 export function runKey(target: SyncTarget): string {
-  return `${target.user}:run:${target.connectionId}`;
+  return `run:${target.connectionId}`;
 }
 
 /** A scheduled run has nobody to answer a TAN: the session fails, the connection gets paused. */
@@ -138,6 +136,11 @@ function addDays(isoDate: string, days: number): string {
   const date: Date = new Date(`${isoDate}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** Whether both are the same stored value; every encryption has its own IV. */
+function isSameSecret(a: EncryptedSecret, b: EncryptedSecret | null): boolean {
+  return b !== null && a.iv.equals(b.iv) && a.ciphertext.equals(b.ciphertext);
 }
 
 function ref(account: FintsBankAccount): FintsAccountRef {
@@ -181,8 +184,8 @@ class Deferred<T> {
  * `sync_runs` row.
  *
  * One run per connection at a time: the slot is checked and taken in one synchronous turn, so of
- * two concurrent calls exactly one gets `busy`. A run marks its user busy (`whileUserBusy`) for its
- * whole duration, so the user's database cannot be reconfigured under it. The bank dialog runs
+ * two concurrent calls, also of two users, exactly one gets `busy`. A run marks the installation
+ * busy (`whileBusy`) for its whole duration, so the database cannot be reconfigured under it. The bank dialog runs
  * outside any transaction; the merge transaction takes the account tables' lock (the CAMT import
  * waits for it, or the run waits for the import) and re-reads the links, so links changed during
  * the dialog are respected.
@@ -196,14 +199,13 @@ export class SyncService {
 
   /**
    * Starts a run and returns once its `sync_runs` row exists; the run goes on in the background.
-   * A manual run waits for the user's TAN (`state`, `answerTan`).
+   * A manual run waits for the TAN (`state`, `answerTan`).
    *
    * @throws BankConnectionServiceError `demo-mode`, `busy` (a run of the connection is going, or
-   *   the user's database is being reconfigured), `not-found`, `pin-required`.
+   *   the database is being reconfigured), `not-found`, `pin-required`.
    */
   async syncNow(params: SyncNowParams): Promise<{ run_id: number }> {
     const started: { runId: Promise<number>; done: Promise<void> } = this.start({
-      user: params.user,
       connectionId: params.connectionId,
       pin: params.pin ?? null,
       trigger: params.trigger,
@@ -230,7 +232,6 @@ export class SyncService {
   /** Whether a run is going, its open TAN challenge, else the last run's id. */
   async state(target: SyncTarget): Promise<ConnectionSyncState> {
     this.refuseDemo();
-    requireUserContext(target.user);
     const run: ActiveRun | undefined = this.active.get(runKey(target));
     if (run !== undefined) {
       return {
@@ -252,7 +253,6 @@ export class SyncService {
    */
   async answerTan(target: SyncTarget, request: TanAnswerRequest): Promise<ConnectionSyncState> {
     this.refuseDemo();
-    requireUserContext(target.user);
     if (!this.active.has(runKey(target))) {
       throw new BankConnectionServiceError('no-challenge', 'No sync of this connection is running');
     }
@@ -303,12 +303,11 @@ export class SyncService {
   }
 
   /**
-   * Takes the connection's slot synchronously, then begins the run in the background under the
-   * user's busy mark. `runId` rejects when the run cannot begin; `done` never rejects.
+   * Takes the connection's slot synchronously, then begins the run in the background under
+   * the busy mark. `runId` rejects when the run cannot begin; `done` never rejects.
    */
   private start(request: RunRequest): { runId: Promise<number>; done: Promise<void> } {
     this.refuseDemo();
-    requireUserContext(request.user);
     const key: string = runKey(request);
     if (this.active.has(key) || this.blocked.has(key)) {
       throw new BankConnectionServiceError('busy', 'A sync of this connection is running');
@@ -316,7 +315,7 @@ export class SyncService {
     const run: ActiveRun = { runId: null, done: Promise.resolve() };
     this.active.set(key, run);
     const begun: Deferred<number> = new Deferred<number>();
-    run.done = whileUserBusy(request.user, async (): Promise<void> => {
+    run.done = whileBusy(async (): Promise<void> => {
       const context: RunContext = await this.begin(request);
       run.runId = context.runId;
       begun.resolve(context.runId);
@@ -324,7 +323,7 @@ export class SyncService {
     })
       .catch((error: unknown): void => {
         if (!begun.settled) {
-          begun.reject(error instanceof UserBusyError ? busyUserError() : error);
+          begun.reject(error instanceof BusyError ? reconfiguringError() : error);
           return;
         }
         // The top level of a background run: the run row records the outcome already.
@@ -339,23 +338,23 @@ export class SyncService {
   /** Reads the connection, PIN and stored bank data, then opens the run row. */
   private async begin(request: RunRequest): Promise<RunContext> {
     const connection: BankConnection = await this.requireConnection(request.connectionId);
-    const pin: string = await this.resolvePin(request);
+    const storedPin: EncryptedSecret | null = await this.deps.bankConnections.getPin(
+      request.connectionId,
+    );
+    const pin: string = this.resolvePin(request, storedPin);
     const stored: StoredBankingInformation = readBankingInformation(
       await this.deps.bankConnections.getBankingInformation(request.connectionId),
     );
     const runId: number = await this.deps.syncRuns.start(request.connectionId, request.trigger);
-    return { request, runId, connection, pin, stored };
+    return { request, runId, connection, pin, storedPin, stored };
   }
 
-  private async resolvePin(request: RunRequest): Promise<string> {
+  private resolvePin(request: RunRequest, storedPin: EncryptedSecret | null): string {
     if (request.pin !== null && request.pin !== '') return request.pin;
-    const secret: EncryptedSecret | null = await this.deps.bankConnections.getPin(
-      request.connectionId,
-    );
-    if (secret === null) {
+    if (storedPin === null) {
       throw new BankConnectionServiceError('pin-required', 'No PIN is stored for the connection');
     }
-    return this.deps.crypto.decrypt(secret);
+    return this.deps.crypto.decrypt(storedPin);
   }
 
   /** The bank dialog, then the merge; any failure is recorded on the run. Prunes old runs. */
@@ -448,7 +447,7 @@ export class SyncService {
   ): Promise<number> {
     const { connectionId, trigger } = context.request;
     const repo: SyncServiceDeps['bankConnections'] = this.deps.bankConnections;
-    return inUserTransaction(async (): Promise<number> => {
+    return inTransaction(async (): Promise<number> => {
       await lockAccountTables();
       if (!(await repo.lockForUpdate(connectionId))) {
         throw new Error(`Bank connection ${connectionId} was removed during the sync`);
@@ -501,8 +500,28 @@ export class SyncService {
         'A sync run did not succeed',
       );
     }
-    if (pause !== null) await this.deps.bankConnections.setPaused(connectionId, pause);
+    if (pause !== null) await this.pause(context, pause);
     await this.deps.syncRuns.finish(context.runId, { status, newCount: 0, errorCode });
+  }
+
+  /**
+   * Pauses automatic sync, unless the bank rejected a PIN and another one was stored during the run:
+   * the rejection says nothing about the new PIN. The row lock keeps a new PIN from being stored
+   * between the comparison and the pause.
+   */
+  private async pause(context: RunContext, reason: BankConnectionPauseReason): Promise<void> {
+    const { connectionId } = context.request;
+    const repo: SyncServiceDeps['bankConnections'] = this.deps.bankConnections;
+    await inTransaction(async (): Promise<void> => {
+      if (!(await repo.lockForUpdate(connectionId))) {
+        throw new Error(`Bank connection ${connectionId} was removed during the sync`);
+      }
+      if (reason === 'pin-rejected') {
+        const current: EncryptedSecret | null = await repo.getPin(connectionId);
+        if (current !== null && !isSameSecret(current, context.storedPin)) return;
+      }
+      await repo.setPaused(connectionId, reason);
+    });
   }
 
   private async requireConnection(connectionId: number): Promise<BankConnection> {

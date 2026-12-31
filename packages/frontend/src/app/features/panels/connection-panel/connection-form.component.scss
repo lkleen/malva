@@ -60,7 +60,8 @@
   gap: 0.75rem;
   min-width: 0;
 
-  > :last-child {
+  // Without the button, for who may not edit, the title is the last child.
+  > :last-child:not(:first-child) {
     margin-inline-start: auto;
   }
 }

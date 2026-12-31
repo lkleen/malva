@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DOCUMENT, DestroyRef, Injectable, type Signal, inject } from '@angular/core';
 import type { CanDeactivateFn } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { MeService } from '../services/me.service';
 import {
   APP_DIALOG_BACKDROP_CLASS,
   APP_DIALOG_PANEL_CLASS,
@@ -97,6 +98,9 @@ export class DraftGuard {
   }
 }
 
-/** For the routes of views with editable panels. */
-export const draftGuard: CanDeactivateFn<unknown> = (): Promise<boolean> =>
-  inject(DraftGuard).mayLeave();
+/**
+ * For the routes of views with editable panels. A user who lost access is let go without a question:
+ * nothing can be saved any more, and the data must not stay on screen behind a dialog.
+ */
+export const draftGuard: CanDeactivateFn<unknown> = (): boolean | Promise<boolean> =>
+  !inject(MeService).navigable() || inject(DraftGuard).mayLeave();

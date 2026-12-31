@@ -3,7 +3,8 @@ import type { Db } from '../db/database';
 import { createDemoDatabase } from './demo-database';
 import { createRepositories } from '../repositories/create-repositories';
 import type { Repositories } from '../repositories/repositories';
-import type { AppUserRepository, AppUserDatabaseRecord } from '../repositories/app-user';
+import { PostgresAppUserRepository } from '../repositories/app-user';
+import { PostgresDatabaseConnectionRepository } from '../repositories/database-connection';
 import { runWithUserContext } from '../db/database';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
@@ -13,32 +14,17 @@ import { demoDataFilePath } from './demo-dataset';
 import { DATE_PRESETS_SETTING_KEY } from '../settings/date-presets';
 import type { DatePresetList } from '@malva/shared/contracts/user-settings';
 
-const TEST_USERS: readonly string[] = ['demo@example.com', 'test@example.com'];
+const USER = 'demo@example.com';
 let db: Db;
 let repos: Repositories;
 
-/** Minimal AppUserRepository for tests: no database settings can be saved in demo mode. */
-class TestAppUserRepository implements AppUserRepository {
-  async getDatabase(): Promise<AppUserDatabaseRecord | null> {
-    return null;
-  }
-
-  async isDatabaseUsedByOther(): Promise<boolean> {
-    return false;
-  }
-
-  async saveDatabase(): Promise<void> {
-    throw new Error('No database settings can be saved in demo mode');
-  }
-
-  async listUsersWithDatabase(): Promise<string[]> {
-    return [];
-  }
-}
-
 beforeAll(async () => {
-  db = await createDemoDatabase(demoDataFilePath());
-  repos = createRepositories(new TestAppUserRepository());
+  db = await createDemoDatabase(demoDataFilePath(), USER);
+  repos = createRepositories({
+    // Unused here: the demo database holds only the finance tables.
+    appUsers: new PostgresAppUserRepository(db),
+    databaseConnection: new PostgresDatabaseConnectionRepository(db),
+  });
 });
 
 describe('createDemoDatabase', () => {
@@ -165,22 +151,19 @@ describe('createDemoDatabase', () => {
     });
   });
 
-  it('stores date presets for each user in settings', async () => {
-    for (const user of TEST_USERS) {
-      await runWithUserContext({ user, database: db }, async (): Promise<void> => {
-        const presets = await repos.settings.get(DATE_PRESETS_SETTING_KEY);
+  it('stores the date presets for the given user only', async () => {
+    const presetsOf = (user: string): Promise<unknown> =>
+      runWithUserContext({ user, database: db }, () =>
+        repos.settings.get(DATE_PRESETS_SETTING_KEY),
+      );
 
-        expect(presets).toBeTruthy();
-        expect(Array.isArray(presets)).toBe(true);
-        const presetList: DatePresetList = presets as DatePresetList;
-        expect(presetList.length).toBeGreaterThan(0);
-        // First preset should be the demo's fixed range
-        expect(presetList[0]!.id).toBe('demo-data-last-12-months');
-      });
-    }
+    const presets: DatePresetList = (await presetsOf(USER)) as DatePresetList;
+    // First preset should be the demo's fixed range
+    expect(presets[0]?.id).toBe('demo-data-last-12-months');
+    expect(await presetsOf('test@example.com')).toBeUndefined();
   });
 });
 
 function runInContext<T>(fn: () => Promise<T>): Promise<T> {
-  return runWithUserContext({ user: TEST_USERS[0]!, database: db }, fn);
+  return runWithUserContext({ user: USER, database: db }, fn);
 }

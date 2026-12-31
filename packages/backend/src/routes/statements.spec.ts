@@ -6,7 +6,7 @@ import type {
   StatementImportResult,
   StatementPreviewResponse,
 } from '@malva/shared/contracts/statements';
-import { UserBusyError } from '../db/user-activity';
+import { BusyError } from '../db/activity';
 import { StatementError } from '../statements/statement';
 import { createStatementRouter } from './statements';
 
@@ -137,7 +137,7 @@ describe.each([
   });
 
   it('answers 409 busy', async () => {
-    fake.failure = new UserBusyError('alice');
+    fake.failure = new BusyError();
     const response: HttpResponse = await post(path, { files: [FILE] });
     expect(response.status).toBe(409);
     expect(response.body).toEqual({ error: 'busy' });

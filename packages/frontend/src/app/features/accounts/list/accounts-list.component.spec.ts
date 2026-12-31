@@ -18,6 +18,7 @@ import { ACCOUNTS_LAYOUT } from '../accounts.layout';
 import { account } from '../../transactions/testing/transaction-fixture';
 import { AccountsListComponent } from './accounts-list.component';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
+import { meStub, provideMe } from '../../panels/testing/me-stub';
 
 describe('AccountsListComponent', () => {
   let fixture: ComponentFixture<AccountsListComponent>;
@@ -33,6 +34,7 @@ describe('AccountsListComponent', () => {
         provideRouter([]),
         provideDocking(ACCOUNTS_LAYOUT),
         ConnectionEditor,
+        provideMe(),
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -357,6 +359,54 @@ describe('AccountsListComponent', () => {
       fixture.detectChanges();
       expect(el.querySelector('[role="alert"]')?.textContent).toContain('may be outdated');
       expect(el.querySelectorAll('.account-card').length).toBe(1);
+    });
+  });
+
+  describe('roles', () => {
+    function showConnections(): void {
+      fixture.destroy();
+      create();
+      flushLoad(
+        [account({ id: 1, type: null, bank_connection_id: 1 })],
+        [
+          bankConnection({ id: 1, bank_name: 'First', paused_reason: 'pin-rejected' }),
+          bankConnection({ id: 2, bank_name: 'Second', paused_reason: 'tan-required' }),
+        ],
+      );
+    }
+
+    function labels(): (string | undefined)[] {
+      return Array.from(el.querySelectorAll('.account-group button')).map(
+        (found: Element): string | undefined => found.textContent?.trim(),
+      );
+    }
+
+    it('shows a viewer the values only', () => {
+      meStub().role.set('viewer');
+      showConnections();
+
+      expect(labels()).not.toContain('Sync now');
+      expect(labels()).not.toContain('Change PIN');
+      expect(labels()).not.toContain('Enter TAN');
+      expect(labels()).toContain('Connection');
+      expect(el.querySelector('select')).toBeNull();
+      expect(el.querySelector('.account-card__type-value')?.textContent).toContain('Type not set');
+    });
+
+    it('lets an editor sync and set the account type, but not change the PIN', () => {
+      meStub().role.set('editor');
+      showConnections();
+
+      expect(labels()).toContain('Sync now');
+      expect(labels()).toContain('Enter TAN');
+      expect(labels()).not.toContain('Change PIN');
+      expect(el.querySelector('select')).not.toBeNull();
+    });
+
+    it('offers an owner the PIN too', () => {
+      showConnections();
+
+      expect(labels()).toContain('Change PIN');
     });
   });
 });

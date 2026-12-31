@@ -24,6 +24,7 @@ import {
 } from '../../transactions/testing/transactions-view';
 import { TransactionEditor } from './transaction-editor';
 import { TransactionPanelComponent } from './transaction-panel.component';
+import { meStub, provideMe } from '../testing/me-stub';
 
 const OK = { status: 204, statusText: 'No Content' } as const;
 const CONFLICT = { status: 409, statusText: 'Conflict' } as const;
@@ -46,7 +47,12 @@ describe('TransactionPanelComponent', () => {
     installMutationObserverMock();
     TestBed.configureTestingModule({
       imports: [TransactionPanelComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideTransactionsView()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTransactionsView(),
+        provideMe(),
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     editor = TestBed.inject(TransactionEditor);
@@ -392,6 +398,61 @@ describe('TransactionPanelComponent', () => {
       await settle();
       expect(selection.tickedIds().size).toBe(0);
       expect(root.textContent).toContain('Cash');
+    });
+  });
+
+  describe('roles', () => {
+    function hasButton(label: string): boolean {
+      return Array.from(root.querySelectorAll('button')).some(
+        (el: HTMLButtonElement): boolean => el.textContent?.trim() === label,
+      );
+    }
+
+    it('shows a viewer the values of a transaction, without anything to change them', async () => {
+      meStub().role.set('viewer');
+      await editor.activate(7);
+      await settle();
+
+      expect(root.textContent).toContain('Living / Rent');
+      expect(root.textContent).toContain('Old note');
+      expect(root.querySelector('textarea')).toBeNull();
+      expect(root.querySelector('app-category-field')).toBeNull();
+      expect(hasButton('Save')).toBe(false);
+    });
+
+    it('offers a viewer no category for several ticked transactions', async () => {
+      meStub().role.set('viewer');
+      selection.tickedIds.set(new Set([8, 9]));
+      await settle();
+
+      expect(root.textContent).toContain('Living / Food');
+      expect(root.querySelector('app-category-field')).toBeNull();
+      expect(hasButton('Assign')).toBe(false);
+      expect(hasButton('Clear selection')).toBe(true);
+    });
+
+    it.each(['editor', 'owner'] as const)('lets an %s edit', async (role) => {
+      meStub().role.set(role);
+      await editor.activate(7);
+      await settle();
+
+      expect(textarea().value).toBe('Old note');
+      expect(root.querySelector('app-category-field')).not.toBeNull();
+      expect(hasButton('Save')).toBe(true);
+    });
+
+    it('lets the user leave a draft that the role no longer allows to save', async () => {
+      await editor.activate(7);
+      await settle();
+      await type('New note');
+      expect(editor.dirty()).toBe(true);
+
+      meStub().role.set('viewer');
+      await settle();
+
+      expect(editor.dirty()).toBe(false);
+      expect(await editor.activate(8)).toBe(true);
+      expect(document.querySelector('app-unsaved-dialog')).toBeNull();
     });
   });
 });

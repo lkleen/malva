@@ -18,12 +18,13 @@ import type {
   TanMethodChoiceRequest,
 } from '@malva/shared/contracts/bank-connections';
 import { BankConnectionServiceError } from '../bank-connections/bank-connection-error';
-import type { ConnectionService } from '../bank-connections/connection-service';
+import type { ConnectionService, ConnectionTarget } from '../bank-connections/connection-service';
 import type { SetupService } from '../bank-connections/setup-service';
 import type { SyncService } from '../bank-connections/sync-service';
 import type { DataSource } from '../config/config';
 import { currentUser } from '../db/database';
 import { FintsError } from '../fints/fints-session';
+import { requireRole } from '../middleware/access';
 import type { Repositories } from '../repositories/repositories';
 
 export interface BankConnectionsRouterDeps {
@@ -190,7 +191,8 @@ function parse<T, Input = T>(schema: z.ZodType<T, z.ZodTypeDef, Input>, value: u
  * `/api/bank-connections` — the FinTS setup wizard, the connections, their settings and "Sync
  * now". Read-only towards the bank: nothing here sends an order. Request bodies hold the PIN and
  * TANs and are never logged; a body that fails validation answers `{ error: 'invalid' }` without
- * echoing it. Every route but the list refuses the demo data (the services throw `demo-mode`).
+ * echoing it. Every route names its minimum role: viewers see connections and runs, editors sync,
+ * everything else is for owners. Every route but the list refuses the demo data (the services throw `demo-mode`).
  */
 export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Router {
   const router = Router();
@@ -208,12 +210,13 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
     };
   }
 
-  function target(req: Request): { user: string; connectionId: number } {
-    return { user: currentUser(), connectionId: parse(IdSchema, req.params['id']) };
+  function target(req: Request): ConnectionTarget {
+    return { connectionId: parse(IdSchema, req.params['id']) };
   }
 
   router.get(
     '/',
+    requireRole('viewer'),
     route(async (_req: Request, res: Response): Promise<void> => {
       res.json(await deps.bankConnections.list());
     }),
@@ -223,30 +226,35 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
 
   router.post(
     '/setup',
+    requireRole('owner'),
     route((req: Request, res: Response): void => {
       res.json(deps.setup.start(currentUser(), parse(SetupStartSchema, req.body)));
     }),
   );
   router.get(
     '/setup',
+    requireRole('owner'),
     route((_req: Request, res: Response): void => {
       res.json(deps.setup.state(currentUser()));
     }),
   );
   router.post(
     '/setup/tan-method',
+    requireRole('owner'),
     route((req: Request, res: Response): void => {
       res.json(deps.setup.chooseTanMethod(currentUser(), parse(TanMethodChoiceSchema, req.body)));
     }),
   );
   router.post(
     '/setup/tan',
+    requireRole('owner'),
     route((req: Request, res: Response): void => {
       res.json(deps.setup.answerTan(currentUser(), parse(TanAnswerSchema, req.body)));
     }),
   );
   router.post(
     '/setup/complete',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       res
         .status(201)
@@ -255,6 +263,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.delete(
     '/setup',
+    requireRole('owner'),
     route((_req: Request, res: Response): void => {
       deps.setup.cancel(currentUser());
       res.status(204).end();
@@ -265,12 +274,14 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
 
   router.get(
     '/:id/tan-methods',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       res.json(await deps.connections.tanMethods(target(req)));
     }),
   );
   router.put(
     '/:id/settings',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       const request: BankConnectionSettingsRequest = parse(SettingsRequestSchema, req.body);
@@ -283,6 +294,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.put(
     '/:id/pin',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       await deps.connections.setPin(connectionTarget, parse(PinSchema, req.body));
@@ -291,6 +303,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.delete(
     '/:id/pin',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       await deps.connections.forgetPin(target(req));
       res.status(204).end();
@@ -298,12 +311,14 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.get(
     '/:id/accounts',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       res.json(await deps.connections.accountProposals(target(req)));
     }),
   );
   router.put(
     '/:id/accounts',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       await deps.connections.updateLinks(connectionTarget, parse(LinksSchema, req.body));
@@ -312,6 +327,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.post(
     '/:id/sync',
+    requireRole('editor'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       const request: SyncNowRequest = parse(SyncNowSchema, req.body);
@@ -325,12 +341,14 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.get(
     '/:id/sync',
+    requireRole('editor'),
     route(async (req: Request, res: Response): Promise<void> => {
       res.json(await deps.sync.state(target(req)));
     }),
   );
   router.post(
     '/:id/sync/tan',
+    requireRole('editor'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       res.json(await deps.sync.answerTan(connectionTarget, parse(TanAnswerSchema, req.body)));
@@ -338,6 +356,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.get(
     '/:id/runs',
+    requireRole('viewer'),
     route(async (req: Request, res: Response): Promise<void> => {
       const connectionTarget = target(req);
       if (deps.dataSource === 'demo') {
@@ -355,6 +374,7 @@ export function createBankConnectionsRouter(deps: BankConnectionsRouterDeps): Ro
   );
   router.delete(
     '/:id',
+    requireRole('owner'),
     route(async (req: Request, res: Response): Promise<void> => {
       await deps.connections.remove(target(req));
       res.status(204).end();

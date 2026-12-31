@@ -5,14 +5,22 @@ import type {
   SyncRun,
 } from '@malva/shared/contracts/bank-connections';
 import type { StatementFile } from '@malva/shared/contracts/statements';
+import {
+  BusyError,
+  beginReconfiguring,
+  endReconfiguring,
+  isBusy,
+  whileReconfiguring,
+} from '../db/activity';
 import type { PendingChallenge } from '../fints/fints-session';
 import type { ParsedStatement } from '../statements/statement';
 import { StatementService } from '../statements/statement-service';
 import { seedTransaction } from '../repositories/testing/seed';
 import { BankConnectionServiceError } from './bank-connection-error';
-import { SyncService } from './sync-service';
+import { SyncService, runKey } from './sync-service';
 import {
   CHECKING,
+  OTHER_USER,
   PIN,
   TODAY,
   USER,
@@ -40,7 +48,7 @@ async function expectCode(action: () => Promise<unknown>, code: string): Promise
 async function waitUntilIdle(harness: Harness, connectionId: number): Promise<SyncRun> {
   await vi.waitFor(async () => {
     const state: ConnectionSyncState = await harness.run(() =>
-      harness.sync.state({ user: USER, connectionId }),
+      harness.sync.state({ connectionId }),
     );
     expect(state.running).toBe(false);
   });
@@ -64,7 +72,7 @@ describe('SyncService', () => {
     await harness.run(() => harness.bankConnections.setPaused(connectionId, 'tan-required'));
 
     const { run_id } = await harness.run(() =>
-      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+      harness.sync.syncNow({ connectionId, trigger: 'manual' }),
     );
     const first: SyncRun = await waitUntilIdle(harness, connectionId);
 
@@ -85,7 +93,7 @@ describe('SyncService', () => {
     expect(harness.bank.calls.logins[0]?.pin).toBe(PIN);
     expect(harness.requests.map((request) => request.from)).toEqual([null, null]);
 
-    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
     const second: SyncRun = await waitUntilIdle(harness, connectionId);
 
     expect(second).toMatchObject({ status: 'ok', new_count: 0 });
@@ -103,17 +111,136 @@ describe('SyncService', () => {
     );
     const { connectionId } = await seedConnection(harness);
 
-    const first = harness.run(() =>
-      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
-    );
-    const second = harness.run(() =>
-      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
-    );
+    const first = harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+    const second = harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
 
     await expect(first).resolves.toEqual({ run_id: expect.any(Number) });
     await expectCode(() => second, 'busy');
     held.open();
     expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
+  });
+
+  it('starts one run when two users sync the same connection at once; both see it', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({ gates: { getStatements: held.promise } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+    const start = (user: string): Promise<{ run_id: number }> =>
+      harness.runAs(user, () => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+
+    const results = await Promise.allSettled([start(USER), start(OTHER_USER)]);
+
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(results[1]).toMatchObject({ reason: { code: 'busy' } });
+    const states: ConnectionSyncState[] = await Promise.all(
+      [USER, OTHER_USER].map((user) =>
+        harness.runAs(user, () => harness.sync.state({ connectionId })),
+      ),
+    );
+    expect(states[0]).toMatchObject({ running: true, run_id: expect.any(Number) });
+    expect(states[1]).toEqual(states[0]);
+    held.open();
+    await waitUntilIdle(harness, connectionId);
+    const runs: SyncRun[] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 5));
+    expect(runs).toHaveLength(1);
+  });
+
+  it('lets another user answer the TAN of a run', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ tans: { getStatements: { challenge: PHOTO_CHALLENGE } } }),
+    );
+    const { connectionId, visaId } = await seedConnection(harness);
+    // One account, so the bank asks once.
+    await harness.db.execute(
+      'UPDATE accounts SET bank_connection_id = NULL, bank_account_number = NULL WHERE id = $1',
+      [visaId],
+    );
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+    await vi.waitFor(async () => {
+      const state: ConnectionSyncState = await harness.runAs(OTHER_USER, () =>
+        harness.sync.state({ connectionId }),
+      );
+      expect(state.challenge).toMatchObject({ kind: 'phototan' });
+    });
+
+    await harness.runAs(OTHER_USER, () =>
+      harness.sync.answerTan({ connectionId }, { tan: '424242' }),
+    );
+    await expectCode(
+      () => harness.run(() => harness.sync.answerTan({ connectionId }, { tan: '111111' })),
+      'no-challenge',
+    );
+
+    expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
+    expect(harness.bank.calls.tans).toEqual(['424242']);
+  });
+
+  it('refuses reconfiguring while a sync runs, and a sync while reconfiguring', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({ gates: { getStatements: held.promise } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+
+    const save = vi.fn(async (): Promise<void> => undefined);
+    await expect(harness.runAs(OTHER_USER, () => whileReconfiguring(save))).rejects.toThrow(
+      BusyError,
+    );
+    expect(save).not.toHaveBeenCalled();
+    held.open();
+    await waitUntilIdle(harness, connectionId);
+    expect(isBusy()).toBe(false);
+
+    beginReconfiguring();
+    try {
+      await expectCode(
+        () =>
+          harness.runAs(OTHER_USER, () =>
+            harness.sync.syncNow({ connectionId, trigger: 'manual' }),
+          ),
+        'busy',
+      );
+    } finally {
+      endReconfiguring();
+    }
+  });
+
+  it('does not pause for a rejected PIN that was replaced during the run', async () => {
+    const held = gate();
+    const harness: Harness = await createHarness(
+      bankScript({
+        gates: { getStatements: held.promise },
+        failures: { getStatements: 'pin-rejected' },
+      }),
+    );
+    const { connectionId } = await seedConnection(harness);
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+    await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
+
+    await harness.runAs(OTHER_USER, () =>
+      harness.connections.setPin({ connectionId }, { pin: '99999' }),
+    );
+    held.open();
+
+    expect(await waitUntilIdle(harness, connectionId)).toMatchObject({
+      status: 'failed',
+      error_code: 'pin-rejected',
+    });
+    expect(
+      (await harness.run(() => harness.bankConnections.get(connectionId)))?.paused_reason,
+    ).toBeNull();
+  });
+
+  it('completes a scheduled run without a signed-in user', async () => {
+    const harness: Harness = await createHarness(bankScript());
+    const { connectionId } = await seedConnection(harness);
+
+    await harness.runAs(null, () => harness.sync.runScheduled({ connectionId }));
+
+    const [run] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
+    expect(run).toMatchObject({ trigger: 'scheduled', status: 'ok', new_count: 2 });
   });
 
   it('asks for the TAN of a manual run and goes on with the answer', async () => {
@@ -122,32 +249,28 @@ describe('SyncService', () => {
     );
     const { connectionId } = await seedConnection(harness);
     await expectCode(
-      () => harness.run(() => harness.sync.answerTan({ user: USER, connectionId }, { tan: '1' })),
+      () => harness.run(() => harness.sync.answerTan({ connectionId }, { tan: '1' })),
       'no-challenge',
     );
 
     const { run_id } = await harness.run(() =>
-      harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }),
+      harness.sync.syncNow({ connectionId, trigger: 'manual' }),
     );
     await vi.waitFor(async () => {
       const state: ConnectionSyncState = await harness.run(() =>
-        harness.sync.state({ user: USER, connectionId }),
+        harness.sync.state({ connectionId }),
       );
       expect(state).toMatchObject({ running: true, run_id, challenge: { kind: 'phototan' } });
     });
-    await harness.run(() =>
-      harness.sync.answerTan({ user: USER, connectionId }, { tan: '424242' }),
-    );
+    await harness.run(() => harness.sync.answerTan({ connectionId }, { tan: '424242' }));
     await vi.waitFor(async () => {
       const state: ConnectionSyncState = await harness.run(() =>
-        harness.sync.state({ user: USER, connectionId }),
+        harness.sync.state({ connectionId }),
       );
       expect(state.challenge).toMatchObject({ kind: 'phototan' });
     });
     // The second account asks again (the fake asks on every statement request).
-    await harness.run(() =>
-      harness.sync.answerTan({ user: USER, connectionId }, { tan: '434343' }),
-    );
+    await harness.run(() => harness.sync.answerTan({ connectionId }, { tan: '434343' }));
 
     expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
     expect(harness.bank.calls.tans).toEqual(['424242', '434343']);
@@ -159,7 +282,7 @@ describe('SyncService', () => {
     );
     const { connectionId } = await seedConnection(harness);
 
-    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+    await harness.runAs(null, () => harness.sync.runScheduled({ connectionId }));
 
     const [run] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
     expect(run).toMatchObject({
@@ -171,7 +294,7 @@ describe('SyncService', () => {
       harness.bankConnections.get(connectionId),
     );
     expect(connection?.paused_reason).toBe('tan-required');
-    expect(harness.registry.challenge(`${USER}:run:${connectionId}`)).toBeNull();
+    expect(harness.registry.challenge(runKey({ connectionId }))).toBeNull();
   });
 
   it('pauses with pin-rejected; a successful manual run with a new PIN lifts it', async () => {
@@ -180,7 +303,7 @@ describe('SyncService', () => {
     );
     const { connectionId } = await seedConnection(harness);
 
-    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+    await harness.runAs(null, () => harness.sync.runScheduled({ connectionId }));
 
     const [failed] = await harness.run(() => harness.syncRuns.listRecent(connectionId, 1));
     expect(failed).toMatchObject({ status: 'failed', error_code: 'pin-rejected' });
@@ -193,7 +316,6 @@ describe('SyncService', () => {
     await healthy.run(() => healthy.bankConnections.setPaused(seeded.connectionId, 'pin-rejected'));
     await healthy.run(() =>
       healthy.sync.syncNow({
-        user: USER,
         connectionId: seeded.connectionId,
         pin: 'typed-pin',
         trigger: 'manual',
@@ -212,7 +334,7 @@ describe('SyncService', () => {
     );
     const { connectionId } = await seedConnection(harness);
 
-    await harness.run(() => harness.sync.runScheduled({ user: USER, connectionId }));
+    await harness.runAs(null, () => harness.sync.runScheduled({ connectionId }));
 
     expect(
       (await harness.run(() => harness.bankConnections.get(connectionId)))?.paused_reason,
@@ -224,21 +346,15 @@ describe('SyncService', () => {
     const { connectionId } = await seedConnection(harness, { pin: false });
 
     await expectCode(
-      () =>
-        harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' })),
+      () => harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' })),
       'pin-required',
     );
     await expectCode(
-      () =>
-        harness.run(() =>
-          harness.sync.syncNow({ user: USER, connectionId: 999, trigger: 'manual' }),
-        ),
+      () => harness.run(() => harness.sync.syncNow({ connectionId: 999, trigger: 'manual' })),
       'not-found',
     );
     // A failed start frees the slot again.
-    await harness.run(() =>
-      harness.sync.syncNow({ user: USER, connectionId, pin: PIN, trigger: 'manual' }),
-    );
+    await harness.run(() => harness.sync.syncNow({ connectionId, pin: PIN, trigger: 'manual' }));
     expect((await waitUntilIdle(harness, connectionId)).status).toBe('ok');
 
     const demo: SyncService = new SyncService({
@@ -251,7 +367,7 @@ describe('SyncService', () => {
       now: (): Date => new Date(),
     });
     await expectCode(
-      () => harness.run(() => demo.syncNow({ user: USER, connectionId, trigger: 'manual' })),
+      () => harness.run(() => demo.syncNow({ connectionId, trigger: 'manual' })),
       'demo-mode',
     );
   });
@@ -277,7 +393,7 @@ describe('SyncService', () => {
     });
     const file: StatementFile = { name: 'upload.xml', xml: '' };
 
-    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
     await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
     // The sync waits at the bank; the upload goes through the same merge meanwhile.
     await harness.run(() => statements.importFiles([file]));
@@ -301,7 +417,7 @@ describe('SyncService', () => {
       category_id: null,
     });
 
-    await harness.run(() => harness.sync.syncNow({ user: USER, connectionId, trigger: 'manual' }));
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
     await vi.waitFor(() => expect(harness.requests).toHaveLength(1));
     await harness.db.execute(
       'UPDATE accounts SET bank_connection_id = NULL, bank_account_number = NULL WHERE id = $1',

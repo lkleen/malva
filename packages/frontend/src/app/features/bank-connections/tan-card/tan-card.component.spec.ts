@@ -7,6 +7,7 @@ import { bankConnection, syncState } from '../bank-connections.fixture';
 import { BankConnectionsService, SYNC_POLL_MS } from '../bank-connections.service';
 import { BankSyncs } from '../bank-syncs.service';
 import { TanCardComponent } from './tan-card.component';
+import { meStub, provideMe } from '../../panels/testing/me-stub';
 
 describe('TanCardComponent', () => {
   let httpMock: HttpTestingController;
@@ -20,7 +21,7 @@ describe('TanCardComponent', () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
       imports: [TanCardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideMe()],
     });
     httpMock = TestBed.inject(HttpTestingController);
     syncs = TestBed.inject(BankSyncs);
@@ -262,6 +263,16 @@ describe('TanCardComponent', () => {
     await open(bankConnection({ id: 3, has_pin: false }));
     syncs.forget(3);
     await settle();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('closes the prompts when the role is taken away', async () => {
+    await open(bankConnection({ id: 3, has_pin: false }));
+    expect(isOpen()).toBe(true);
+
+    meStub().role.set('viewer');
+    await settle();
+
     expect(isOpen()).toBe(false);
   });
 });

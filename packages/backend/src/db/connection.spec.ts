@@ -1,7 +1,7 @@
 import { createServer } from 'node:net';
 import type { AddressInfo, Server } from 'node:net';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { UserDatabaseTestResponse } from '@malva/shared/contracts/user';
+import type { DatabaseConnectionTestResponse } from '@malva/shared/contracts/user';
 import { testDatabaseConnection } from './connection';
 
 const PASSWORD = 's3cret-pw-4711';
@@ -18,7 +18,7 @@ beforeAll(async () => {
 
 describe('testDatabaseConnection', () => {
   it('answers ok: false with the error when the connection fails', async () => {
-    const result: UserDatabaseTestResponse = await testDatabaseConnection({
+    const result: DatabaseConnectionTestResponse = await testDatabaseConnection({
       host: '127.0.0.1',
       port: closedPort,
       name: 'malva',
@@ -33,7 +33,7 @@ describe('testDatabaseConnection', () => {
 
   it('masks every occurrence of the password in the error', async () => {
     // The host name puts the password into the resolver's error text.
-    const result: UserDatabaseTestResponse = await testDatabaseConnection({
+    const result: DatabaseConnectionTestResponse = await testDatabaseConnection({
       host: `${PASSWORD}.${PASSWORD}.invalid`,
       port: 5432,
       name: 'malva',

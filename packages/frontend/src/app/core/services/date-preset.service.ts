@@ -4,12 +4,13 @@ import type {
   DatePresetList,
   DatePresetUnit,
 } from '@malva/shared/contracts/user-settings';
-import { of, switchMap } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 import { TranslationKey } from '../models/translation.model';
 import type { RequestFailure } from '../utils/trace-id';
 import { ApiService } from './api.service';
 import { LoggerService } from './logger.service';
 import { TranslationService } from './translation.service';
+import { USER_DATA_GATE } from './user-data-gate';
 import { UserSettingChannel } from './user-setting-channel';
 
 /**
@@ -23,9 +24,10 @@ import { UserSettingChannel } from './user-setting-channel';
 export class DatePresetService {
   private readonly api = inject(ApiService);
   private readonly translation = inject(TranslationService);
+  private readonly gate: Observable<unknown> = inject(USER_DATA_GATE);
 
   private readonly channel = new UserSettingChannel<DatePresetList>({
-    load: () => this.api.getDatePresets(),
+    load: () => this.gate.pipe(switchMap(() => this.api.getDatePresets())),
     initial: [],
     label: 'date presets',
     destroyRef: inject(DestroyRef),

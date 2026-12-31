@@ -39,7 +39,7 @@ describe('SetupComponent', () => {
     fixture = TestBed.createComponent(SetupComponent);
     fixture.detectChanges();
     el = fixture.nativeElement;
-    httpMock.expectOne('/api/user/database').flush({ database: null, allowedHosts: [] });
+    httpMock.expectOne('/api/database').flush({ database: null, allowedHosts: [] });
     fixture.detectChanges();
   });
 
@@ -58,7 +58,7 @@ describe('SetupComponent', () => {
     expect(el.querySelector('app-database-form')).toBeNull();
     // The import component loads its own status and the allowed hosts.
     httpMock.expectOne('/api/import/status').flush({ available: true, reason: null });
-    httpMock.expectOne('/api/user/database').flush({ database: null, allowedHosts: [] });
+    httpMock.expectOne('/api/database').flush({ database: null, allowedHosts: [] });
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -75,7 +75,7 @@ describe('SetupComponent', () => {
     httpMock.expectOne('/api/import/status').flush('boom', serverError(TRACE_ID_A));
     fixture.detectChanges();
     httpMock.expectOne('/api/import/status').flush('boom', serverError(TRACE_ID_B));
-    httpMock.expectOne('/api/user/database').flush({ database: null, allowedHosts: [] });
+    httpMock.expectOne('/api/database').flush({ database: null, allowedHosts: [] });
     fixture.detectChanges();
 
     const alert: string = el.querySelector('[role="alert"]')?.textContent ?? '';
@@ -103,7 +103,7 @@ describe('SetupComponent', () => {
     httpMock.expectOne('/api/import/status').flush({ available: true, reason: null });
     fixture.detectChanges();
     httpMock.expectOne('/api/import/status').flush({ available: true, reason: null });
-    httpMock.expectOne('/api/user/database').flush({ database: null, allowedHosts: [] });
+    httpMock.expectOne('/api/database').flush({ database: null, allowedHosts: [] });
     fixture.detectChanges();
     const skip = Array.from(el.querySelectorAll('button')).find((b) =>
       (b.textContent ?? '').includes('Start empty'),

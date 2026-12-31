@@ -26,6 +26,7 @@ import { CATEGORIES_LAYOUT } from '../categories.layout';
 import { CategoryTransactionsPanelComponent } from '../category-transactions-panel/category-transactions-panel.component';
 import { CategoryEditor } from './category-editor';
 import { CategoryPanelComponent } from './category-panel.component';
+import { meStub, provideMe } from '../../panels/testing/me-stub';
 
 const LIVING: CategoryRow = categoryRow({ id: 1, name: 'Living' });
 const FOOD: CategoryRow = categoryRow({ id: 2, name: 'Food', parent_id: 1, pattern: 'bakery' });
@@ -54,6 +55,7 @@ describe('CategoryPanelComponent', () => {
         provideHttpClientTesting(),
         provideDocking(CATEGORIES_LAYOUT),
         CategoryEditor,
+        provideMe(),
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -314,5 +316,44 @@ describe('CategoryPanelComponent', () => {
     panel.detectChanges();
     expect(panel.nativeElement.querySelector('app-category-matches')).toBeNull();
     panel.destroy();
+  });
+
+  describe('roles', () => {
+    function fieldset(): HTMLFieldSetElement {
+      const found: HTMLFieldSetElement | null = root.querySelector('fieldset');
+      if (found === null) throw new Error('no form');
+      return found;
+    }
+
+    it('shows a viewer the category without anything to change it', async () => {
+      meStub().role.set('viewer');
+      await edit(2);
+
+      expect(field('name').value).toBe('Food');
+      expect(fieldset().disabled).toBe(true);
+      expect(root.querySelector('.category-panel__actions')).toBeNull();
+      expect(root.textContent).toContain('Read only');
+    });
+
+    it.each(['editor', 'owner'] as const)('lets an %s change it', async (role) => {
+      meStub().role.set(role);
+      await edit(2);
+
+      expect(fieldset().disabled).toBe(false);
+      expect(root.querySelector('.category-panel__actions')).not.toBeNull();
+      expect(root.textContent).not.toContain('Read only');
+    });
+
+    it('drops the input when the role is taken away, so it can be left', async () => {
+      await edit(2);
+      await type('name', 'Changed');
+
+      meStub().role.set('viewer');
+      await settle();
+
+      expect(field('name').value).toBe('Food');
+      expect(await editor.activate(1)).toBe(true);
+      expect(document.querySelector('app-unsaved-dialog')).toBeNull();
+    });
   });
 });

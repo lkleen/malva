@@ -11,7 +11,7 @@ export const CATEGORIES_LAYOUT: DockingLayout = {
   panels: [
     {
       id: CATEGORY_PANEL_ID,
-      titleKey: 'categories.edit.titleEdit',
+      titleKey: 'categoryPanel.title',
       component: CategoryPanelComponent,
       side: 'right',
       size: 400,

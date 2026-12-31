@@ -8,7 +8,7 @@ import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
 import type { Db } from '../db/database';
 import { createTestDb } from '../db/test-db';
-import { beginReconfiguring, endReconfiguring, UserBusyError } from '../db/user-activity';
+import { beginReconfiguring, endReconfiguring, BusyError } from '../db/activity';
 import { StatementError } from './statement';
 import type { ParsedStatement } from './statement';
 import { StatementService } from './statement-service';
@@ -31,8 +31,8 @@ function service(dataSource: DataSource = 'local'): StatementService {
   });
 }
 
-function asUser<T>(fn: () => Promise<T>): Promise<T> {
-  return runWithUserContext({ user: USER, database: db }, fn);
+function asUser<T>(fn: () => Promise<T>, user: string = USER): Promise<T> {
+  return runWithUserContext({ user, database: db }, fn);
 }
 
 function file(name: string, statements: ParsedStatement[]): StatementFile {
@@ -231,22 +231,22 @@ describe('StatementService.importFiles', () => {
     ).rejects.toMatchObject({ code: 'demo-mode', file: null });
   });
 
-  it('is busy while the user reconfigures', async () => {
-    beginReconfiguring(USER);
+  it('is busy while the database is being reconfigured', async () => {
+    beginReconfiguring();
     try {
       await expect(
         asUser(() => service().importFiles([file('march.xml', [MARCH])])),
-      ).rejects.toThrow(UserBusyError);
+      ).rejects.toThrow(BusyError);
     } finally {
-      endReconfiguring(USER);
+      endReconfiguring();
     }
   });
 
-  it('stores each booking once when the same file is imported twice concurrently', async () => {
+  it('stores each booking once when two users import the same file at once', async () => {
     // The table lock serialises the two transactions (PGlite's single connection does too).
     const results: StatementImportResult[] = await Promise.all([
       asUser(() => service().importFiles([file('march.xml', [MARCH])])),
-      asUser(() => service().importFiles([file('march.xml', [MARCH])])),
+      asUser(() => service().importFiles([file('march.xml', [MARCH])]), 'bob'),
     ]);
     expect(results.map((r) => r.statements[0]?.new).sort()).toEqual([0, 2]);
     expect(results.map((r) => r.createdAccounts).sort()).toEqual([0, 1]);

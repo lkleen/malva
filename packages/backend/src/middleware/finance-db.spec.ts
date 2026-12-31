@@ -2,35 +2,21 @@ import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { currentUser, DatabaseNotConfiguredError, getDb } from '../db/database';
+import { currentUser, getDb } from '../db/database';
 import type { Db } from '../db/database';
-import type { UserDatabaseHandle } from '../db/user-databases';
-import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
-import { createUserDbMiddleware } from './user-db';
+import type { FinanceDatabase, FinanceDatabaseLookup } from '../db/finance-database';
+import { createFinanceDbMiddleware } from './finance-db';
 
 interface HttpResponse {
   status: number;
   body: unknown;
 }
 
-let acquire: Mock<UserDatabases['acquire']>;
+let acquire: Mock<FinanceDatabase['acquire']>;
 let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
-function databaseOf(user: string): UserDatabaseHandle {
-  const mockDb: Db = {
-    owner: user,
-    query: vi.fn(),
-    queryArrays: vi.fn(),
-    execute: vi.fn(),
-    transaction: vi.fn(),
-    close: vi.fn(),
-  } as unknown as Db;
-  return {
-    db: mockDb,
-    settings: { host: 'localhost', port: 5432, name: user, user },
-  };
-}
+const financeDb: Db = {} as Db;
 
 async function get(path: string, user: string): Promise<HttpResponse> {
   const response: globalThis.Response = await fetch(`${baseUrl}${path}`, {
@@ -49,14 +35,7 @@ beforeAll(
         res.locals['user'] = req.headers['x-test-user'];
         next();
       });
-      api.use(createUserDbMiddleware({ acquire: (user: string) => acquire(user) }));
-      api.get('/me', (_req: Request, res: Response): void => {
-        expect(() => getDb()).toThrow(DatabaseNotConfiguredError);
-        res.json({ user: currentUser() });
-      });
-      api.get('/user/database', (_req: Request, res: Response): void => {
-        res.json({ user: currentUser() });
-      });
+      api.use(createFinanceDbMiddleware({ acquire: () => acquire() }));
       // An async handler: the context must survive its awaits.
       api.get('/accounts', (_req: Request, res: Response, next: NextFunction): void => {
         const run = async (): Promise<void> => {
@@ -64,10 +43,7 @@ beforeAll(
           await Promise.resolve();
           const user: string = currentUser();
           const db: Db = getDb();
-          res.json({
-            user,
-            pool: (db as unknown as { owner: string }).owner,
-          });
+          res.json({ user, sharedDb: db === financeDb });
         };
         run().catch(next);
       });
@@ -96,24 +72,27 @@ afterAll(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  acquire = vi.fn(async (user: string): Promise<UserDatabaseLookup> => ({
+  acquire = vi.fn(async (): Promise<FinanceDatabaseLookup> => ({
     status: 'configured',
-    database: databaseOf(user),
+    database: {
+      db: financeDb,
+      settings: { host: 'localhost', port: 5432, name: 'finance', user: 'finance' },
+    },
   }));
 });
 
-describe('user-db middleware', () => {
-  it('runs data routes on the user’s own pool, across async handlers', async () => {
+describe('finance-db middleware', () => {
+  it('runs every user on the same database as themselves, across async handlers', async () => {
     const [alice, bob] = await Promise.all([
       get('/api/accounts', 'alice'),
       get('/api/accounts', 'bob'),
     ]);
 
-    expect(alice).toEqual({ status: 200, body: { user: 'alice', pool: 'alice' } });
-    expect(bob).toEqual({ status: 200, body: { user: 'bob', pool: 'bob' } });
+    expect(alice).toEqual({ status: 200, body: { user: 'alice', sharedDb: true } });
+    expect(bob).toEqual({ status: 200, body: { user: 'bob', sharedDb: true } });
   });
 
-  it('answers 409 database-not-configured on data routes of a user without a database', async () => {
+  it('answers 409 database-not-configured without a database', async () => {
     acquire.mockResolvedValue({ status: 'unconfigured' });
 
     expect(await get('/api/accounts', 'alice')).toEqual({
@@ -138,18 +117,6 @@ describe('user-db middleware', () => {
       status: 409,
       body: { error: 'schema-too-new' },
     });
-  });
-
-  it('runs /api/me and /api/user/* without a database, in the user context', async () => {
-    expect(await get('/api/me', 'alice')).toEqual({
-      status: 200,
-      body: { user: 'alice' },
-    });
-    expect(await get('/api/user/database', 'alice')).toEqual({
-      status: 200,
-      body: { user: 'alice' },
-    });
-    expect(acquire).not.toHaveBeenCalled();
   });
 
   it('hands a failing database lookup to the error handler', async () => {

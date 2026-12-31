@@ -36,9 +36,9 @@ function secretsMatch(provided: string, expected: string): boolean {
  *  - the identity header named by `config.AUTH_HEADER_USER`
  *  - the fixed `X-Internal-Auth-Secret` header, matching `config.INTERNAL_PROXY_SECRET` exactly
  *
- * Missing or mismatched either → 401, with no detail about which check failed. Only once both
- * pass is the identity header's value checked against `config.ALLOWED_USERS` → 403 if absent.
- * On success, `res.locals['user']` carries the identity for downstream handlers.
+ * Missing or mismatched either → 401, with no detail about which check failed; an empty identity
+ * counts as missing. On success, `res.locals['user']` carries the identity for downstream handlers.
+ * What the user may do is decided after this, by their role (see `middleware/access.ts`).
  *
  * There is no environment flag anywhere in this function that skips or weakens these checks.
  */
@@ -59,8 +59,8 @@ export function createAuthMiddleware(config: Config) {
       return;
     }
 
-    if (!config.ALLOWED_USERS.includes(identity)) {
-      res.status(403).json({ error: 'Forbidden' });
+    if (identity.trim() === '') {
+      res.status(401).json({ error: 'Unauthorized' });
       return;
     }
 

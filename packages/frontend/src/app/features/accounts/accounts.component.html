@@ -1,7 +1,7 @@
 <app-view-toolbar titleKey="accounts.title">
   <app-period-picker />
   <ng-container viewToolbarEnd>
-    @if (!isDemo()) {
+    @if (!isDemo() && isOwner()) {
       <button
         type="button"
         class="toolbar-control toolbar-control--primary"

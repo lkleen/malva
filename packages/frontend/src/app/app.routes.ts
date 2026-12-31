@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { databaseConfiguredGuard, setupGuard } from './core/guards/database-configured.guard';
+import { accessGuard, appGuard, setupGuard } from './core/guards/access.guard';
 import { supportedLocaleGuard } from './core/guards/supported-locale.guard';
 import { LocaleService } from './core/services/locale.service';
 
@@ -10,10 +10,17 @@ const redirectToPreferredLocale = (): string =>
 
 export const routes: Routes = [
   {
-    // First run: the guard sends users with a configured database on to the app.
+    // First run, for the owner: the guard sends everyone else on.
     path: ':locale/setup',
     canMatch: [supportedLocaleGuard, setupGuard],
     loadComponent: () => import('./features/setup/setup.component').then((m) => m.SetupComponent),
+  },
+  {
+    // Before `:locale`: for a user without a role, or while an owner has to fix the database.
+    path: ':locale/access',
+    canMatch: [supportedLocaleGuard, accessGuard],
+    loadComponent: () =>
+      import('./features/access/access.component').then((m) => m.AccessComponent),
   },
   {
     // Before `:locale`: which Malva runs can be read before a database is set up.
@@ -22,9 +29,9 @@ export const routes: Routes = [
     loadChildren: () => import('./features/about/about.routes').then((m) => m.ABOUT_ROUTES),
   },
   {
-    // Everything else needs the user's database: without it the guard redirects to setup.
+    // Everything else needs a role and the database: without them the guard redirects.
     path: ':locale',
-    canMatch: [supportedLocaleGuard, databaseConfiguredGuard],
+    canMatch: [supportedLocaleGuard, appGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'overview' },
       {

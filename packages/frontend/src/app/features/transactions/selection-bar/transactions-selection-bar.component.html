@@ -5,9 +5,11 @@
   <span class="selection-bar__sum">{{
     i18n.t('transactions.selection.sum', { amount: (sum() | number: '1.2-2' : locale()) ?? '' })
   }}</span>
-  <button type="button" class="toolbar-control toolbar-control--primary" (click)="assign.emit()">
-    {{ i18n.t('transactions.selection.assign') }}
-  </button>
+  @if (canEdit()) {
+    <button type="button" class="toolbar-control toolbar-control--primary" (click)="assign.emit()">
+      {{ i18n.t('transactions.selection.assign') }}
+    </button>
+  }
   <button type="button" class="toolbar-control" (click)="cleared.emit()">
     {{ i18n.t('table.clearSelection') }}
   </button>

@@ -2,8 +2,10 @@ import {
   DestroyRef,
   Injectable,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   type Signal,
   type WritableSignal,
 } from '@angular/core';
@@ -11,6 +13,7 @@ import type { TaxSection, TaxSectionCode, TaxTagCode } from '@malva/shared/contr
 import { firstValueFrom, map, type Observable } from 'rxjs';
 import { type Draft, DraftGuard } from '../../../core/drafts/draft-guard';
 import type { TranslationKey } from '../../../core/models/translation.model';
+import { MeService } from '../../../core/services/me.service';
 import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxSectionsService } from '../../../core/services/tax-sections.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
@@ -67,6 +70,7 @@ export class TaxSectionEditor {
   private readonly taxTags = inject(TaxTagsService);
   private readonly taxData: TaxDataService = inject(TaxDataService);
   private readonly guard = inject(DraftGuard);
+  private readonly me = inject(MeService);
 
   readonly sections: Signal<readonly TaxSection[] | null> = this.taxSections.sections;
   readonly loadError: Signal<RequestFailure | null> = this.taxData.sectionsError;
@@ -206,12 +210,17 @@ export class TaxSectionEditor {
     }),
     dirty: this.dirty,
     saving: this.busy,
-    save: (): Promise<boolean> => this.save(),
+    // The input may be gone already, when the role was taken away while the question was open.
+    save: (): Promise<boolean> => (this.dirty() ? this.save() : Promise.resolve(true)),
     discard: (): void => this.collapse(),
   };
 
   constructor() {
     inject(DestroyRef).onDestroy(this.guard.register(this.guarded));
+    // Input that can no longer be saved must not keep the user on the page.
+    effect((): void => {
+      if (!this.me.canEdit()) untracked((): void => this.collapse());
+    });
   }
 
   usageOf(code: TaxSectionCode): number | null {

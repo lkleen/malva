@@ -8,7 +8,7 @@ import type {
   ImportError,
   ImportStatus,
 } from '@malva/shared/contracts/import';
-import { UserBusyError } from '../db/user-activity';
+import { BusyError } from '../db/activity';
 import { HibiscusSourceError, maskPassword } from '../import/hibiscus-reader';
 import { ImportRefusedError } from '../import/import-service';
 import type { ImportService } from '../import/import-service';
@@ -43,7 +43,7 @@ function sendImportError(res: Response, body: ImportError): void {
 /** The body of one of the import's known errors; `null` for anything else (a `500`). */
 function importErrorOf(error: unknown, source: HibiscusSource): ImportError | null {
   if (error instanceof ImportRefusedError) return { error: error.code };
-  if (error instanceof UserBusyError) return { error: 'busy' };
+  if (error instanceof BusyError) return { error: 'busy' };
   if (error instanceof HibiscusSourceError) {
     return { error: 'source-failed', message: maskPassword(error.message, source.password) };
   }
@@ -51,8 +51,8 @@ function importErrorOf(error: unknown, source: HibiscusSource): ImportError | nu
 }
 
 /**
- * `/api/import` — importing a Hibiscus database into the user's (empty) Malva database. Runs on
- * the user's database (through the user-db middleware). Status codes and bodies per
+ * `/api/import` — importing a Hibiscus database into the (empty) finance database. Runs
+ * behind the finance-db middleware. Status codes and bodies per
  * `contracts/import.d.ts`; the password is never echoed.
  */
 export function createImportRouter(deps: ImportRouterDeps): Router {

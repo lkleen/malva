@@ -20,6 +20,7 @@ import {
 } from '../transactions/testing/transaction-fixture';
 import { CategoriesComponent } from './categories.component';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../core/utils/testing/traced-response';
+import { meStub, provideMe } from '../panels/testing/me-stub';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,6 +56,7 @@ describe('CategoriesComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideMe(),
         { provide: DockingStylesheet, useValue: { load: (): Promise<void> => Promise.resolve() } },
       ],
     });
@@ -363,5 +365,17 @@ describe('CategoriesComponent', () => {
     const text: string = root.querySelector('.status-text--error')?.textContent ?? '';
     expect(text).toContain(TRACE_ID_B);
     expect(text).not.toContain(TRACE_ID_A);
+  });
+
+  it('offers a viewer View in the row menu', async () => {
+    meStub().role.set('viewer');
+    await load([categoryRow({ id: 1, name: 'Food' })]);
+    rowByName('Food').children[COL.name].dispatchEvent(
+      new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    const items: HTMLElement[] = Array.from(document.querySelectorAll('[cdkMenuItem]'));
+    expect(items.map((item: HTMLElement) => item.textContent?.trim())).toEqual(['View']);
   });
 });

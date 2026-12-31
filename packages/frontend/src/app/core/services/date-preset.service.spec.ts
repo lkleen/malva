@@ -5,6 +5,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { USER_DATA_GATE } from './user-data-gate';
 import { provideRouter } from '@angular/router';
 import type { DatePreset, DatePresetList } from '@malva/shared/contracts/user-settings';
 import { DatePresetService } from './date-preset.service';
@@ -133,5 +135,28 @@ describe('DatePresetService', () => {
     service.save([relative('day', 0, 1)]);
     httpMock.expectOne(URL).flush('boom', serverError(TRACE_ID_B));
     expect(service.saveError()).toEqual({ traceId: TRACE_ID_B });
+  });
+});
+
+describe('DatePresetService before the user may read their settings', () => {
+  it('asks for nothing until the gate opens', () => {
+    const gate = new Subject<true>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: USER_DATA_GATE, useValue: gate },
+      ],
+    });
+    const httpMock: HttpTestingController = TestBed.inject(HttpTestingController);
+    const service: DatePresetService = TestBed.inject(DatePresetService);
+    httpMock.expectNone(URL);
+    expect(service.loaded()).toBe(false);
+    expect(service.loadError()).toBeNull();
+    gate.next(true);
+    httpMock.expectOne(URL).flush([]);
+    expect(service.loaded()).toBe(true);
+    httpMock.verify();
   });
 });

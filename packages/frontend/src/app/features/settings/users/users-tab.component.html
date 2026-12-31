@@ -1,0 +1,130 @@
+<dl class="users-tab__roles">
+  <dt>{{ i18n.t('settings.users.role.owner') }}</dt>
+  <dd>{{ i18n.t('settings.users.roleHint.owner') }}</dd>
+  <dt>{{ i18n.t('settings.users.role.editor') }}</dt>
+  <dd>{{ i18n.t('settings.users.roleHint.editor') }}</dd>
+  <dt>{{ i18n.t('settings.users.role.viewer') }}</dt>
+  <dd>{{ i18n.t('settings.users.roleHint.viewer') }}</dd>
+</dl>
+
+@if (changeError(); as failure) {
+  <p class="app-form__notice app-form__notice--danger users-tab__notice" role="alert">
+    {{ i18n.t(failure.key, { user: failure.user }) }}
+    <app-trace-id [traceId]="failure.traceId" />
+  </p>
+}
+@if (loadError(); as failure) {
+  <div class="users-tab__load-error">
+    <p class="app-form__notice app-form__notice--danger users-tab__notice" role="alert">
+      {{ i18n.t(failure.key) }}
+      <app-trace-id [traceId]="failure.traceId" />
+    </p>
+    <button type="button" class="app-form__button" (click)="reload()">
+      {{ i18n.t('settings.users.retry') }}
+    </button>
+  </div>
+}
+
+@if (users() === null) {
+  @if (!loadError()) {
+    <p class="users-tab__empty" role="status">{{ i18n.t('settings.users.loading') }}</p>
+  }
+} @else {
+  <section class="users-tab__section users-tab__section--requests">
+    <h2 class="users-tab__heading" tabindex="-1" #requestsHeading>
+      {{ i18n.t('settings.users.requests.title') }}
+    </h2>
+    @if (requests().length === 0) {
+      <p class="users-tab__empty">{{ i18n.t('settings.users.requests.empty') }}</p>
+    } @else {
+      <app-data-table [value]="requests()" [columns]="requestColumns" [options]="requestOptions">
+        <ng-template appDataTableCell="user" let-row>
+          <ng-container *ngTemplateOutlet="name; context: { $implicit: asUser(row) }" />
+        </ng-template>
+        <ng-template appDataTableCell="role" let-row>
+          <ng-container *ngTemplateOutlet="picker; context: { $implicit: asUser(row) }" />
+        </ng-template>
+        <ng-template appDataTableCell="actions" let-row>
+          @let user = asUser(row);
+          <div class="users-tab__actions">
+            <button
+              type="button"
+              class="app-form__button app-form__button--primary users-tab__grant"
+              [attr.aria-label]="i18n.t('settings.users.grantAria', { user: user.username })"
+              [attr.aria-disabled]="isBusy(user) ? true : null"
+              (click)="grant(user)"
+            >
+              {{ i18n.t('settings.users.grant') }}
+            </button>
+            <button
+              type="button"
+              class="app-form__button users-tab__decline"
+              [attr.aria-label]="i18n.t('settings.users.declineAria', { user: user.username })"
+              [attr.aria-disabled]="isBusy(user) ? true : null"
+              (click)="decline(user)"
+            >
+              {{ i18n.t('settings.users.decline') }}
+            </button>
+          </div>
+        </ng-template>
+      </app-data-table>
+    }
+  </section>
+
+  <section class="users-tab__section users-tab__section--members">
+    <h2 class="users-tab__heading" tabindex="-1" #usersHeading>
+      {{ i18n.t('settings.users.members.title') }}
+    </h2>
+    <app-data-table [value]="members()" [columns]="memberColumns" [options]="memberOptions">
+      <ng-template appDataTableCell="user" let-row>
+        <ng-container *ngTemplateOutlet="name; context: { $implicit: asUser(row) }" />
+      </ng-template>
+      <ng-template appDataTableCell="role" let-row>
+        <ng-container *ngTemplateOutlet="picker; context: { $implicit: asUser(row) }" />
+      </ng-template>
+      <ng-template appDataTableCell="actions" let-row>
+        @let user = asUser(row);
+        <div class="users-tab__actions">
+          <button
+            type="button"
+            class="app-form__button users-tab__change"
+            [attr.aria-label]="i18n.t('settings.users.changeAria', { user: user.username })"
+            [attr.aria-disabled]="isBusy(user) || shownRole(user) === user.role ? true : null"
+            (click)="changeRole(user)"
+          >
+            {{ i18n.t('settings.users.change') }}
+          </button>
+          <button
+            type="button"
+            class="app-form__button app-form__button--danger users-tab__remove"
+            [attr.aria-label]="i18n.t('settings.users.removeAria', { user: user.username })"
+            [attr.aria-disabled]="isBusy(user) ? true : null"
+            (click)="remove(user)"
+          >
+            {{ i18n.t('settings.users.remove') }}
+          </button>
+        </div>
+      </ng-template>
+    </app-data-table>
+  </section>
+}
+
+<ng-template #name let-user>
+  <span class="users-tab__name">{{ user.username }}</span>
+  @if (isSelf(user)) {
+    <span class="users-tab__you">{{ i18n.t('settings.users.you') }}</span>
+  }
+</ng-template>
+
+<ng-template #picker let-user>
+  <select
+    class="app-form__input users-tab__picker"
+    [attr.aria-label]="i18n.t('settings.users.roleOf', { user: user.username })"
+    [disabled]="isBusy(user)"
+    (change)="pick(user, $event)"
+  >
+    @for (role of roles; track role) {
+      <option [value]="role" [selected]="role === shownRole(user)">{{ roleName(role) }}</option>
+    }
+  </select>
+</ng-template>

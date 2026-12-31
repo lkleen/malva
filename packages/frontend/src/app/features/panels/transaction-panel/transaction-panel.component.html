@@ -25,42 +25,46 @@
         <dt>{{ i18n.t('transactionPanel.currentCategory') }}</dt>
         <dd>{{ tickedCategory() }}</dd>
       </dl>
-      <app-category-field
-        [label]="i18n.t('transactions.assign.title')"
-        [value]="editor.bulkCategory()"
-        [placeholder]="i18n.t('transactionPanel.chooseCategory')"
-        noneKey="transactionPanel.assignAutomatically"
-        [disabled]="editor.bulkSaving()"
-        (picked)="editor.bulkCategory.set($event)"
-      />
-      @if (editor.bulkFailure(); as failure) {
-        <div class="transaction-panel__error" role="alert">
-          @if (failure.kind === 'conflict') {
-            {{
-              failure.conflicts === null
-                ? i18n.t('transactions.edit.conflict')
-                : i18n.t('transactions.assign.conflictMany', { count: failure.conflicts })
-            }}
-          } @else {
-            {{ i18n.t('transactions.edit.error') }}
-          }
-          <app-trace-id [traceId]="failure.traceId" />
-          @if (failure.kind === 'conflict') {
-            <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
-              {{ i18n.t('transactionPanel.loadCurrent') }}
-            </button>
-          }
-        </div>
+      @if (canEdit()) {
+        <app-category-field
+          [label]="i18n.t('transactions.assign.title')"
+          [value]="editor.bulkCategory()"
+          [placeholder]="i18n.t('transactionPanel.chooseCategory')"
+          noneKey="transactionPanel.assignAutomatically"
+          [disabled]="editor.bulkSaving()"
+          (picked)="editor.bulkCategory.set($event)"
+        />
+        @if (editor.bulkFailure(); as failure) {
+          <div class="transaction-panel__error" role="alert">
+            @if (failure.kind === 'conflict') {
+              {{
+                failure.conflicts === null
+                  ? i18n.t('transactions.edit.conflict')
+                  : i18n.t('transactions.assign.conflictMany', { count: failure.conflicts })
+              }}
+            } @else {
+              {{ i18n.t('transactions.edit.error') }}
+            }
+            <app-trace-id [traceId]="failure.traceId" />
+            @if (failure.kind === 'conflict') {
+              <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
+                {{ i18n.t('transactionPanel.loadCurrent') }}
+              </button>
+            }
+          </div>
+        }
       }
       <div class="transaction-panel__actions">
-        <button
-          type="button"
-          class="toolbar-control toolbar-control--primary"
-          [disabled]="!canAssign()"
-          (click)="editor.saveTicked()"
-        >
-          {{ i18n.t('transactions.menuAssign') }}
-        </button>
+        @if (canEdit()) {
+          <button
+            type="button"
+            class="toolbar-control toolbar-control--primary"
+            [disabled]="!canAssign()"
+            (click)="editor.saveTicked()"
+          >
+            {{ i18n.t('transactions.menuAssign') }}
+          </button>
+        }
         <button type="button" class="toolbar-control" (click)="selection.clearTicks()">
           {{ i18n.t('table.clearSelection') }}
         </button>
@@ -87,64 +91,74 @@
         <dd>{{ account() }}</dd>
         <dt>{{ i18n.t('transactionPanel.purpose') }}</dt>
         <dd>{{ row.purpose ?? '—' }}</dd>
-      </dl>
-      <div class="transaction-panel__category">
-        <app-category-field
-          [label]="i18n.t('transactions.edit.categoryLabel')"
-          [value]="values?.category_id ?? null"
-          [automaticId]="automaticCategory()?.id ?? null"
-          clearKey="transactionPanel.assignAutomatically"
-          [disabled]="editor.saving()"
-          (picked)="editor.edit({ category_id: $event })"
-        />
-        @if (automaticCategory() !== null) {
-          <p class="transaction-panel__hint">{{ i18n.t('transactionPanel.automaticHint') }}</p>
+        @if (!canEdit()) {
+          <dt>{{ i18n.t('transactions.edit.categoryLabel') }}</dt>
+          <dd>{{ categoryText() }}</dd>
+          <dt>{{ i18n.t('transactions.edit.commentLabel') }}</dt>
+          <dd class="transaction-panel__comment-text">{{ row.comment || '—' }}</dd>
         }
-      </div>
-      <label class="transaction-panel__field">
-        {{ i18n.t('transactions.edit.commentLabel') }}
-        <textarea
-          #comment
-          class="transaction-panel__comment"
-          rows="3"
-          [disabled]="editor.saving()"
-          [value]="values?.comment ?? ''"
-          (input)="onCommentInput($event)"
-        ></textarea>
-      </label>
-      @if (editor.failure(); as failure) {
-        <div class="transaction-panel__error" role="alert">
-          {{
-            i18n.t(
-              failure.kind === 'conflict' ? 'transactions.edit.conflict' : 'transactions.edit.error'
-            )
-          }}
-          <app-trace-id [traceId]="failure.traceId" />
-          @if (failure.kind === 'conflict') {
-            <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
-              {{ i18n.t('transactionPanel.loadCurrent') }}
-            </button>
+      </dl>
+      @if (canEdit()) {
+        <div class="transaction-panel__category">
+          <app-category-field
+            [label]="i18n.t('transactions.edit.categoryLabel')"
+            [value]="values?.category_id ?? null"
+            [automaticId]="automaticCategory()?.id ?? null"
+            clearKey="transactionPanel.assignAutomatically"
+            [disabled]="editor.saving()"
+            (picked)="editor.edit({ category_id: $event })"
+          />
+          @if (automaticCategory() !== null) {
+            <p class="transaction-panel__hint">{{ i18n.t('transactionPanel.automaticHint') }}</p>
           }
         </div>
+        <label class="transaction-panel__field">
+          {{ i18n.t('transactions.edit.commentLabel') }}
+          <textarea
+            #comment
+            class="transaction-panel__comment"
+            rows="3"
+            [disabled]="editor.saving()"
+            [value]="values?.comment ?? ''"
+            (input)="onCommentInput($event)"
+          ></textarea>
+        </label>
+        @if (editor.failure(); as failure) {
+          <div class="transaction-panel__error" role="alert">
+            {{
+              i18n.t(
+                failure.kind === 'conflict'
+                  ? 'transactions.edit.conflict'
+                  : 'transactions.edit.error'
+              )
+            }}
+            <app-trace-id [traceId]="failure.traceId" />
+            @if (failure.kind === 'conflict') {
+              <button type="button" class="toolbar-control" (click)="editor.loadCurrent()">
+                {{ i18n.t('transactionPanel.loadCurrent') }}
+              </button>
+            }
+          </div>
+        }
+        <div class="transaction-panel__actions">
+          <button
+            type="button"
+            class="toolbar-control toolbar-control--primary"
+            [disabled]="!canSave()"
+            (click)="editor.save()"
+          >
+            {{ i18n.t('transactions.edit.save') }}
+          </button>
+          <button
+            type="button"
+            class="toolbar-control"
+            [disabled]="!editor.dirty() || editor.saving()"
+            (click)="editor.discard()"
+          >
+            {{ i18n.t('transactions.edit.cancel') }}
+          </button>
+        </div>
       }
-      <div class="transaction-panel__actions">
-        <button
-          type="button"
-          class="toolbar-control toolbar-control--primary"
-          [disabled]="!canSave()"
-          (click)="editor.save()"
-        >
-          {{ i18n.t('transactions.edit.save') }}
-        </button>
-        <button
-          type="button"
-          class="toolbar-control"
-          [disabled]="!editor.dirty() || editor.saving()"
-          (click)="editor.discard()"
-        >
-          {{ i18n.t('transactions.edit.cancel') }}
-        </button>
-      </div>
     </div>
   } @else {
     <p class="transaction-panel__empty">{{ i18n.t('transactionPanel.empty') }}</p>

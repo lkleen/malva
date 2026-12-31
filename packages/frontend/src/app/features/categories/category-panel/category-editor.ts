@@ -2,6 +2,7 @@ import {
   DestroyRef,
   Injectable,
   computed,
+  effect,
   inject,
   linkedSignal,
   signal,
@@ -12,6 +13,7 @@ import type { TaxTagCode } from '@malva/shared/contracts/tax-tags';
 import { type Draft, DraftGuard } from '../../../core/drafts/draft-guard';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
+import { MeService } from '../../../core/services/me.service';
 import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TaxTagsService } from '../../../core/services/tax-tags.service';
 import { DockingController } from '../../../shared/docking/docking.controller';
@@ -41,6 +43,7 @@ export class CategoryEditor {
   private readonly taxData = inject(TaxDataService);
   private readonly docking = inject(DockingController);
   private readonly guard = inject(DraftGuard);
+  private readonly me = inject(MeService);
 
   /** Bumped to start over from the stored values. */
   private readonly version = signal<number>(0);
@@ -72,12 +75,17 @@ export class CategoryEditor {
     subject: computed<string>(() => this.selection.category()?.name ?? ''),
     dirty: computed<boolean>(() => this.state()?.changed() ?? false),
     saving: computed<boolean>(() => this.state()?.saving() ?? false),
-    save: (): Promise<boolean> => this.save(),
+    // The input may be gone already, when the role was taken away while the question was open.
+    save: (): Promise<boolean> => (this.draft.dirty() ? this.save() : Promise.resolve(true)),
     discard: (): void => this.discard(),
   };
 
   constructor() {
     inject(DestroyRef).onDestroy(this.guard.register(this.draft));
+    // Input that can no longer be saved must not keep the user on the page.
+    effect((): void => {
+      if (!this.me.canEdit()) untracked((): void => this.discard());
+    });
   }
 
   /** Makes a category the edited one, unless the user wants to keep editing the current one. */

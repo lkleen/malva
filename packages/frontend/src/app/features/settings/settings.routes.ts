@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { settingsTabGuard } from './settings-tab.guard';
 import { SettingsComponent } from './settings.component';
 import { SETTINGS_TABS, SettingsTab } from './settings-tabs';
 
@@ -14,6 +15,7 @@ export const SETTINGS_ROUTES: Routes = [
       { path: '', pathMatch: 'full', redirectTo: firstTab.path },
       ...SETTINGS_TABS.map((tab: SettingsTab) => ({
         path: tab.path,
+        canActivate: [settingsTabGuard(tab, firstTab)],
         loadComponent: tab.loadComponent,
       })),
     ],

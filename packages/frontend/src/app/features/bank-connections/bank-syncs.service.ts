@@ -2,6 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { BankConnection, ConnectionSyncState } from '@malva/shared/contracts/bank-connections';
 import type { TranslationKey } from '../../core/models/translation.model';
+import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { bankConnectionFailureOf, type BankConnectionFailure } from './bank-connection-errors';
 import { BankConnectionsService } from './bank-connections.service';
@@ -27,6 +28,7 @@ export class BankSyncs {
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly announcer = inject(LiveAnnouncer);
   private readonly i18n = inject(TranslationService);
+  private readonly me = inject(MeService);
 
   private readonly waiting = signal<readonly SyncPrompt[]>([]);
   private readonly shownKey = signal<number | null>(null);
@@ -54,6 +56,10 @@ export class BankSyncs {
       const states: ReadonlyMap<number, ConnectionSyncState> = this.bankConnections.syncStates();
       const connections: readonly BankConnection[] = this.bankConnections.connections() ?? [];
       untracked((): void => this.promptForTans(states, connections));
+    });
+    // Who may no longer sync is not asked for a PIN or TAN.
+    effect((): void => {
+      if (!this.me.canEdit()) untracked((): void => this.waiting.set([]));
     });
   }
 

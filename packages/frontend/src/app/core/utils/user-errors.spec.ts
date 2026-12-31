@@ -13,6 +13,13 @@ describe('userErrorOf', () => {
     expect(userErrorOf(failure(409, { error: 'busy' }))).toBe('busy');
   });
 
+  it.each(['access-required', 'role-not-sufficient', 'unknown-user', 'last-owner'])(
+    'reads %s',
+    (code: string) => {
+      expect(userErrorOf(failure(403, { error: code }))).toBe(code);
+    },
+  );
+
   it('ignores unknown codes and other failures', () => {
     expect(userErrorOf(failure(400, { error: 'locked' }))).toBeNull();
     expect(userErrorOf(failure(500, 'boom'))).toBeNull();

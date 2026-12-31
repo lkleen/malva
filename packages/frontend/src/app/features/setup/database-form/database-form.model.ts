@@ -1,7 +1,7 @@
 import type {
-  UserDatabase,
-  UserDatabaseTestRequest,
-  UserDatabaseUpdateRequest,
+  DatabaseConnection,
+  DatabaseConnectionTestRequest,
+  DatabaseConnectionUpdateRequest,
 } from '@malva/shared/contracts/user';
 
 /** The form's fields as typed. */
@@ -18,7 +18,7 @@ export type DatabaseProblem = 'host' | 'port' | 'name' | 'user' | 'password';
 
 export const DEFAULT_DATABASE_PORT = '5432';
 
-export function draftOfDatabase(database: UserDatabase | null): DatabaseDraft {
+export function draftOfDatabase(database: DatabaseConnection | null): DatabaseDraft {
   return {
     host: database?.host ?? '',
     port: database === null ? DEFAULT_DATABASE_PORT : String(database.port),
@@ -64,7 +64,7 @@ export function databaseProblems(draft: DatabaseDraft, passwordSet: boolean): Da
 /** The request body; an empty password is left out, which keeps the stored one. */
 export function databaseRequestOf(
   draft: DatabaseDraft,
-): UserDatabaseUpdateRequest & UserDatabaseTestRequest {
+): DatabaseConnectionUpdateRequest & DatabaseConnectionTestRequest {
   return {
     host: draft.host.trim(),
     port: Number(draft.port),

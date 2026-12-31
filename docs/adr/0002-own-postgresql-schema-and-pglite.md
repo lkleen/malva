@@ -22,7 +22,8 @@ launcher and the demo) without installing a database server.
 2. One repository implementation and one SQL dialect for every way Malva runs: multi-user server,
    single machine, demo, and the repository specs.
 3. No database server to install for the single-machine launcher and the demo.
-4. Every user keeps their own database (unchanged multi-user model).
+4. One finance database per installation, shared by all its users with roles (see
+   [ADR 0007](0007-roles-and-shared-database.md)); earlier every user had their own database.
 5. Previously the Hibiscus MariaDB schema itself, read and written in place; walked back from
    because it bound Malva to Hibiscus's tables, names and bank-sync checksums.
 
@@ -61,8 +62,8 @@ demo, because one dialect then serves every way Malva runs.
   nothing installed.
 - **Negative:** existing Hibiscus users must import once, and the desktop Hibiscus no longer sees
   changes made in Malva; Malva writes no data back to Hibiscus.
-- **Neutral:** the per-user database model and the `409` concurrency guards are unchanged;
-  MariaDB access (`mysql2`) remains, for the importer only.
+- **Neutral:** the `409` concurrency guards remain, now per installation; MariaDB access (`mysql2`)
+  remains, for the importer only.
 
 ## Related
 
@@ -70,3 +71,4 @@ demo, because one dialect then serves every way Malva runs.
 - `docs/architecture.md#data-sources`, `docs/architecture.md#data-model`,
   `docs/architecture.md#hibiscus-import`
 - [0004. Read-only bank sync, rebuilt on CAMT](0004-read-only-bank-sync-on-camt.md)
+- [0007. Roles and one shared finance database](0007-roles-and-shared-database.md)

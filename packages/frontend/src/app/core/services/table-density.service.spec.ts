@@ -5,6 +5,8 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { USER_DATA_GATE } from './user-data-gate';
 import type { MockInstance } from 'vitest';
 import type { TableDensities } from '@malva/shared/contracts/user-settings';
 import { TableDensityService } from './table-density.service';
@@ -110,5 +112,27 @@ describe('TableDensityService', () => {
     noContent(httpMock.expectOne(URL));
     expect(categories()).toBe('compact');
     expect(service.saveError()).toBeNull();
+  });
+});
+
+describe('TableDensityService before the user may read their settings', () => {
+  it('asks for nothing until the gate opens', () => {
+    const gate = new Subject<true>();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: USER_DATA_GATE, useValue: gate },
+      ],
+    });
+    const httpMock: HttpTestingController = TestBed.inject(HttpTestingController);
+    const service: TableDensityService = TestBed.inject(TableDensityService);
+    httpMock.expectNone(URL);
+    expect(service.loaded()).toBe(false);
+    expect(service.loadError()).toBeNull();
+    gate.next(true);
+    httpMock.expectOne(URL).flush({});
+    expect(service.loaded()).toBe(true);
+    httpMock.verify();
   });
 });

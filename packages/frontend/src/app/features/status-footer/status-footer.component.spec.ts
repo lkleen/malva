@@ -15,6 +15,7 @@ import {
   transactionsResponse,
 } from '../transactions/testing/transaction-fixture';
 import { StatusFooterComponent } from './status-footer.component';
+import type { Role } from '@malva/shared/contracts/user';
 
 describe('StatusFooterComponent', () => {
   let fixture: ComponentFixture<StatusFooterComponent>;
@@ -41,11 +42,16 @@ describe('StatusFooterComponent', () => {
     return ((fixture.nativeElement as HTMLElement).textContent ?? '').replace(/\s+/g, ' ').trim();
   }
 
-  function signIn(me: { database?: string; dataSource?: string } = {}): void {
+  function signIn(me: { database?: string; dataSource?: string; role?: Role | null } = {}): void {
     TestBed.inject(MeService).load().subscribe();
-    httpMock
-      .expectOne('/api/me')
-      .flush({ user: 'jane', database: 'configured', dataSource: 'postgres', ...me });
+    httpMock.expectOne('/api/me').flush({
+      user: 'jane',
+      database: 'configured',
+      dataSource: 'postgres',
+      role: 'owner',
+      accessRequested: false,
+      ...me,
+    });
     fixture.detectChanges();
   }
 
@@ -139,5 +145,19 @@ describe('StatusFooterComponent', () => {
     signIn({ dataSource: 'demo' });
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="status"]')).not.toBeNull();
     expect(text()).toContain('Demo');
+  });
+
+  it('asks for nothing without a role', () => {
+    signIn({ role: null });
+    expect(text()).toBe('');
+  });
+
+  it('gives a viewer a link instead of the TAN button', () => {
+    signIn({ role: 'viewer' });
+    answerConnections([bankConnection({ paused_reason: 'tan-required' })]);
+
+    const root: HTMLElement = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('button')).toBeNull();
+    expect(root.querySelector('a')?.textContent?.trim()).toBe('Testbank: TAN needed');
   });
 });

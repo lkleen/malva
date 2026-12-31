@@ -41,6 +41,8 @@ export class CategoryFieldComponent {
   /** Shown while `value` is `undefined`. */
   readonly placeholder = input<string>('');
   readonly disabled = input<boolean>(false);
+  /** Only shows the value, undimmed. */
+  readonly readOnly = input<boolean>(false);
   /** The categories to choose from; all unless given. */
   readonly categories = input<readonly CategoryRow[] | null>(null);
   /** What `null` is called. */

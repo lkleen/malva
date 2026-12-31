@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import type { TransactionRow } from '@malva/shared/contracts/transactions';
+import { MeService } from '../../core/services/me.service';
 import type { DataTableMenuItem } from '../../shared/components/data-table/data-table.model';
 import { CategoryDialogs } from '../categories/category-dialogs';
 import { categoryDraftFrom } from '../categories/category-draft';
@@ -16,13 +17,16 @@ export interface TransactionMenuParams {
 export class TransactionMenu {
   private readonly categoryDialogs = inject(CategoryDialogs);
   private readonly editor = inject(TransactionEditor);
+  private readonly me = inject(MeService);
 
   /**
    * View, Edit, Assign and Create category. On a row that is part of several ticked ones only Assign
    * is offered, for all of them. Edit and Assign continue in the transaction panel; for a row that is
    * not ticked they drop the ticks, because the panel shows either one transaction or the ticked ones.
+   * A viewer gets View only.
    */
   items({ row, selectedRows }: TransactionMenuParams): readonly DataTableMenuItem[] {
+    if (!this.me.canEdit()) return ['showDetails'];
     const bulk: boolean =
       selectedRows.length > 1 &&
       selectedRows.some((selected: TransactionRow): boolean => selected.id === row.id);

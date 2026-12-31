@@ -14,6 +14,7 @@ import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-respons
 import { DockingStylesheet } from '../../shared/docking/docking-stylesheet.service';
 import { account, transaction, transactionsResponse } from './testing/transaction-fixture';
 import { TRANSACTIONS_ROUTES } from './transactions.routes';
+import { provideMe } from '../panels/testing/me-stub';
 
 /** Without a layout engine the view has no width, so its panels show one at a time. */
 describe('TransactionsComponent', () => {
@@ -31,6 +32,7 @@ describe('TransactionsComponent', () => {
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideMe(),
         { provide: DockingStylesheet, useValue: { load: (): Promise<void> => Promise.resolve() } },
       ],
     });
@@ -85,7 +87,7 @@ describe('TransactionsComponent', () => {
       Array.from(document.querySelectorAll('.docking-menu__item')).map((el) =>
         el.textContent?.trim(),
       ),
-    ).toEqual(['Accounts', 'Categories', 'Edit transaction', 'History']);
+    ).toEqual(['Accounts', 'Categories', 'Transaction', 'History']);
   });
 
   it.each(['list', 'categories'])('leads the old address %s to the view', async (path) => {
@@ -128,7 +130,7 @@ describe('TransactionsComponent', () => {
     await settle();
     button('Panels').click();
     harness.detectChanges();
-    button('Edit transaction', document).click();
+    button('Transaction', document).click();
     await settle();
     const comment: HTMLTextAreaElement | null = root.querySelector('textarea');
     if (!comment) throw new Error('comment not rendered');

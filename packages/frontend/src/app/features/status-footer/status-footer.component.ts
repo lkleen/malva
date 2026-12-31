@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
 import type { CategoryRow } from '@malva/shared/contracts/categories';
+import type { Me } from '@malva/shared/contracts/user';
 import { EMPTY, type Observable, Subject, catchError, filter, switchMap } from 'rxjs';
 import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
@@ -21,6 +22,7 @@ import { ClockService } from '../../core/services/clock.service';
 import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
+import { landingOf } from '../../core/utils/access';
 import { BankConnectionsService } from '../bank-connections/bank-connections.service';
 import { BankSyncs } from '../bank-connections/bank-syncs.service';
 import { periodIncomeAndExpenses, type PeriodSummary } from '../overview/overview-aggregations';
@@ -28,7 +30,8 @@ import { bankStatus, type BankStatus } from './bank-status';
 
 /**
  * The status line below every page: how many transactions are shown, their income and expenses, and
- * whether the bank connections need the user; a TAN can be entered from here. Hidden until the user's database is set up.
+ * whether the bank connections need the user; owners and editors can enter a TAN from here. Hidden until
+ * the database is set up and for who has no role.
  */
 @Component({
   selector: 'app-status-footer',
@@ -49,7 +52,11 @@ export class StatusFooterComponent {
   private readonly clock = inject(ClockService);
   protected readonly syncs = inject(BankSyncs);
 
-  protected readonly configured = computed<boolean>(() => this.me.me()?.database === 'configured');
+  /** Signed in with a role, on a set-up database: nobody else may ask for data. */
+  protected readonly configured = computed<boolean>(() => {
+    const me: Me | null = this.me.me();
+    return me !== null && landingOf(me) === 'app';
+  });
 
   /** `null` until a page has loaded the data and the period is known. */
   protected readonly totals = computed<(PeriodSummary & { readonly count: number }) | null>(() => {

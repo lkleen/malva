@@ -1,6 +1,6 @@
 <form (submit)="$event.preventDefault()">
   <!-- Input during a save would be lost with it. -->
-  <fieldset class="category-edit__form" [disabled]="state().saving()">
+  <fieldset class="category-edit__form" [disabled]="state().saving() || !canEdit()">
     <div class="category-edit__field">
       <label class="category-edit__label" [for]="nameId">{{ i18n.t('categories.colName') }}</label>
       <input
@@ -21,6 +21,7 @@
         [value]="state().parentId()"
         [categories]="state().parentCandidates()"
         noneKey="categories.edit.noParent"
+        [readOnly]="!canEdit()"
         (picked)="state().parentId.set($event)"
       />
     </div>
@@ -47,7 +48,7 @@
                 : 'categories.edit.colorInherited'
             )
           }}</span>
-        } @else {
+        } @else if (canEdit()) {
           <button type="button" class="toolbar-control" (click)="removeColor()">
             {{
               i18n.t(

@@ -6,6 +6,7 @@ import { FinanceStore } from '../../core/finance/finance.store';
 import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-response';
 import { BankConnectionsService, SYNC_POLL_MS } from './bank-connections.service';
 import { bankConnection, syncState } from './bank-connections.fixture';
+import { meStub, provideMe } from '../panels/testing/me-stub';
 
 describe('BankConnectionsService', () => {
   let service: BankConnectionsService;
@@ -15,7 +16,7 @@ describe('BankConnectionsService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideMe()],
     });
     service = TestBed.inject(BankConnectionsService);
     httpMock = TestBed.inject(HttpTestingController);
@@ -169,5 +170,27 @@ describe('BankConnectionsService', () => {
     service.reload();
     httpMock.expectOne('/api/bank-connections').flush([]);
     expect(service.refreshError()).toBeNull();
+  });
+
+  it('follows no sync for a viewer', async () => {
+    meStub().role.set('viewer');
+    service.watch(1);
+    await tick(SYNC_POLL_MS);
+
+    httpMock.expectNone('/api/bank-connections/1/sync');
+    expect(service.syncStates().size).toBe(0);
+  });
+
+  it('stops following when the role is taken away', async () => {
+    service.watch(1);
+    await tick(0);
+    expectPoll(1).flush(syncState());
+
+    meStub().role.set('viewer');
+    TestBed.tick();
+    await tick(SYNC_POLL_MS);
+
+    httpMock.expectNone('/api/bank-connections/1/sync');
+    expect(service.syncStates().size).toBe(0);
   });
 });

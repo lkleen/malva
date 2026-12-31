@@ -19,12 +19,14 @@
   <button type="button" class="app-dialog__button" [disabled]="state.saving()" (click)="cancel()">
     {{ i18n.t('categories.edit.cancel') }}
   </button>
-  <button
-    type="button"
-    class="app-dialog__button app-dialog__button--primary"
-    [disabled]="!state.canSave()"
-    (click)="save()"
-  >
-    {{ i18n.t('categories.edit.create') }}
-  </button>
+  @if (canEdit()) {
+    <button
+      type="button"
+      class="app-dialog__button app-dialog__button--primary"
+      [disabled]="!state.canSave()"
+      (click)="save()"
+    >
+      {{ i18n.t('categories.edit.create') }}
+    </button>
+  }
 </footer>

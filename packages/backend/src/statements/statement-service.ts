@@ -6,9 +6,9 @@ import type {
   StatementTargetAccount,
 } from '@malva/shared/contracts/statements';
 import type { DataSource } from '../config/config';
-import { currentUser, getDb } from '../db/database';
+import { getDb } from '../db/database';
 import type { Db } from '../db/database';
-import { whileUserBusy } from '../db/user-activity';
+import { whileBusy } from '../db/activity';
 import { StatementError } from './statement';
 import type { ParsedStatement } from './statement';
 import { mergeStatement } from './statement-merge';
@@ -95,8 +95,9 @@ class PreviewRollback extends Error {
 }
 
 /**
- * Imports CAMT statements into the signed-in user's Malva database, which may already hold data.
- * Runs in the user context set by the user-db middleware (`getDb()`, `currentUser()`).
+ * Imports CAMT statements into the finance database, which may already hold data. Runs in the user
+ * context set by the finance-db middleware (`getDb()`). Imports of several users at once run one
+ * after the other: the table locks of `writeStatements` serialize them.
  */
 export class StatementService {
   constructor(private readonly deps: StatementServiceDeps) {}
@@ -128,12 +129,12 @@ export class StatementService {
    * summaries report `{ kind: 'create' }`.
    *
    * @throws StatementError `demo-mode`, a file's parse error, or `ambiguous-account`.
-   * @throws UserBusyError while a reconfiguration of the user runs.
+   * @throws BusyError while a reconfiguration runs.
    */
   async importFiles(files: readonly StatementFile[]): Promise<StatementImportResult> {
     const items: FileStatement[] = this.parseAll(files);
     const db: Db = getDb();
-    return whileUserBusy(currentUser(), () =>
+    return whileBusy(() =>
       db.transaction((tx: Db): Promise<StatementImportResult> => writeStatements(tx, items)),
     );
   }

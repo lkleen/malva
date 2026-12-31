@@ -500,4 +500,29 @@ describe('ApiService', () => {
       req.flush({});
     });
   });
+
+  describe('database, access and users', () => {
+    const connection = { host: 'db', port: 5432, name: 'malva', user: 'malva' };
+
+    it.each([
+      ['GET', '/api/database', (): unknown => service.getDatabase().subscribe()],
+      ['PUT', '/api/database', (): unknown => service.saveDatabase(connection).subscribe()],
+      ['POST', '/api/database/test', (): unknown => service.testDatabase(connection).subscribe()],
+      ['POST', '/api/access-request', (): unknown => service.requestAccess().subscribe()],
+      ['GET', '/api/users', (): unknown => service.getUsers().subscribe()],
+      [
+        'PUT',
+        '/api/users/a%2Fb%3F%40example.com',
+        (): unknown => service.setUserRole('a/b?@example.com', { role: 'viewer' }).subscribe(),
+      ],
+      [
+        'DELETE',
+        '/api/users/a%2Fb%3F%40example.com',
+        (): unknown => service.removeUser('a/b?@example.com').subscribe(),
+      ],
+    ] as const)('%s %s', (method: string, url: string, call: () => unknown) => {
+      call();
+      httpMock.expectOne({ method, url }).flush(null);
+    });
+  });
 });

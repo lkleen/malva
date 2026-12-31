@@ -11,7 +11,7 @@
  * The original driver error, when there is one, is kept as `cause`.
  */
 
-/** A unique key is taken already (a tax section code, another user's database). */
+/** A unique key is taken already (a tax section code). */
 export class DuplicateKeyError extends Error {
   constructor(what: string, options?: ErrorOptions) {
     super(`${what} already exists`, options);
@@ -45,5 +45,21 @@ export class StillReferencedError extends Error {
   constructor(what: string, options?: ErrorOptions) {
     super(`${what} is still referenced`, options);
     this.name = 'StillReferencedError';
+  }
+}
+
+/** Neither a user nor an access request has the name. The message is logged, so it omits it. */
+export class UnknownUserError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('No such user or access request', options);
+    this.name = 'UnknownUserError';
+  }
+}
+
+/** The change would have left the installation without an owner. */
+export class LastOwnerError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The last owner cannot be removed or demoted', options);
+    this.name = 'LastOwnerError';
   }
 }

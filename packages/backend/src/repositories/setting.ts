@@ -1,13 +1,16 @@
-import { getDb } from '../db/database';
+import { currentUser, getDb } from '../db/database';
 
 export interface SettingWrite {
   key: string;
   value: unknown;
 }
 
-/** Per-user settings (`settings`), values stored as JSONB. No user column: one user per database. */
+/**
+ * Per-user settings (`settings`), values stored as JSONB. The database is shared, so every access is
+ * limited to the current user's rows.
+ */
 export interface SettingRepository {
-  /** The parsed value; `undefined` only when the key is not set. */
+  /** The parsed value; `undefined` only when the current user has not set the key. */
   get(key: string): Promise<unknown | undefined>;
   /** Inserts or replaces the value atomically. */
   put(params: SettingWrite): Promise<void>;
@@ -17,14 +20,15 @@ export interface SettingRepository {
 
 export class PostgresSettingRepository implements SettingRepository {
   /**
-   * Retrieve a setting by key. Returns `undefined` only when no row exists for that key
+   * Retrieve a setting by key. Returns `undefined` only when the current user has no row for that key
    * (a legitimate "not set" state, not a failure). The value is already parsed from JSONB.
    */
   async get(key: string): Promise<unknown | undefined> {
     const db = getDb();
-    const rows = await db.query<{ value: unknown }>(`SELECT value FROM settings WHERE key = $1`, [
-      key,
-    ]);
+    const rows = await db.query<{ value: unknown }>(
+      `SELECT value FROM settings WHERE username = $1 AND key = $2`,
+      [currentUser(), key],
+    );
     if (rows.length === 0) {
       return undefined;
     }
@@ -39,11 +43,11 @@ export class PostgresSettingRepository implements SettingRepository {
   async put(params: SettingWrite): Promise<void> {
     const db = getDb();
     await db.execute(
-      `INSERT INTO settings (key, value, updated_at)
-       VALUES ($1, $2, now())
-       ON CONFLICT (key) DO UPDATE
+      `INSERT INTO settings (username, key, value, updated_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (username, key) DO UPDATE
        SET value = EXCLUDED.value, updated_at = now()`,
-      [params.key, JSON.stringify(params.value)],
+      [currentUser(), params.key, JSON.stringify(params.value)],
     );
   }
 
@@ -52,6 +56,6 @@ export class PostgresSettingRepository implements SettingRepository {
    */
   async delete(key: string): Promise<void> {
     const db = getDb();
-    await db.execute(`DELETE FROM settings WHERE key = $1`, [key]);
+    await db.execute(`DELETE FROM settings WHERE username = $1 AND key = $2`, [currentUser(), key]);
   }
 }

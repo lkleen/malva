@@ -8,6 +8,7 @@ import type {
 } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import type { CredentialCrypto } from '../db/credential-crypto';
+import { inTransaction } from '../db/database';
 import type { AccountRepository } from '../repositories/account';
 import type {
   BankConnectionRepository,
@@ -18,13 +19,8 @@ import { buildProposals } from './account-proposals';
 import { BankConnectionServiceError } from './bank-connection-error';
 import { readBankingInformation } from './banking-information';
 import type { StoredBankingInformation } from './banking-information';
+import { lockAccountTables, whileWriting } from './connection-writes';
 import type { SyncService } from './sync-service';
-import {
-  inUserTransaction,
-  lockAccountTables,
-  requireUserContext,
-  whileBusy,
-} from './user-transaction';
 
 export interface ConnectionServiceDeps {
   readonly dataSource: DataSource;
@@ -46,9 +42,8 @@ export interface ConnectionServiceDeps {
   readonly sync: Pick<SyncService, 'whileStopped' | 'whileIdle'>;
 }
 
-/** Which connection of which user; the call must run in that user's context. */
+/** Which connection. */
 export interface ConnectionTarget {
-  readonly user: string;
   readonly connectionId: number;
 }
 
@@ -121,7 +116,7 @@ export class ConnectionService {
   /** Stores the PIN encrypted (and lifts a `pin-rejected` pause). */
   async setPin(target: ConnectionTarget, request: BankConnectionPinRequest): Promise<void> {
     await this.requireConnectionOf(target);
-    await whileBusy(target.user, () =>
+    await whileWriting(() =>
       this.deps.bankConnections.setPin(target.connectionId, this.deps.crypto.encrypt(request.pin)),
     );
   }
@@ -141,8 +136,8 @@ export class ConnectionService {
   async updateLinks(target: ConnectionTarget, request: BankAccountLinksRequest): Promise<void> {
     const stored: StoredBankingInformation = await this.stored(target);
     await this.deps.sync.whileIdle(target, () =>
-      whileBusy(target.user, () =>
-        inUserTransaction(async (): Promise<void> => {
+      whileWriting(() =>
+        inTransaction(async (): Promise<void> => {
           await lockAccountTables();
           if (!(await this.deps.bankConnections.lockForUpdate(target.connectionId))) {
             throw notFound(target.connectionId);
@@ -164,8 +159,8 @@ export class ConnectionService {
   async remove(target: ConnectionTarget): Promise<void> {
     await this.requireConnectionOf(target);
     await this.deps.sync.whileStopped(target, () =>
-      whileBusy(target.user, () =>
-        inUserTransaction(async (): Promise<void> => {
+      whileWriting(() =>
+        inTransaction(async (): Promise<void> => {
           // `ON DELETE SET NULL` writes `accounts`: take its lock first, like every other writer.
           await lockAccountTables();
           if (!(await this.deps.bankConnections.lockForUpdate(target.connectionId))) {
@@ -188,7 +183,6 @@ export class ConnectionService {
     if (this.deps.dataSource === 'demo') {
       throw new BankConnectionServiceError('demo-mode', 'The demo data has no bank connections');
     }
-    requireUserContext(target.user);
     return this.requireConnection(target.connectionId);
   }
 

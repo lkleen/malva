@@ -15,7 +15,7 @@
 #                                        Demo login                      Your identity provider
 #   MALVA_URL=                           http://malva.localhost:8080     https://malva.example.com
 #   MALVA_COOKIE_SECURE=                 false                           true
-#   MALVA_ALLOWED_USERS=                 demo@example.com                emails, comma-separated
+#   MALVA_INITIAL_OWNER=                 demo@example.com                your username or email
 #   MALVA_OIDC_ISSUER_URL=               http://auth.localhost:5556/dex  its issuer URL
 #   MALVA_OIDC_CLIENT_ID=                malva                           from your registration
 #   MALVA_OIDC_CLIENT_SECRET=            openssl rand -hex 32            from your registration
@@ -54,7 +54,8 @@ services:
         max-file: '2'
 
   # Signs users in at the identity provider and keeps their session in a cookie. Everyone who can
-  # sign in there passes; MALVA_ALLOWED_USERS decides who may use Malva.
+  # sign in there reaches Malva and can request access; an owner decides in Malva who gets a role.
+  # To limit who can ask, restrict sign-in at the identity provider.
   oauth2-proxy:
     image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     restart: unless-stopped # also until the identity provider answers
@@ -113,7 +114,7 @@ services:
       PORT: 3000
       LOG_LEVEL: info
       AUTH_HEADER_USER: X-Forwarded-User
-      ALLOWED_USERS: ${MALVA_ALLOWED_USERS:?set MALVA_ALLOWED_USERS}
+      INITIAL_OWNER: ${MALVA_INITIAL_OWNER:?set MALVA_INITIAL_OWNER}
       INTERNAL_PROXY_SECRET: ${MALVA_PROXY_SECRET:?set MALVA_PROXY_SECRET}
     depends_on:
       db:

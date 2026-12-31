@@ -1,0 +1,53 @@
+<div class="view-body">
+  <div class="access">
+    <h1 class="access__title">{{ i18n.t('access.title') }}</h1>
+    @if (user(); as name) {
+      <p class="access__identity">{{ i18n.t('access.signedInAs', { user: name }) }}</p>
+    }
+
+    @if (state(); as current) {
+      <section class="access__panel" aria-labelledby="access-heading">
+        <h2 class="access__heading" id="access-heading">
+          {{ i18n.t(texts[current].title) }}
+        </h2>
+        <p class="access__text" role="status">{{ i18n.t(texts[current].text) }}</p>
+
+        @if (failure(); as failed) {
+          <p class="app-form__notice app-form__notice--danger" role="alert">
+            {{ i18n.t(failed.key) }}
+            <app-trace-id [traceId]="failed.traceId" />
+          </p>
+        }
+        <p class="access__result" role="status">
+          @if (unchanged()) {
+            {{ i18n.t('access.unchanged') }}
+          }
+        </p>
+
+        @switch (current) {
+          @case ('request') {
+            <button
+              type="button"
+              class="app-form__button app-form__button--primary access__action"
+              [attr.aria-disabled]="busy() !== null"
+              (click)="request()"
+            >
+              {{ i18n.t(busy() === 'request' ? 'access.requesting' : 'access.requestButton') }}
+            </button>
+          }
+          @case ('singleUser') {}
+          @default {
+            <button
+              type="button"
+              class="app-form__button access__action"
+              [attr.aria-disabled]="busy() !== null"
+              (click)="check()"
+            >
+              {{ i18n.t(busy() === 'check' ? 'access.checking' : 'access.checkButton') }}
+            </button>
+          }
+        }
+      </section>
+    }
+  </div>
+</div>

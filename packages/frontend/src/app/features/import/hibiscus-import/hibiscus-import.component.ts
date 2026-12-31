@@ -16,7 +16,7 @@ import type {
   HibiscusTestResponse,
   ImportStatus,
 } from '@malva/shared/contracts/import';
-import type { UserDatabaseResponse } from '@malva/shared/contracts/user';
+import type { DatabaseConnectionResponse } from '@malva/shared/contracts/user';
 import { ApiService } from '../../../core/services/api.service';
 import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
@@ -35,7 +35,7 @@ import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.c
 import { type RequestFailure, requestFailureOf } from '../../../core/utils/trace-id';
 
 /**
- * Imports an existing Hibiscus database (MariaDB/MySQL) into the user's empty Malva database:
+ * Imports an existing Hibiscus database (MariaDB/MySQL) into the empty Malva database:
  * connection form, test with counts, import, summary. Used by the first-run setup and by
  * Settings → Import. `done` fires from the summary's button; `skipped` from "Start empty" (shown
  * only when `skippable`).
@@ -107,10 +107,10 @@ export class HibiscusImportComponent {
     if (!this.local) {
       // The allowed hosts come with the database settings (the operator's `ALLOWED_DB_HOSTS`).
       this.api
-        .getUserDatabase()
+        .getDatabase()
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
-          next: (response: UserDatabaseResponse): void => {
+          next: (response: DatabaseConnectionResponse): void => {
             this.allowedHosts.set(response.allowedHosts);
             this.hostsLoaded.set(true);
           },

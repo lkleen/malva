@@ -28,7 +28,7 @@ export const TRANSACTIONS_LAYOUT: DockingLayout = {
     },
     {
       id: TRANSACTION_PANEL_ID,
-      titleKey: 'transactions.edit.title',
+      titleKey: 'transactionPanel.title',
       component: TransactionPanelComponent,
       side: 'right',
       size: 300,

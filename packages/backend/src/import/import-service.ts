@@ -14,7 +14,7 @@ import type { AllowedDbHost, DataSource } from '../config/config';
 import { currentUser, getDb } from '../db/database';
 import type { Db } from '../db/database';
 import { insertRows } from '../db/insert-rows';
-import { UserBusyError, whileUserBusy } from '../db/user-activity';
+import { BusyError, whileBusy } from '../db/activity';
 import { TAX_NOT_RELEVANT_CODE } from '../tax/tax-section-defaults';
 import {
   HibiscusDataError,
@@ -188,12 +188,12 @@ function mapImport(data: HibiscusData, username: string): MappedImport {
 }
 
 /**
- * Imports a Hibiscus database into the signed-in user's (empty) Malva database. Runs in the user
- * context set by the user-db middleware (`getDb()`, `currentUser()`).
+ * Imports a Hibiscus database into the (empty) finance database. Runs in the user context set by
+ * the finance-db middleware (`getDb()`, `currentUser()`).
  */
 export class ImportService {
-  /** Users with an import running; a second import of the same user is `busy`. */
-  private readonly importing: Set<string> = new Set<string>();
+  /** An import is running; a second one, whoever starts it, is `busy`. */
+  private importing = false;
 
   constructor(private readonly deps: ImportServiceDeps) {}
 
@@ -222,10 +222,10 @@ export class ImportService {
   /**
    * Reads the whole Hibiscus database, then writes it in one Malva transaction: all or nothing.
    * Source ids are kept and the identity sequences moved past them. Tax sections of the source
-   * replace the seeded defaults (`St-0` stays); the user's known settings are upserted.
+   * replace the seeded defaults (`St-0` stays); the known settings are upserted for the current user.
    *
    * @throws ImportRefusedError `demo-mode`, `host-not-allowed` or `not-empty`.
-   * @throws UserBusyError while an import or a reconfiguration of the user runs.
+   * @throws BusyError while an import or a reconfiguration runs.
    * @throws HibiscusSourceError when the source cannot be read or its data cannot be stored.
    */
   async importHibiscus(source: HibiscusSource): Promise<HibiscusImportResult> {
@@ -233,12 +233,12 @@ export class ImportService {
     const username: string = currentUser();
     const db: Db = getDb();
     // Checked and marked in the same synchronous turn, so two imports never both pass.
-    if (this.importing.has(username)) throw new UserBusyError(username);
-    this.importing.add(username);
+    if (this.importing) throw new BusyError();
+    this.importing = true;
     try {
-      return await whileUserBusy(username, () => this.runImport({ db, source, username }));
+      return await whileBusy(() => this.runImport({ db, source, username }));
     } finally {
-      this.importing.delete(username);
+      this.importing = false;
     }
   }
 
@@ -268,16 +268,18 @@ export class ImportService {
       }
       throw error;
     }
-    return run.db.transaction((tx: Db) => writeImport(tx, { data, mapped }));
+    return run.db.transaction((tx: Db) =>
+      writeImport(tx, { data, mapped, username: run.username }),
+    );
   }
 }
 
 /** Writes the mapped import inside the open transaction `tx`. */
 async function writeImport(
   tx: Db,
-  input: { readonly data: HibiscusData; readonly mapped: MappedImport },
+  input: { readonly data: HibiscusData; readonly mapped: MappedImport; readonly username: string },
 ): Promise<HibiscusImportResult> {
-  const { data, mapped } = input;
+  const { data, mapped, username } = input;
   // Blocks concurrent writes to the three tables until commit, then re-checks emptiness: a write
   // that slipped in after the first check refuses the import.
   await tx.execute('LOCK TABLE accounts, categories, transactions IN EXCLUSIVE MODE');
@@ -322,9 +324,9 @@ async function writeImport(
 
   for (const setting of mapped.settings) {
     await tx.execute(
-      `INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())
-       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-      [setting.key, JSON.stringify(setting.value)],
+      `INSERT INTO settings (username, key, value, updated_at) VALUES ($1, $2, $3, now())
+       ON CONFLICT (username, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+      [username, setting.key, JSON.stringify(setting.value)],
     );
   }
 

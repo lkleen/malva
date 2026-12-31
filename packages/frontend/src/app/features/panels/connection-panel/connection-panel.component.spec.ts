@@ -19,6 +19,7 @@ import {
 import { BankConnectionsService } from '../../bank-connections/bank-connections.service';
 import { ConnectionEditor } from './connection-editor';
 import { ConnectionPanelComponent } from './connection-panel.component';
+import { meStub, provideMe } from '../testing/me-stub';
 
 const METHODS: TanMethodOption[] = [
   {
@@ -66,6 +67,7 @@ describe('ConnectionPanelComponent', () => {
         provideHttpClientTesting(),
         provideDocking(ACCOUNTS_LAYOUT),
         ConnectionEditor,
+        provideMe(),
       ],
     });
     httpMock = TestBed.inject(HttpTestingController);
@@ -355,5 +357,41 @@ describe('ConnectionPanelComponent', () => {
       .flush([{ ...RUN, id: 2, status: 'ok', new_count: 3, error_code: null }]);
     await settle();
     expect(dialog().textContent).toContain('3 new transactions');
+  });
+
+  describe('roles', () => {
+    async function openAs(role: 'viewer' | 'editor'): Promise<void> {
+      meStub().role.set(role);
+      TestBed.inject(FinanceStore).refresh();
+      answerAccounts();
+      TestBed.inject(BankConnectionsService).reload();
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection({ id: 2 })]);
+      await editor.select(2);
+      await settle();
+      httpMock.expectOne('/api/bank-connections/2/runs').flush([RUN]);
+      await settle();
+    }
+
+    it.each(['viewer', 'editor'] as const)('shows a %s the values only', async (role) => {
+      await openAs(role);
+
+      expect(dialog().textContent).toContain('jane');
+      expect(dialog().textContent).toContain('Giro');
+      expect(dialog().querySelectorAll('button, input, select')).toHaveLength(0);
+      httpMock.expectNone('/api/bank-connections/2/tan-methods');
+    });
+
+    it('drops unsaved settings and a typed PIN when the role is taken away', async () => {
+      await open(bankConnection({ id: 2 }));
+      editor.editSettings({ sync_interval: 'off' });
+      await settle();
+      expect(editor.settingsDirty()).toBe(true);
+
+      meStub().role.set('editor');
+      await settle();
+
+      expect(editor.settingsDirty()).toBe(false);
+      expect(dialog().querySelectorAll('button, input, select')).toHaveLength(0);
+    });
   });
 });

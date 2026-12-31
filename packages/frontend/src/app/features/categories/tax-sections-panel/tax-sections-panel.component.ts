@@ -7,6 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import type { TranslationKey } from '../../../core/models/translation.model';
+import { MeService } from '../../../core/services/me.service';
 import { TaxDataService } from '../../../core/services/tax-data.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TaxCodeComponent } from '../../../core/tax/tax-code/tax-code.component';
@@ -28,7 +29,10 @@ const FIELD_LABEL_KEYS: Readonly<Record<TaxSectionDraftField, TranslationKey>> =
   note: 'categories.taxSections.note',
 };
 
-/** Maintains the tax sections: one row per section, which expands into an editor in place. */
+/**
+ * Maintains the tax sections: one row per section, which expands into an editor in place (read-only
+ * for a viewer).
+ */
 @Component({
   selector: 'app-tax-sections-panel',
   templateUrl: './tax-sections-panel.component.html',
@@ -40,6 +44,7 @@ export class TaxSectionsPanelComponent {
   protected readonly i18n = inject(TranslationService);
   protected readonly editor = inject(TaxSectionEditor);
   protected readonly taxData = inject(TaxDataService);
+  protected readonly canEdit = inject(MeService).canEdit;
   private readonly codeInput = viewChild<ElementRef<HTMLInputElement>>('codeInput');
 
   protected readonly editorId: string = 'tax-section-editor';

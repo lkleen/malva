@@ -10,11 +10,13 @@ import type {
   TaxTag,
 } from '@malva/shared/contracts/tax-tags';
 import type {
+  AppUser,
   Me,
-  UserDatabaseResponse,
-  UserDatabaseTestRequest,
-  UserDatabaseTestResponse,
-  UserDatabaseUpdateRequest,
+  UserRoleRequest,
+  DatabaseConnectionResponse,
+  DatabaseConnectionTestRequest,
+  DatabaseConnectionTestResponse,
+  DatabaseConnectionUpdateRequest,
 } from '@malva/shared/contracts/user';
 import type {
   HibiscusImportResult,
@@ -294,18 +296,38 @@ export class ApiService {
     return this.http.delete<void>(`/api/tax-sections/${encodeURIComponent(code)}`);
   }
 
-  /** The user's database settings (no password) and the operator's host allowlist. */
-  getUserDatabase(): Observable<UserDatabaseResponse> {
-    return this.http.get<UserDatabaseResponse>('/api/user/database');
+  /** The database settings (no password) and the operator's host allowlist. Owners only. */
+  getDatabase(): Observable<DatabaseConnectionResponse> {
+    return this.http.get<DatabaseConnectionResponse>('/api/database');
   }
 
-  /** `204`; `400` `host-not-allowed` or a `UserDatabaseTestResponse`; `409` `busy`. */
-  saveUserDatabase(request: UserDatabaseUpdateRequest): Observable<void> {
-    return this.http.put<void>('/api/user/database', request);
+  /** `204`; `400` `host-not-allowed` or a `DatabaseConnectionTestResponse`; `409` `busy`. */
+  saveDatabase(request: DatabaseConnectionUpdateRequest): Observable<void> {
+    return this.http.put<void>('/api/database', request);
   }
 
-  testUserDatabase(request: UserDatabaseTestRequest): Observable<UserDatabaseTestResponse> {
-    return this.http.post<UserDatabaseTestResponse>('/api/user/database/test', request);
+  testDatabase(request: DatabaseConnectionTestRequest): Observable<DatabaseConnectionTestResponse> {
+    return this.http.post<DatabaseConnectionTestResponse>('/api/database/test', request);
+  }
+
+  /** Asks the owners for a role; answers `204`, also when already asked. */
+  requestAccess(): Observable<void> {
+    return this.http.post<void>('/api/access-request', null);
+  }
+
+  /** The users and the open access requests. Owners only, like the two below. */
+  getUsers(): Observable<AppUser[]> {
+    return this.http.get<AppUser[]>('/api/users');
+  }
+
+  /** `204`; `404` `unknown-user`, `409` `last-owner`. */
+  setUserRole(username: string, request: UserRoleRequest): Observable<void> {
+    return this.http.put<void>(`/api/users/${encodeURIComponent(username)}`, request);
+  }
+
+  /** Declines a request or removes a user; `204`, with the errors of {@link setUserRole}. */
+  removeUser(username: string): Observable<void> {
+    return this.http.delete<void>(`/api/users/${encodeURIComponent(username)}`);
   }
 
   /** Whether an import may start now (`available`) or why not (`reason`). */

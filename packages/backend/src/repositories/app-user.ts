@@ -1,131 +1,112 @@
-import type { UserDatabaseSettings } from '@malva/shared/contracts/user';
-import type { EncryptedSecret } from '../db/credential-crypto';
+import type { AppUser, Role } from '@malva/shared/contracts/user';
 import type { Db } from '../db/database';
-import { translatePostgresError } from './pg-errors';
+import { LastOwnerError, UnknownUserError } from './repository-errors';
 
-/** A user's stored database settings; the password stays encrypted with the server key. */
-export interface AppUserDatabaseRecord {
-  readonly settings: UserDatabaseSettings;
-  readonly password: EncryptedSecret;
-  /** Raised on every save, so a cached pool of an older version is replaced. */
-  readonly version: number;
+interface AppUserRow {
+  username: string;
+  role: Role | null;
+  requested_at: string | null;
 }
 
-export interface AppUserDatabaseWrite {
-  readonly username: string;
-  readonly settings: UserDatabaseSettings;
-  readonly password: EncryptedSecret;
-}
-
-interface AppUserDatabaseRow {
-  db_host: string;
-  db_port: number;
-  db_name: string;
-  db_user: string;
-  db_password_ciphertext: Buffer;
-  db_password_iv: Buffer;
-  db_password_tag: Buffer;
-  db_version: number;
-}
-
-/** The app users (`app_users` in the app database): each user's database settings. */
+/** The users of the installation (`app_users` in the app database): roles and access requests. */
 export interface AppUserRepository {
-  /** The user's database settings; `null` while the user has none. */
-  getDatabase(username: string): Promise<AppUserDatabaseRecord | null>;
-  /** Whether another user has the same database; only the friendly pre-check. */
-  isDatabaseUsedByOther(username: string, settings: UserDatabaseSettings): Promise<boolean>;
+  /** The user or their open access request; `null` when there is neither. */
+  find(username: string): Promise<AppUser | null>;
+  /** Everyone: open access requests first, then by username. */
+  list(): Promise<AppUser[]>;
+  /** Records an access request; nothing changes when the user already has a row. */
+  requestAccess(username: string): Promise<void>;
   /**
-   * Saves the settings and raises the version; another user's database throws
-   * `DuplicateKeyError`, and never overwrites that user's row.
+   * Grants or changes the role. Throws `UnknownUserError` without a user or request of that name,
+   * and `LastOwnerError` when no owner would be left.
    */
-  saveDatabase(write: AppUserDatabaseWrite): Promise<void>;
-  /** Every user with a database set up. */
-  listUsersWithDatabase(): Promise<string[]>;
+  setRole(username: string, role: Role): Promise<void>;
+  /** Declines a request or removes a user; same errors as `setRole`. */
+  remove(username: string): Promise<void>;
+}
+
+function toAppUser(row: AppUserRow): AppUser {
+  return { username: row.username, role: row.role, requestedAt: row.requested_at };
+}
+
+/**
+ * Locks every owner row until the transaction ends, always in the same order, so that changes to
+ * owners run one after the other.
+ */
+async function lockOwners(tx: Db): Promise<string[]> {
+  const rows = await tx.query<{ username: string }>(
+    `SELECT username FROM app_users WHERE role = 'owner' ORDER BY username FOR UPDATE`,
+  );
+  return rows.map((row): string => row.username);
+}
+
+/**
+ * Locks the owners and then `username`, for a change that leaves the user with `role` (`null`: no
+ * row). Throws when the user is unknown or is the only owner and would stop being one.
+ *
+ * Under READ COMMITTED a locking query that had to wait doesn't see owners promoted by the
+ * transaction it waited for. So the user's row is read and locked by a statement of its own, and
+ * the owners are queried again before an owner is demoted or removed: that sees every committed
+ * owner, and keeps the remaining one locked until this change is committed.
+ */
+async function lockForChange(tx: Db, username: string, role: Role | null): Promise<void> {
+  await lockOwners(tx);
+  const rows = await tx.query<{ role: Role | null }>(
+    'SELECT role FROM app_users WHERE username = $1 FOR UPDATE',
+    [username],
+  );
+  const target = rows[0];
+  if (target === undefined) throw new UnknownUserError();
+  if (target.role !== 'owner' || role === 'owner') return;
+
+  const owners: string[] = await lockOwners(tx);
+  if (!owners.some((owner: string): boolean => owner !== username)) throw new LastOwnerError();
 }
 
 /** `app_users` in the app database. */
 export class PostgresAppUserRepository implements AppUserRepository {
   constructor(private readonly appDb: Db) {}
 
-  /** The user's database settings; `null` while the user has none. */
-  async getDatabase(username: string): Promise<AppUserDatabaseRecord | null> {
-    const rows = await this.appDb.query<AppUserDatabaseRow>(
-      `SELECT db_host, db_port, db_name, db_user, db_password_ciphertext, db_password_iv,
-              db_password_tag, db_version
-       FROM app_users WHERE username = $1`,
+  async find(username: string): Promise<AppUser | null> {
+    const rows = await this.appDb.query<AppUserRow>(
+      'SELECT username, role, requested_at FROM app_users WHERE username = $1',
       [username],
     );
-
     const row = rows[0];
-    if (row === undefined) return null;
-
-    return {
-      settings: { host: row.db_host, port: row.db_port, name: row.db_name, user: row.db_user },
-      password: {
-        ciphertext: row.db_password_ciphertext,
-        iv: row.db_password_iv,
-        tag: row.db_password_tag,
-      },
-      version: row.db_version,
-    };
+    return row === undefined ? null : toAppUser(row);
   }
 
-  /**
-   * Whether another user than `username` has the same database (host compared case-insensitively,
-   * port, name). Only the friendly pre-check; the unique index decides under concurrency.
-   */
-  async isDatabaseUsedByOther(username: string, settings: UserDatabaseSettings): Promise<boolean> {
-    const rows = await this.appDb.query<{ username: string }>(
-      `SELECT username FROM app_users
-       WHERE username != $1 AND lower(db_host) = $2 AND db_port = $3 AND db_name = $4 LIMIT 1`,
-      [username, settings.host.toLowerCase(), settings.port, settings.name],
+  async list(): Promise<AppUser[]> {
+    // `false` sorts first: the rows without a role are the open requests.
+    const rows = await this.appDb.query<AppUserRow>(
+      `SELECT username, role, requested_at FROM app_users
+       ORDER BY role IS NOT NULL, username`,
     );
-    return rows.length > 0;
+    return rows.map(toAppUser);
   }
 
-  /**
-   * Saves the user's database settings (creating the row) and raises `db_version`. Throws
-   * `DuplicateKeyError` when another user has the same database (see `isDatabaseUsedByOther`).
-   */
-  async saveDatabase(write: AppUserDatabaseWrite): Promise<void> {
-    const { settings, password } = write;
-
-    try {
-      await this.appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, now())
-         ON CONFLICT (username) DO UPDATE
-         SET db_host = EXCLUDED.db_host,
-             db_port = EXCLUDED.db_port,
-             db_name = EXCLUDED.db_name,
-             db_user = EXCLUDED.db_user,
-             db_password_ciphertext = EXCLUDED.db_password_ciphertext,
-             db_password_iv = EXCLUDED.db_password_iv,
-             db_password_tag = EXCLUDED.db_password_tag,
-             db_version = app_users.db_version + 1,
-             updated_at = now()`,
-        [
-          write.username,
-          settings.host,
-          settings.port,
-          settings.name,
-          settings.user,
-          password.ciphertext,
-          password.iv,
-          password.tag,
-        ],
-      );
-    } catch (error: unknown) {
-      throw translatePostgresError(error);
-    }
-  }
-
-  /** Every user with a database set up. */
-  async listUsersWithDatabase(): Promise<string[]> {
-    const rows = await this.appDb.query<{ username: string }>(
-      'SELECT username FROM app_users ORDER BY username',
+  async requestAccess(username: string): Promise<void> {
+    await this.appDb.execute(
+      `INSERT INTO app_users (username, requested_at) VALUES ($1, now())
+       ON CONFLICT (username) DO NOTHING`,
+      [username],
     );
-    return rows.map((row): string => row.username);
+  }
+
+  async setRole(username: string, role: Role): Promise<void> {
+    await this.appDb.transaction(async (tx: Db): Promise<void> => {
+      await lockForChange(tx, username, role);
+      await tx.execute('UPDATE app_users SET role = $2, updated_at = now() WHERE username = $1', [
+        username,
+        role,
+      ]);
+    });
+  }
+
+  async remove(username: string): Promise<void> {
+    await this.appDb.transaction(async (tx: Db): Promise<void> => {
+      await lockForChange(tx, username, null);
+      await tx.execute('DELETE FROM app_users WHERE username = $1', [username]);
+    });
   }
 }

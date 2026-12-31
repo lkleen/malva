@@ -11,6 +11,7 @@ import { SelectionStore } from '../../../core/finance/selection.store';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ClockService } from '../../../core/services/clock.service';
 import { LocaleService } from '../../../core/services/locale.service';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import type { RequestFailure } from '../../../core/utils/trace-id';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
@@ -56,6 +57,8 @@ export class AccountsListComponent {
   protected readonly syncs = inject(BankSyncs);
   protected readonly editor = inject(ConnectionEditor);
   protected readonly selection = inject(SelectionStore);
+  protected readonly canEdit = inject(MeService).canEdit;
+  protected readonly isOwner = inject(MeService).isOwner;
   private readonly finance = inject(FinanceStore);
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly clock = inject(ClockService);

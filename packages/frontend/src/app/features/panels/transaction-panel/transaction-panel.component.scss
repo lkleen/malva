@@ -48,6 +48,10 @@
   }
 }
 
+.transaction-panel__comment-text {
+  white-space: pre-wrap;
+}
+
 .transaction-panel__category {
   display: flex;
   flex-direction: column;

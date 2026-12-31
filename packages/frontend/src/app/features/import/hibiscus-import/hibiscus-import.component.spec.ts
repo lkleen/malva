@@ -37,7 +37,7 @@ describe('HibiscusImportComponent', () => {
     httpMock.expectOne('/api/import/status').flush(status);
     if (!local) {
       httpMock
-        .expectOne('/api/user/database')
+        .expectOne('/api/database')
         .flush({ database: null, allowedHosts: ['db.example', 'db2:3307'] });
     }
     fixture.detectChanges();
@@ -71,7 +71,7 @@ describe('HibiscusImportComponent', () => {
 
   it('disables the form with a note while the database is not empty', () => {
     setup(false, { available: false, reason: 'not-empty' });
-    expect(el.textContent).toContain('only available while your Malva database is empty');
+    expect(el.textContent).toContain('only available while the Malva database is empty');
     expect(el.querySelector<HTMLFieldSetElement>('.hibiscus-import__fieldset')?.disabled).toBe(
       true,
     );
@@ -181,7 +181,7 @@ describe('HibiscusImportComponent', () => {
 
   it.each([
     [409, { error: 'busy' }, 'already running'],
-    [409, { error: 'not-empty' }, 'only available while your Malva database is empty'],
+    [409, { error: 'not-empty' }, 'only available while the Malva database is empty'],
     [400, { error: 'host-not-allowed' }, 'not allowed'],
     [400, { error: 'source-failed', message: 'Unknown table' }, 'Unknown table'],
     [500, null, 'The import failed'],

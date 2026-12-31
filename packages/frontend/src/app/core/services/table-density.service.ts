@@ -4,10 +4,11 @@ import type {
   TableDensity,
   TableViewId,
 } from '@malva/shared/contracts/user-settings';
-import { defer, map } from 'rxjs';
+import { Observable, defer, map, switchMap } from 'rxjs';
 import type { RequestFailure } from '../utils/trace-id';
 import { ApiService } from './api.service';
 import { LoggerService } from './logger.service';
+import { USER_DATA_GATE } from './user-data-gate';
 import { UserSettingChannel } from './user-setting-channel';
 
 /** Every density, least to most spacious. Typechecked against the shared union: none may be missing. */
@@ -32,8 +33,9 @@ void ALL_DENSITIES_LISTED;
 @Injectable({ providedIn: 'root' })
 export class TableDensityService {
   private readonly api = inject(ApiService);
+  private readonly gate: Observable<unknown> = inject(USER_DATA_GATE);
   private readonly channel = new UserSettingChannel<TableDensities>({
-    load: () => this.api.getTableDensities(),
+    load: () => this.gate.pipe(switchMap(() => this.api.getTableDensities())),
     initial: {},
     label: 'table densities',
     destroyRef: inject(DestroyRef),

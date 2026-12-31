@@ -16,6 +16,7 @@ import { SelectionStore } from '../../../core/finance/selection.store';
 import { DockingController } from '../../../shared/docking/docking.controller';
 import { provideTransactionsView, useNarrowView } from '../testing/transactions-view';
 import { TransactionsListComponent } from './transactions-list.component';
+import { meStub, provideMe } from '../../panels/testing/me-stub';
 
 registerLocaleData(localeDe);
 
@@ -50,7 +51,12 @@ describe('TransactionsListComponent', () => {
     installMutationObserverMock();
     TestBed.configureTestingModule({
       imports: [TransactionsListComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideTransactionsView()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideTransactionsView(),
+        provideMe(),
+      ],
     });
     fixture = TestBed.createComponent(TransactionsListComponent);
     httpMock = TestBed.inject(HttpTestingController);
@@ -475,5 +481,44 @@ describe('TransactionsListComponent', () => {
 
     const table = root.querySelector('.data-table');
     expect(table?.classList).toContain('p-datatable-striped');
+  });
+
+  describe('roles', () => {
+    const items = (): TransactionRow[] => [
+      transaction({ id: 1, purpose: 'Tx 1' }),
+      transaction({ id: 2, purpose: 'Tx 2' }),
+    ];
+
+    async function tickBoth(): Promise<void> {
+      for (const box of Array.from(
+        root.querySelectorAll<HTMLInputElement>('tbody .data-table__checkbox'),
+      )) {
+        box.click();
+      }
+      await settle();
+    }
+
+    function barButtons(): (string | undefined)[] {
+      return Array.from(root.querySelectorAll('app-transactions-selection-bar button')).map(
+        (el: Element): string | undefined => el.textContent?.trim(),
+      );
+    }
+
+    it('offers a viewer View only, and no assignment of ticked rows', async () => {
+      meStub().role.set('viewer');
+      await load({ items: items() });
+      await tickBoth();
+
+      expect(barButtons()).toEqual(['Clear selection']);
+      expect(menuItems(0).map((item: HTMLElement) => item.textContent?.trim())).toEqual(['View']);
+    });
+
+    it('offers an editor the assignment of ticked rows', async () => {
+      meStub().role.set('editor');
+      await load({ items: items() });
+      await tickBoth();
+
+      expect(barButtons()).toEqual(['Assign category…', 'Clear selection']);
+    });
   });
 });

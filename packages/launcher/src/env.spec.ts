@@ -21,7 +21,7 @@ describe('buildBackendEnv', () => {
       LOG_LEVEL: 'info',
       PORT: '4000',
       AUTH_HEADER_USER: 'X-Forwarded-User',
-      ALLOWED_USERS: 'local@localhost',
+      INITIAL_OWNER: 'local@localhost',
       INTERNAL_PROXY_SECRET: 's',
     });
   });
@@ -44,7 +44,7 @@ describe('buildBackendEnv', () => {
       CREDENTIALS_KEY: 'k',
       PORT: '4000',
       AUTH_HEADER_USER: 'X-Forwarded-User',
-      ALLOWED_USERS: 'local@localhost',
+      INITIAL_OWNER: 'local@localhost',
       INTERNAL_PROXY_SECRET: 's',
     });
   });

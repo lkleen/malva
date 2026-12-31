@@ -30,7 +30,7 @@ describe('DatabaseFormComponent failures', () => {
   afterEach(() => httpMock.verify());
 
   function load(): void {
-    httpMock.expectOne('/api/user/database').flush({
+    httpMock.expectOne('/api/database').flush({
       database: { host: 'db', port: 5432, name: 'malva', user: 'u', passwordSet: true },
       allowedHosts: ['db'],
     });
@@ -53,7 +53,7 @@ describe('DatabaseFormComponent failures', () => {
   }
 
   it('shows the trace id under the load error', () => {
-    httpMock.expectOne('/api/user/database').flush('boom', serverError(TRACE_ID_A));
+    httpMock.expectOne('/api/database').flush('boom', serverError(TRACE_ID_A));
     fixture.detectChanges();
     expect(dangerTexts()).toEqual([expect.stringContaining(TRACE_ID_A)]);
   });
@@ -62,7 +62,7 @@ describe('DatabaseFormComponent failures', () => {
     load();
     const test = (traceId?: string): void => {
       click('Test connection');
-      httpMock.expectOne('/api/user/database/test').flush('boom', serverError(traceId));
+      httpMock.expectOne('/api/database/test').flush('boom', serverError(traceId));
       fixture.detectChanges();
     };
 
@@ -80,7 +80,7 @@ describe('DatabaseFormComponent failures', () => {
     load();
     click('Save');
     httpMock
-      .expectOne('/api/user/database')
+      .expectOne('/api/database')
       .flush(
         { ok: false, schema: null, error: 'refused' },
         { ...serverError(TRACE_ID_A), status: 400, statusText: 'Bad Request' },
@@ -94,9 +94,9 @@ describe('DatabaseFormComponent failures', () => {
   it('says that the settings were saved when only the page could not be updated', () => {
     load();
     click('Save');
-    httpMock.expectOne({ method: 'PUT', url: '/api/user/database' }).flush(null);
+    httpMock.expectOne({ method: 'PUT', url: '/api/database' }).flush(null);
     httpMock
-      .expectOne({ method: 'GET', url: '/api/user/database' })
+      .expectOne({ method: 'GET', url: '/api/database' })
       .flush('boom', serverError(TRACE_ID_A));
     fixture.detectChanges();
 

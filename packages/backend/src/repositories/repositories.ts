@@ -1,4 +1,5 @@
 import type { AppUserRepository } from './app-user';
+import type { DatabaseConnectionRepository } from './database-connection';
 import type { AccountRepository } from './account';
 import type { TaxSectionRepository } from './tax-section';
 import type { TaxTagRepository } from './tax-tag';
@@ -15,6 +16,7 @@ import type { SyncRunRepository } from './sync-run';
  */
 export interface Repositories {
   readonly appUsers: AppUserRepository;
+  readonly databaseConnection: DatabaseConnectionRepository;
   readonly accounts: AccountRepository;
   readonly transactions: TransactionRepository;
   readonly categories: CategoryRepository;
@@ -24,3 +26,6 @@ export interface Repositories {
   readonly bankConnections: BankConnectionRepository;
   readonly syncRuns: SyncRunRepository;
 }
+
+/** The repositories of the app database, which each data source provides itself. */
+export type AppRepositories = Pick<Repositories, 'appUsers' | 'databaseConnection'>;

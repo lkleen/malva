@@ -1,12 +1,15 @@
 import { Client } from 'pg';
-import type { UserDatabaseSettings, UserDatabaseTestResponse } from '@malva/shared/contracts/user';
+import type {
+  DatabaseConnectionSettings,
+  DatabaseConnectionTestResponse,
+} from '@malva/shared/contracts/user';
 import { PG_TYPES, PgClientDb } from './database';
 import { assertSchemaNotTooNew, inspectSchema } from './migrations/migration';
 import type { SchemaInspection } from './migrations/migration';
 import { userMigrations } from './migrations/user';
 
 /** Connection parameters for testDatabaseConnection. */
-export interface DatabaseConnectionTarget extends UserDatabaseSettings {
+export interface DatabaseConnectionTarget extends DatabaseConnectionSettings {
   readonly password: string;
 }
 
@@ -26,7 +29,7 @@ function maskPassword(message: string, password: string): string {
  */
 export async function testDatabaseConnection(
   target: DatabaseConnectionTarget,
-): Promise<UserDatabaseTestResponse> {
+): Promise<DatabaseConnectionTestResponse> {
   const client: Client = new Client({
     host: target.host,
     port: target.port,

@@ -1,0 +1,18 @@
+<header class="app-dialog__header">
+  <h2 class="app-dialog__title" [id]="titleId">{{ data.title }}</h2>
+</header>
+<div class="app-dialog__body">
+  <p>{{ data.text }}</p>
+</div>
+<footer class="app-dialog__footer">
+  <button type="button" class="app-dialog__button" (click)="close(false)">
+    {{ i18n.t('settings.users.cancel') }}
+  </button>
+  <button
+    type="button"
+    class="app-dialog__button app-dialog__button--primary"
+    (click)="close(true)"
+  >
+    {{ data.confirmLabel }}
+  </button>
+</footer>

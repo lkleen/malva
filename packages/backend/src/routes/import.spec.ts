@@ -10,7 +10,7 @@ import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
 import type { Db } from '../db/database';
 import { createTestDb } from '../db/test-db';
-import { beginReconfiguring, endReconfiguring } from '../db/user-activity';
+import { beginReconfiguring, endReconfiguring } from '../db/activity';
 import { HibiscusSourceError } from '../import/hibiscus-reader';
 import type { HibiscusData, HibiscusReader } from '../import/hibiscus-reader';
 import { ImportService } from '../import/import-service';
@@ -91,7 +91,7 @@ beforeAll(
     new Promise<void>((resolve: () => void) => {
       const app: Express = express();
       app.use(express.json());
-      // Stands in for `auth` + `user-db`: the request runs on the user's database.
+      // Stands in for `auth` + `finance-db`: the request runs on the finance database.
       app.use((_req: Request, _res: Response, next: NextFunction): void => {
         runWithUserContext({ user: USER, database: db }, next);
       });
@@ -231,14 +231,14 @@ describe('POST /import/hibiscus', () => {
     expect(response.body).toEqual({ error: 'demo-mode' });
   });
 
-  it('answers 409 busy while the user reconfigures', async () => {
-    beginReconfiguring(USER);
+  it('answers 409 busy while the database is being reconfigured', async () => {
+    beginReconfiguring();
     try {
       const response: HttpResponse = await send('POST', '/import/hibiscus', SOURCE);
       expect(response.status).toBe(409);
       expect(response.body).toEqual({ error: 'busy' });
     } finally {
-      endReconfiguring(USER);
+      endReconfiguring();
     }
   });
 

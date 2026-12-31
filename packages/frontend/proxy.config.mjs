@@ -25,7 +25,8 @@ if (!INTERNAL_PROXY_SECRET) {
 }
 
 // Optional: sign in as another user to try the multi-user setup (README: "Testing with a second
-// user"). The user must also be in ALLOWED_USERS. Without it, the fixed dev identity is used.
+// user"). No env setting is needed for that: the user signs in, requests access in the app, and the
+// owner grants a role. Without DEV_AUTH_USER, the fixed dev identity is used.
 const DEV_USER = process.env['DEV_AUTH_USER'] ?? 'local-dev@example.com';
 
 export default {

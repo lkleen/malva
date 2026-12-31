@@ -61,11 +61,11 @@ describe('traceInterceptor', () => {
   it('logs a failed call once, with the backend trace id and nothing confidential', () => {
     let received: unknown;
     http
-      .post('/api/user/database?pin=query-secret', { password: 'body-secret' })
+      .post('/api/database?pin=query-secret', { password: 'body-secret' })
       .subscribe({ error: (failure: unknown) => (received = failure) });
 
     httpMock
-      .expectOne('/api/user/database?pin=query-secret')
+      .expectOne('/api/database?pin=query-secret')
       .flush({ error: 'response-secret' }, serverError(TRACE_ID_A));
 
     expect(received).toMatchObject({ status: 500, error: { error: 'response-secret' } });
@@ -78,7 +78,7 @@ describe('traceInterceptor', () => {
           traceId: TRACE_ID_A,
           msg: 'Request failed',
           method: 'POST',
-          path: '/api/user/database',
+          path: '/api/database',
           status: 500,
         },
       ],

@@ -15,7 +15,7 @@ describe('ShellComponent', () => {
   let httpMock: HttpTestingController;
   let router: Router;
 
-  function setupTestBed(): void {
+  function setupTestBed(role: 'owner' | null = 'owner'): void {
     installLocalStorageMock();
     installMutationObserverMock();
 
@@ -36,7 +36,7 @@ describe('ShellComponent', () => {
     httpMock.expectOne('/api/me').flush({
       user: 'test',
       database: 'configured',
-      key: 'configured',
+      role,
       dataSource: 'postgres',
     });
     fixture.detectChanges();
@@ -103,6 +103,18 @@ describe('ShellComponent', () => {
       // Initial state - no active link yet
       const links = navLinks();
       expect(links.some((l) => l.getAttribute('aria-current') === 'page')).toBe(false);
+    });
+  });
+
+  describe('without a role', () => {
+    beforeEach(() => {
+      setupTestBed(null);
+    });
+
+    it('offers no navigation, in the rail or on a phone', () => {
+      expect(navLinks()).toEqual([]);
+      forceMode('mobile');
+      expect(menuButton()).toBeNull();
     });
   });
 

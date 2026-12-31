@@ -14,7 +14,7 @@ export interface EncryptedSecret {
 }
 
 /**
- * AES-256-GCM encryption of users' database passwords and bank PINs with the `CREDENTIALS_KEY`.
+ * AES-256-GCM encryption of the database password and bank PINs with the `CREDENTIALS_KEY`.
  * The plaintext never leaves this class except as the return value of `decrypt`.
  */
 export class CredentialCrypto {

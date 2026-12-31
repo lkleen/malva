@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { signal, type WritableSignal } from '@angular/core';
+import { NgZone, signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type {
   TaxSection,
@@ -16,6 +16,7 @@ import { installMutationObserverMock } from '../../../core/utils/testing/mutatio
 import { TaxSectionEditor } from './tax-section-editor';
 import { TaxSectionsPanelComponent } from './tax-sections-panel.component';
 import { TRACE_ID_A, TRACE_ID_B, traceparentOf } from '../../../core/utils/testing/traced-response';
+import { meStub, provideMe } from '../../panels/testing/me-stub';
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -74,6 +75,7 @@ describe('TaxSectionsPanelComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         TaxSectionEditor,
+        provideMe(),
         { provide: TaxTagsService, useValue: { tags, load: loadTags } },
         { provide: TaxSectionsService, useValue: { sections, load, create, update, remove } },
       ],
@@ -86,10 +88,15 @@ describe('TaxSectionsPanelComponent', () => {
     vi.unstubAllGlobals();
   });
 
+  /** Renders inside the zone, as the app does. */
+  function render(): void {
+    TestBed.inject(NgZone).run((): void => TestBed.tick());
+  }
+
   async function settle(): Promise<void> {
-    TestBed.tick();
+    render();
     await wait(20);
-    TestBed.tick();
+    render();
   }
 
   async function open(): Promise<void> {
@@ -353,5 +360,44 @@ describe('TaxSectionsPanelComponent', () => {
     expect(alert).toContain('Could not load how many categories use each section.');
     expect(alert).toContain(TRACE_ID_B);
     expect(dialog().querySelectorAll('.tax-sections__head')).toHaveLength(2);
+  });
+
+  describe('roles', () => {
+    function labels(): (string | undefined)[] {
+      return Array.from(dialog().querySelectorAll('button:not(.tax-sections__head)')).map(
+        (el: Element): string | undefined => el.textContent?.trim(),
+      );
+    }
+
+    it('shows a viewer the sections read-only', async () => {
+      meStub().role.set('viewer');
+      await open();
+      await click(head('St-WK'));
+
+      expect(field('tax-section-name').value).toBe('Work costs');
+      expect(field('tax-section-name').readOnly).toBe(true);
+      expect(labels()).toEqual([]);
+    });
+
+    it.each(['editor', 'owner'] as const)('lets an %s create, change and delete', async (role) => {
+      meStub().role.set(role);
+      await open();
+      await click(head('St-WK'));
+
+      expect(field('tax-section-name').readOnly).toBe(false);
+      expect(labels()).toEqual(['New section', 'Delete', 'Cancel', 'Save changes']);
+    });
+
+    it('closes the edited row when the role is taken away', async () => {
+      await open();
+      await click(head('St-WK'));
+      await type('tax-section-name', 'Changed');
+
+      meStub().role.set('viewer');
+      await settle();
+
+      expect(dialog().querySelector('.tax-sections__editor')).toBeNull();
+      expect(TestBed.inject(TaxSectionEditor).dirty()).toBe(false);
+    });
   });
 });

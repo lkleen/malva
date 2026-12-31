@@ -8,20 +8,6 @@ import {
 
 describe('translatePostgresError', () => {
   describe('unique constraint violations (23505)', () => {
-    it('translates idx_app_users_database to DuplicateKeyError(Database)', () => {
-      const pgError = {
-        code: '23505',
-        constraint: 'idx_app_users_database',
-        message: 'duplicate key value',
-      };
-
-      const result = translatePostgresError(pgError);
-
-      expect(result).toBeInstanceOf(DuplicateKeyError);
-      expect((result as DuplicateKeyError).message).toBe('Database already exists');
-      expect((result as DuplicateKeyError).cause).toBe(pgError);
-    });
-
     it('translates tax_sections_pkey to DuplicateKeyError(Tax section code)', () => {
       const pgError = {
         code: '23505',

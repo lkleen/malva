@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { SelectionStore } from '../../core/finance/selection.store';
-import { MeService } from '../../core/services/me.service';
 import { installMutationObserverMock } from '../../core/utils/testing/mutation-observer-mock';
 import { DockingStylesheet } from '../../shared/docking/docking-stylesheet.service';
 import {
@@ -14,6 +13,7 @@ import {
   transactionsResponse,
 } from '../transactions/testing/transaction-fixture';
 import { ACCOUNTS_ROUTES } from './accounts.routes';
+import { meStub, provideMe } from '../panels/testing/me-stub';
 
 /** Without a layout engine the view has no width, so its panels show one at a time. */
 describe('AccountsComponent', () => {
@@ -28,6 +28,7 @@ describe('AccountsComponent', () => {
         provideRouter([{ path: ':locale/accounts', children: ACCOUNTS_ROUTES }]),
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideMe(),
         { provide: DockingStylesheet, useValue: { load: (): Promise<void> => Promise.resolve() } },
       ],
     });
@@ -110,11 +111,15 @@ describe('AccountsComponent', () => {
     httpMock.expectOne('/api/accounts').flush([]);
   });
 
+  it.each(['editor', 'viewer'] as const)('offers no bank connection to a %s', async (role) => {
+    meStub().role.set(role);
+    await settle();
+    expect(root.textContent).toContain('Giro');
+    expect(root.textContent).not.toContain('Add bank connection');
+  });
+
   it('offers no bank connection in demo mode', async () => {
-    TestBed.inject(MeService).refresh().subscribe();
-    httpMock
-      .expectOne('/api/me')
-      .flush({ user: 'demo', database: 'configured', dataSource: 'demo' });
+    meStub().isDemo.set(true);
     await settle();
     expect(root.textContent).not.toContain('Add bank connection');
   });

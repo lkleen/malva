@@ -5,12 +5,13 @@ import {
   inject,
   viewChild,
 } from '@angular/core';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { CategoryFormComponent } from '../category-form/category-form.component';
 import { CategoryProblemComponent } from '../category-form/category-problem.component';
 import { CategoryEditor } from './category-editor';
 
-/** Edits the category chosen in the table. */
+/** Edits the category chosen in the table; a viewer only sees it. */
 @Component({
   selector: 'app-category-panel',
   templateUrl: './category-panel.component.html',
@@ -21,6 +22,7 @@ import { CategoryEditor } from './category-editor';
 export class CategoryPanelComponent {
   protected readonly i18n = inject(TranslationService);
   protected readonly editor = inject(CategoryEditor);
+  protected readonly canEdit = inject(MeService).canEdit;
   private readonly form = viewChild(CategoryFormComponent);
 
   constructor() {

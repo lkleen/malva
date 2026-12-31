@@ -1,4 +1,6 @@
+import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type {
+  BankAccountLinkRequest,
   BankAccountProposal,
   BankConnectionErrorCode,
   BankConnectionSetupCompleteRequest,
@@ -12,6 +14,8 @@ import type {
 } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import type { CredentialCrypto } from '../db/credential-crypto';
+import { getDb, inTransaction } from '../db/database';
+import type { Db } from '../db/database';
 import { FintsError, loggableDetails } from '../fints/fints-session';
 import type {
   FintsBankAccount,
@@ -25,16 +29,16 @@ import { currentTraceId } from '../logging/trace-context';
 import type { AccountRepository } from '../repositories/account';
 import type { BankConnectionRepository } from '../repositories/bank-connection';
 import { applyLinks } from './account-links';
-import { buildProposals, dedupeBankAccounts } from './account-proposals';
+import {
+  bankAccountKey,
+  buildProposals,
+  dedupeBankAccounts,
+  isSameBankAccount,
+} from './account-proposals';
 import { BankConnectionServiceError } from './bank-connection-error';
 import type { StoredBankingInformation } from './banking-information';
+import { lockAccountTables, whileWriting } from './connection-writes';
 import type { SyncService } from './sync-service';
-import {
-  inUserTransaction,
-  lockAccountTables,
-  requireUserContext,
-  whileBusy,
-} from './user-transaction';
 
 /** A setup is dropped (PIN included) this long after the user's last step. */
 export const SETUP_EXPIRY_MS: number = 15 * 60 * 1000;
@@ -63,6 +67,10 @@ type SetupPhase =
       readonly accounts: readonly FintsBankAccount[];
       /** Matched against Malva's accounts when the dialog ended. */
       readonly proposals: readonly BankAccountProposal[];
+      /** The ids of Malva's accounts the proposals were matched against. */
+      readonly knownAccountIds: ReadonlySet<number>;
+      /** The database these ids belong to. */
+      readonly database: Db;
     }
   | {
       readonly step: 'failed';
@@ -117,7 +125,6 @@ export class SetupService {
    */
   start(user: string, request: BankConnectionSetupStartRequest): BankConnectionSetupState {
     this.refuseDemo();
-    requireUserContext(user);
     const previous: Setup | undefined = this.setups.get(user);
     if (previous?.running) {
       throw new BankConnectionServiceError('busy', 'A bank dialog of the setup is running');
@@ -191,12 +198,14 @@ export class SetupService {
     this.inBackground(setup, async (): Promise<SetupPhase> => {
       const result: FintsSynchronization = await setup.session.synchronize();
       const accounts: FintsBankAccount[] = dedupeBankAccounts(result.accounts);
-      const proposals: BankAccountProposal[] = buildProposals({
+      const malvaAccounts: AccountRow[] = await this.deps.accounts.list();
+      return {
+        step: 'accounts',
         accounts,
-        malvaAccounts: await this.deps.accounts.list(),
-        connectionId: null,
-      });
-      return { step: 'accounts', accounts, proposals };
+        proposals: buildProposals({ accounts, malvaAccounts, connectionId: null }),
+        database: getDb(),
+        knownAccountIds: new Set<number>(malvaAccounts.map((row: AccountRow): number => row.id)),
+      };
     });
     return this.describe(setup);
   }
@@ -225,7 +234,8 @@ export class SetupService {
    *
    * @throws BankConnectionServiceError `no-setup`, `busy`, `wrong-step`, `pin-required`
    *   (automatic sync without storing the PIN), the link errors of `applyLinks` (the setup stays at
-   *   the accounts step), `busy` while the user's database is being reconfigured.
+   *   the accounts step), `conflict` when a new account was created meanwhile by someone else or the
+   *   database was replaced (start the setup again), `busy` while the database is being reconfigured.
    */
   async complete(
     user: string,
@@ -234,6 +244,7 @@ export class SetupService {
     const setup: Setup = this.requireIdleAt(user, 'accounts');
     if (setup.phase.step !== 'accounts') throw new Error('requireIdleAt checked the step');
     const accounts: readonly FintsBankAccount[] = setup.phase.accounts;
+    const knownAccountIds: ReadonlySet<number> = setup.phase.knownAccountIds;
     const tanMethod: TanMethodChoiceRequest | null = setup.tanMethod;
     if (tanMethod === null) throw new Error('A setup at the accounts step has a TAN method');
     if (request.sync_interval !== 'off' && !request.store_pin) {
@@ -242,12 +253,18 @@ export class SetupService {
         'Automatic sync needs the PIN to be stored',
       );
     }
+    if (setup.phase.database !== getDb()) {
+      throw new BankConnectionServiceError(
+        'conflict',
+        'The database was replaced since the accounts were matched',
+      );
+    }
     setup.running = true;
     this.touch(setup);
     let connectionId: number;
     try {
-      connectionId = await whileBusy(user, () =>
-        this.write(setup, { request, accounts, tanMethod }),
+      connectionId = await whileWriting(() =>
+        this.write(setup, { request, accounts, knownAccountIds, tanMethod }),
       );
     } catch (error: unknown) {
       setup.running = false;
@@ -257,7 +274,6 @@ export class SetupService {
     this.drop(setup);
     try {
       await this.deps.sync.syncNow({
-        user,
         connectionId,
         pin,
         trigger: 'setup',
@@ -286,6 +302,7 @@ export class SetupService {
     params: {
       readonly request: BankConnectionSetupCompleteRequest;
       readonly accounts: readonly FintsBankAccount[];
+      readonly knownAccountIds: ReadonlySet<number>;
       readonly tanMethod: TanMethodChoiceRequest;
     },
   ): Promise<number> {
@@ -296,8 +313,9 @@ export class SetupService {
       tanMethods: setup.tanMethods,
       accounts,
     };
-    return inUserTransaction(async (): Promise<number> => {
+    return inTransaction(async (): Promise<number> => {
       await lockAccountTables();
+      await this.refuseAccountsCreatedMeanwhile(params);
       const connectionId: number = await this.deps.bankConnections.create({
         bank_code: start.bank_code,
         bank_name: start.bank_name,
@@ -315,6 +333,38 @@ export class SetupService {
       }
       return connectionId;
     });
+  }
+
+  /**
+   * Throws `conflict` when `links` asks for a new account that Malva got since the proposals were
+   * made: another user completed a setup of the same bank, or imported its statements. Creating it
+   * again would keep the same bank account twice. Runs under the account tables' lock.
+   */
+  private async refuseAccountsCreatedMeanwhile(params: {
+    readonly request: BankConnectionSetupCompleteRequest;
+    readonly accounts: readonly FintsBankAccount[];
+    readonly knownAccountIds: ReadonlySet<number>;
+  }): Promise<void> {
+    const newKeys: Set<string> = new Set<string>(
+      params.request.links
+        .filter((link: BankAccountLinkRequest): boolean => link.target.kind === 'new')
+        .map((link: BankAccountLinkRequest): string => link.key),
+    );
+    const createdMeanwhile: AccountRow[] = (await this.deps.accounts.list()).filter(
+      (row: AccountRow): boolean => !params.knownAccountIds.has(row.id),
+    );
+    for (const account of params.accounts) {
+      if (!newKeys.has(bankAccountKey(account))) continue;
+      const existing: AccountRow | undefined = createdMeanwhile.find((row: AccountRow): boolean =>
+        isSameBankAccount(account, row),
+      );
+      if (existing !== undefined) {
+        throw new BankConnectionServiceError(
+          'conflict',
+          `Account ${existing.id} was created for the same bank account meanwhile`,
+        );
+      }
+    }
   }
 
   /** `create` stores `off`; the interval needs the PIN, which is stored by now. */
@@ -387,7 +437,6 @@ export class SetupService {
 
   private requireSetup(user: string): Setup {
     this.refuseDemo();
-    requireUserContext(user);
     const setup: Setup | undefined = this.setups.get(user);
     if (setup === undefined) {
       throw new BankConnectionServiceError('no-setup', 'There is no bank connection setup');

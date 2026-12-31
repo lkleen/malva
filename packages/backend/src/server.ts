@@ -74,7 +74,7 @@ async function start(config: Config, logger: Logger): Promise<void> {
     dataSource: config.DATA_SOURCE,
     fintsAvailable: fintsProductId !== null,
     deps: {
-      users: dataSource.databases,
+      database: dataSource.financeDatabase,
       bankConnections: dataSource.repositories.bankConnections,
       syncRuns: dataSource.repositories.syncRuns,
       sync: bankServices.sync,

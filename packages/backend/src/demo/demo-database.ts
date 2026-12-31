@@ -16,10 +16,10 @@ import type { TaxTag } from '@malva/shared/contracts/tax-tags';
 const INSERT_BATCH_SIZE = 500;
 
 /**
- * Creates an in-memory PGlite database seeded with the demo dataset. All users share the same
- * in-memory database instance.
+ * Creates an in-memory PGlite database seeded with the demo dataset. The demo's date presets are
+ * stored as `username`'s settings.
  */
-export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
+export async function createDemoDatabase(demoDataPath: string, username: string): Promise<Db> {
   const started: number = Date.now();
   const dataset: DemoDataset = loadDemoDataset(demoDataPath);
 
@@ -50,12 +50,12 @@ export async function createDemoDatabase(demoDataPath: string): Promise<Db> {
     await updateSequence(tx, 'categories', 'id');
     await updateSequence(tx, 'transactions', 'id');
 
-    // Store date presets (all users share the same database)
+    // Store the date presets of the demo's user
     const presets = demoDatePresets(dataset.generatedAt);
     await tx.execute(
-      `INSERT INTO settings (key, value, updated_at)
-       VALUES ($1, $2, now())`,
-      [DATE_PRESETS_SETTING_KEY, JSON.stringify(presets)],
+      `INSERT INTO settings (username, key, value, updated_at)
+       VALUES ($1, $2, $3, now())`,
+      [username, DATE_PRESETS_SETTING_KEY, JSON.stringify(presets)],
     );
   });
 

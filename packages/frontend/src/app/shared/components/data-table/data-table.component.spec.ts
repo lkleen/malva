@@ -370,6 +370,20 @@ describe('DataTableComponent', () => {
     expect(idsReverse).toEqual(['Charlie', 'Alice', 'Bob']);
   });
 
+  it('renders no filter row when no column can be filtered', async () => {
+    const fixture: ComponentFixture<TestHostComponent> = TestBed.createComponent(TestHostComponent);
+    const filterCells = (): number =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.data-table__filter-cell').length;
+    fixture.detectChanges();
+    expect(filterCells()).toBeGreaterThan(0);
+
+    fixture.componentInstance.columns.update((columns) =>
+      columns.map((column) => ({ ...column, filter: false as const })),
+    );
+    fixture.detectChanges();
+    expect(filterCells()).toBe(0);
+  });
+
   it('5. filter: false renders no filter input; sortable: false renders no sort icon', async () => {
     host.rows.set([toyRow({ id: 1, tag: 'a' }), toyRow({ id: 2, tag: 'b' })]);
     await settle();

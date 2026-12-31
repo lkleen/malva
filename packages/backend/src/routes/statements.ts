@@ -8,7 +8,7 @@ import type {
   StatementImportResult,
   StatementPreviewResponse,
 } from '@malva/shared/contracts/statements';
-import { UserBusyError } from '../db/user-activity';
+import { BusyError } from '../db/activity';
 import { StatementError } from '../statements/statement';
 import type { StatementService } from '../statements/statement-service';
 import { respondWithValidationError } from './zod-validation';
@@ -45,7 +45,7 @@ function sendStatementError(res: Response, body: StatementImportError): void {
 
 /** The body of one of the statement import's known errors; `null` for anything else (a `500`). */
 function statementErrorOf(error: unknown): StatementImportError | null {
-  if (error instanceof UserBusyError) return { error: 'busy' };
+  if (error instanceof BusyError) return { error: 'busy' };
   if (error instanceof StatementError) {
     if (error.file === null) return { error: error.code };
     const withFile: StatementImportError = { error: error.code, file: error.file };
@@ -56,8 +56,8 @@ function statementErrorOf(error: unknown): StatementImportError | null {
 }
 
 /**
- * `/api/import/camt` — importing CAMT bank statements into the user's database. Runs on the
- * user's database (through the user-db middleware). Status codes and bodies per
+ * `/api/import/camt` — importing CAMT bank statements into the finance database. Runs
+ * behind the finance-db middleware. Status codes and bodies per
  * `contracts/statements.d.ts`.
  */
 export function createStatementRouter(deps: StatementRouterDeps): Router {

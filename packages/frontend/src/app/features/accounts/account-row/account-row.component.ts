@@ -14,6 +14,7 @@ import type { AccountRow, AccountType } from '@malva/shared/contracts/accounts';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { LocaleService } from '../../../core/services/locale.service';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
 import { type RequestFailure, traceIdOf } from '../../../core/utils/trace-id';
@@ -28,7 +29,9 @@ interface TypeFailure extends RequestFailure {
   readonly key: 'accounts.type.saveError' | 'accounts.type.conflict';
 }
 
-/** One account in the list: a click chooses it, its type is set right here. */
+/**
+ * One account in the list: a click chooses it, its type is set right here (a viewer only reads it).
+ */
 @Component({
   selector: 'app-account-row',
   templateUrl: './account-row.component.html',
@@ -46,6 +49,7 @@ export class AccountRowComponent {
   protected readonly locale = inject(LocaleService).locale;
   private readonly finance = inject(FinanceStore);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly canEdit = inject(MeService).canEdit;
 
   readonly account = input.required<AccountRow>();
   readonly chosen = input<boolean>(false);

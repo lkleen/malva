@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
-import { currentUser } from '../db/database';
+import { currentUser, getDb } from '../db/database';
 import type { Db } from '../db/database';
-import type { UserDatabaseLookup } from '../db/user-databases';
+import type { FinanceDatabaseLookup } from '../db/finance-database';
 import type { StartedSinceQuery } from '../repositories/sync-run';
 import { BankConnectionServiceError } from './bank-connection-error';
 import { MAX_SCHEDULED_RUNS, SyncScheduler, isDue, startSyncScheduler } from './scheduler';
@@ -95,19 +95,18 @@ describe('SyncScheduler', () => {
     vi.useRealTimers();
   });
 
+  const financeDb: Db = {} as Db;
+  const configured: FinanceDatabaseLookup = {
+    status: 'configured',
+    database: {
+      db: financeDb,
+      settings: { host: 'local', port: 0, name: 'local', user: 'x' },
+    },
+  };
+
   function deps(overrides: Partial<SyncSchedulerDeps>): SyncSchedulerDeps {
-    const configured = (): UserDatabaseLookup => ({
-      status: 'configured',
-      database: {
-        db: {} as Db,
-        settings: { host: 'local', port: 0, name: 'local', user: 'x' },
-      },
-    });
     return {
-      users: {
-        listUsersWithDatabase: async (): Promise<string[]> => ['alice', 'bob'],
-        acquire: async (): Promise<UserDatabaseLookup> => configured(),
-      },
+      database: { acquire: async (): Promise<FinanceDatabaseLookup> => configured },
       bankConnections: {
         list: async (): Promise<BankConnection[]> => [
           connection({ id: 1 }),
@@ -122,21 +121,51 @@ describe('SyncScheduler', () => {
     };
   }
 
-  it('runs the due connections of each user in that user context, one after another', async () => {
-    const calls: string[] = [];
-    const runScheduled = vi.fn(
-      async (target: { user: string; connectionId: number }): Promise<void> => {
-        calls.push(`${currentUser()}=${target.user}:${target.connectionId}`);
-        if (target.connectionId === 1) {
-          throw new BankConnectionServiceError('busy', 'running');
-        }
-      },
-    );
+  it('runs the due connections one after another on the finance database, as no user', async () => {
+    const calls: number[] = [];
+    const runScheduled = vi.fn(async (target: { connectionId: number }): Promise<void> => {
+      calls.push(target.connectionId);
+      expect(getDb()).toBe(financeDb);
+      expect(() => currentUser()).toThrow('no signed-in user');
+      if (target.connectionId === 1) throw new BankConnectionServiceError('busy', 'running');
+    });
     const scheduler: SyncScheduler = new SyncScheduler(deps({ sync: { runScheduled } }));
 
     await scheduler.tick();
 
-    expect(calls).toEqual(['alice=alice:1', 'alice=alice:3', 'bob=bob:1', 'bob=bob:3']);
+    expect(calls).toEqual([1, 3]);
+  });
+
+  it('starts no other connection once stopped', async () => {
+    const held = gate();
+    const runScheduled = vi.fn((): Promise<void> => held.promise);
+    const scheduler: SyncScheduler = new SyncScheduler(deps({ sync: { runScheduled } }));
+
+    const tick: Promise<void> = scheduler.tick();
+    await vi.waitFor(() => expect(runScheduled).toHaveBeenCalledTimes(1));
+    scheduler.stop();
+    held.open();
+    await tick;
+
+    expect(runScheduled).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs nothing without a database, and goes on after a failed lookup', async () => {
+    const runScheduled = vi.fn(async (): Promise<void> => undefined);
+    const acquire = vi
+      .fn<SyncSchedulerDeps['database']['acquire']>()
+      .mockResolvedValueOnce({ status: 'unconfigured' })
+      .mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+      .mockResolvedValue(configured);
+    const scheduler: SyncScheduler = new SyncScheduler(
+      deps({ database: { acquire }, sync: { runScheduled } }),
+    );
+
+    await scheduler.tick();
+    await scheduler.tick();
+    expect(runScheduled).not.toHaveBeenCalled();
+    await scheduler.tick();
+    expect(runScheduled).toHaveBeenCalledTimes(2);
   });
 
   it('never overlaps ticks', async () => {
@@ -144,10 +173,6 @@ describe('SyncScheduler', () => {
     const runScheduled = vi.fn((): Promise<void> => held.promise);
     const scheduler: SyncScheduler = new SyncScheduler(
       deps({
-        users: {
-          listUsersWithDatabase: async (): Promise<string[]> => ['alice'],
-          acquire: deps({}).users.acquire,
-        },
         bankConnections: { list: async (): Promise<BankConnection[]> => [connection({})] },
         sync: { runScheduled },
       }),
@@ -166,18 +191,16 @@ describe('SyncScheduler', () => {
 
   it('ticks every minute once started, and stops', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-    const listUsersWithDatabase = vi.fn(async (): Promise<string[]> => []);
-    const scheduler: SyncScheduler = new SyncScheduler(
-      deps({ users: { listUsersWithDatabase, acquire: deps({}).users.acquire } }),
-    );
+    const acquire = vi.fn(async (): Promise<FinanceDatabaseLookup> => ({ status: 'unconfigured' }));
+    const scheduler: SyncScheduler = new SyncScheduler(deps({ database: { acquire } }));
 
     scheduler.start();
     expect(() => scheduler.start()).toThrow();
     vi.advanceTimersByTime(60_000);
-    await vi.waitFor(() => expect(listUsersWithDatabase).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(acquire).toHaveBeenCalledTimes(1));
     scheduler.stop();
     vi.advanceTimersByTime(120_000);
-    expect(listUsersWithDatabase).toHaveBeenCalledTimes(1);
+    expect(acquire).toHaveBeenCalledTimes(1);
   });
 
   it('is started only outside demo mode and with a FinTS product ID', () => {

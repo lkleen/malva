@@ -19,11 +19,12 @@ import Aura from '@primeuix/themes/aura';
 import { PrimeNG, providePrimeNG } from 'primeng/config';
 import { routes } from './app.routes';
 import { LoggingErrorHandler } from './core/errors/logging-error-handler';
-import { databaseNotConfiguredInterceptor } from './core/interceptors/database-not-configured.interceptor';
+import { accessInterceptor } from './core/interceptors/access.interceptor';
 import { traceInterceptor } from './core/interceptors/trace.interceptor';
 import { FailureNoticeService } from './core/services/failure-notice.service';
 import { TableDensityService } from './core/services/table-density.service';
 import { TranslationService } from './core/services/translation.service';
+import { USER_DATA_GATE, userDataReady } from './core/services/user-data-gate';
 import { primengTranslation } from './core/utils/primeng-translation';
 
 // `en` ships with Angular; `de` is needed for the locale-aware number pipes (see LocaleService).
@@ -41,10 +42,7 @@ export const appConfig: ApplicationConfig = {
       withRouterConfig({ resolveNavigationPromiseOnError: true }),
     ),
     // The trace interceptor comes last on purpose (closest to the backend, see there).
-    provideHttpClient(
-      withFetch(),
-      withInterceptors([databaseNotConfiguredInterceptor, traceInterceptor]),
-    ),
+    provideHttpClient(withFetch(), withInterceptors([accessInterceptor, traceInterceptor])),
     // Errors outside Angular's own calls (RxJS subscribers, promises) reach the handler only this way.
     provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useClass: LoggingErrorHandler },
@@ -64,6 +62,8 @@ export const appConfig: ApplicationConfig = {
       const i18n = inject(TranslationService);
       effect(() => primeng.setTranslation(primengTranslation(i18n)));
     }),
+    // Per-user settings are only asked for once the user may read them.
+    { provide: USER_DATA_GATE, useFactory: userDataReady },
     // Instantiates TableDensityService at startup, so the per-view densities are loaded before
     // the first table renders instead of switching from Normal once a page injects the service.
     provideAppInitializer(() => {

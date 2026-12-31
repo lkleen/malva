@@ -32,9 +32,6 @@ export function translatePostgresError(error: unknown): unknown {
   // Unique constraint violation → DuplicateKeyError
   if (pgError.code === '23505') {
     const constraint = pgError.constraint ?? 'unknown';
-    if (constraint === 'idx_app_users_database') {
-      return new DuplicateKeyError('Database', { cause: error });
-    }
     if (constraint === 'tax_sections_pkey') {
       return new DuplicateKeyError('Tax section code', { cause: error });
     }

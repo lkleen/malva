@@ -17,8 +17,8 @@ export async function createTestDb(): Promise<Db> {
 }
 
 /**
- * Create an in-memory PGlite database with app migrations applied. Used in app-user repository
- * specs to test against a real app database instead of SQL-text mocks.
+ * Create an in-memory PGlite database with app migrations applied. Used in the specs of its
+ * repositories to test against a real app database instead of SQL-text mocks.
  */
 export async function createTestAppDb(): Promise<Db> {
   const pglite = new PGlite();

@@ -12,3 +12,4 @@ changes. Decisions still under discussion are tracked in
 | [0004](0004-read-only-bank-sync-on-camt.md)            | Read-only bank sync, rebuilt on CAMT                             | Accepted |
 | [0005](0005-dockable-desktop-layout-with-dockview.md)  | Dockable desktop layout with dockview                            | Accepted |
 | [0006](0006-version-source-tag-flow-and-image-tags.md) | Version source, tag-driven releases and image tags               | Accepted |
+| [0007](0007-roles-and-shared-database.md)              | Roles and one shared finance database                            | Accepted |

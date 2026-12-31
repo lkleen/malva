@@ -7,6 +7,9 @@ import type {
   SyncRun,
 } from '@malva/shared/contracts/bank-connections';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
+import { runWithUserContext } from '../db/database';
+import type { Db } from '../db/database';
+import { createTestDb } from '../db/test-db';
 import { FintsError } from '../fints/fints-session';
 import type { PendingChallenge } from '../fints/fints-session';
 import { seedAccount } from '../repositories/testing/seed';
@@ -16,6 +19,7 @@ import {
   CHECKING_KEY,
   DEPOT_KEY,
   MALVA_ACCOUNT,
+  OTHER_USER,
   PHOTO_TAN,
   PIN,
   PUSH_TAN,
@@ -64,22 +68,32 @@ async function expectCode(action: () => unknown, code: string): Promise<void> {
 async function waitForStep(
   harness: Harness,
   step: BankConnectionSetupState['step'],
+  user: string = USER,
 ): Promise<BankConnectionSetupState> {
   let state: BankConnectionSetupState = { step: 'connecting' };
   await vi.waitFor(async () => {
-    state = await harness.run(() => harness.setup.state(USER));
+    state = await harness.runAs(user, () => harness.setup.state(user));
     expect(state.step).toBe(step);
   });
   return state;
 }
 
 /** Start → TAN method step. */
-async function atTanMethod(harness: Harness): Promise<void> {
-  const started: BankConnectionSetupState = await harness.run(() =>
-    harness.setup.start(USER, START),
+async function atTanMethod(harness: Harness, user: string = USER): Promise<void> {
+  const started: BankConnectionSetupState = await harness.runAs(user, () =>
+    harness.setup.start(user, START),
   );
   expect(started).toEqual({ step: 'connecting' });
-  await waitForStep(harness, 'tan-method');
+  await waitForStep(harness, 'tan-method', user);
+}
+
+/** Start → TAN method → accounts step. */
+async function atAccounts(harness: Harness, user: string): Promise<void> {
+  await atTanMethod(harness, user);
+  await harness.runAs(user, () =>
+    harness.setup.chooseTanMethod(user, { tan_method: PHOTO_TAN.id, tan_medium: null }),
+  );
+  await waitForStep(harness, 'accounts', user);
 }
 
 const COMPLETE: Omit<BankConnectionSetupCompleteRequest, 'links'> = {
@@ -179,7 +193,7 @@ describe('SetupService', () => {
     // The first sync ran with the setup's PIN, from as far back as the bank allows.
     await vi.waitFor(async () => {
       const state: ConnectionSyncState = await harness.run(() =>
-        harness.sync.state({ user: USER, connectionId }),
+        harness.sync.state({ connectionId }),
       );
       expect(state.running).toBe(false);
     });
@@ -350,6 +364,81 @@ describe('SetupService', () => {
       harness.bankConnections.get(response.connection_id),
     );
     expect(stored).toMatchObject({ has_pin: false, sync_interval: 'off' });
+  });
+
+  it('keeps the setups of two users apart', async () => {
+    const harness: Harness = await createHarness(bankScript());
+    await atAccounts(harness, USER);
+
+    await expectCode(
+      () => harness.runAs(OTHER_USER, () => harness.setup.state(OTHER_USER)),
+      'no-setup',
+    );
+    await atTanMethod(harness, OTHER_USER);
+    await harness.runAs(OTHER_USER, () => harness.setup.cancel(OTHER_USER));
+    expect((await harness.run(() => harness.setup.state(USER))).step).toBe('accounts');
+  });
+
+  it.each([
+    ['the same existing account', 'existing'],
+    ['a new account for the same bank account', 'new'],
+  ] as const)('refuses %s to the second of two setups completed at once', async (_name, kind) => {
+    const harness: Harness = await createHarness(bankScript());
+    const accountId: number = await seedAccount(harness.db, { ...MALVA_ACCOUNT, iban: null });
+    await atAccounts(harness, USER);
+    await atAccounts(harness, OTHER_USER);
+    const complete = (user: string): Promise<{ connection_id: number }> =>
+      harness.runAs(user, () =>
+        harness.setup.complete(user, {
+          sync_interval: 'off',
+          store_pin: true,
+          first_sync: 'all',
+          links: [
+            {
+              key: CHECKING_KEY,
+              target:
+                kind === 'existing'
+                  ? { kind, account_id: accountId }
+                  : { kind, label: null, type: null },
+            },
+          ],
+        }),
+      );
+
+    const results = await Promise.allSettled([complete(USER), complete(OTHER_USER)]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'conflict' },
+    });
+    const connections: BankConnection[] = await harness.run(() => harness.bankConnections.list());
+    expect(connections).toHaveLength(1);
+    const accounts: AccountRow[] = await harness.run(() => harness.accounts.list());
+    expect(accounts.filter((row) => row.bank_connection_id !== null)).toHaveLength(1);
+    expect(accounts).toHaveLength(kind === 'existing' ? 1 : 2);
+    const connectionId: number = connections[0]!.id;
+    await vi.waitFor(async () => {
+      const state: ConnectionSyncState = await harness.run(() =>
+        harness.sync.state({ connectionId }),
+      );
+      expect(state.running).toBe(false);
+    });
+  });
+
+  it('refuses to complete on another database than the accounts were matched against', async () => {
+    const harness: Harness = await createHarness(bankScript());
+    await atAccounts(harness, USER);
+    const replaced: Db = await createTestDb();
+
+    await expectCode(
+      () =>
+        runWithUserContext({ user: USER, database: replaced }, () =>
+          harness.setup.complete(USER, { ...COMPLETE, links: [] }),
+        ),
+      'conflict',
+    );
+    expect(await replaced.query('SELECT id FROM bank_connections')).toEqual([]);
+    await replaced.close();
   });
 
   it('expires 15 minutes after the last step, cancelling an open challenge', async () => {

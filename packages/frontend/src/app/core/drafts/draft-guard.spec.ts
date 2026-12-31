@@ -2,7 +2,8 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
-import { type Draft, DraftGuard } from './draft-guard';
+import { MeService } from '../services/me.service';
+import { type Draft, DraftGuard, draftGuard } from './draft-guard';
 
 interface FakeDraft extends Draft {
   readonly dirty: ReturnType<typeof signal<boolean>>;
@@ -15,8 +16,13 @@ describe('DraftGuard', () => {
   let guard: DraftGuard;
   let draft: FakeDraft;
   let unregister: () => void;
+  const navigable = signal<boolean>(true);
 
   beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: MeService, useFactory: () => ({ navigable }) }],
+    });
+    navigable.set(true);
     guard = TestBed.inject(DraftGuard);
     draft = {
       subject: signal('Rent'),
@@ -46,6 +52,19 @@ describe('DraftGuard', () => {
       ?.click();
     await settle();
   }
+
+  it.each([
+    { navigable: false, asks: false },
+    { navigable: true, asks: true },
+  ])('asks on leaving a page only a user with access ($navigable)', async (user) => {
+    navigable.set(user.navigable);
+    const left: unknown = TestBed.runInInjectionContext(() =>
+      (draftGuard as () => boolean | Promise<boolean>)(),
+    );
+    await settle();
+    expect(dialog() !== null).toBe(user.asks);
+    if (!user.asks) expect(left).toBe(true);
+  });
 
   it('lets go without a question when nothing is open', async () => {
     draft.dirty.set(false);

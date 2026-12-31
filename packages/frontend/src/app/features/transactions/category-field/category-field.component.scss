@@ -45,6 +45,14 @@
     cursor: default;
   }
 
+  &--readonly:disabled {
+    opacity: 1;
+
+    .category-field__chevron {
+      display: none;
+    }
+  }
+
   @media (pointer: coarse) {
     min-block-size: 2.75rem;
   }

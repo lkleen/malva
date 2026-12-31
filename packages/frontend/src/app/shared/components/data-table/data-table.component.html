@@ -93,23 +93,25 @@
           }
         }
       </tr>
-      <tr>
-        @if (multiSelectionEnabled()) {
-          <th class="data-table__select-cell data-table__filter-cell"></th>
-        }
-        @for (column of visibleColumns(); track column.colId) {
-          <th class="data-table__filter-cell">
-            @if (column.filter !== false) {
-              <input
-                class="data-table__tree-filter"
-                type="text"
-                [attr.aria-label]="i18n.t(column.headerKey)"
-                (input)="onTreeColumnFilter($event, column)"
-              />
-            }
-          </th>
-        }
-      </tr>
+      @if (columnFiltersShown()) {
+        <tr>
+          @if (multiSelectionEnabled()) {
+            <th class="data-table__select-cell data-table__filter-cell"></th>
+          }
+          @for (column of visibleColumns(); track column.colId) {
+            <th class="data-table__filter-cell">
+              @if (column.filter !== false) {
+                <input
+                  class="data-table__tree-filter"
+                  type="text"
+                  [attr.aria-label]="i18n.t(column.headerKey)"
+                  (input)="onTreeColumnFilter($event, column)"
+                />
+              }
+            </th>
+          }
+        </tr>
+      }
     </ng-template>
     <ng-template #body let-serialized>
       <tr
@@ -249,24 +251,26 @@
           }
         }
       </tr>
-      <tr>
-        @if (multiSelectionEnabled()) {
-          <th class="data-table__select-cell data-table__filter-cell"></th>
-        }
-        @for (column of visibleColumns(); track column.colId) {
-          <th class="data-table__filter-cell">
-            @if (column.filter !== false) {
-              <p-columnFilter
-                [type]="filterType(column)"
-                [field]="column.colId"
-                [matchMode]="filterType(column) === 'text' ? 'contains' : undefined"
-                display="row"
-                filterOn="input"
-              />
-            }
-          </th>
-        }
-      </tr>
+      @if (columnFiltersShown()) {
+        <tr>
+          @if (multiSelectionEnabled()) {
+            <th class="data-table__select-cell data-table__filter-cell"></th>
+          }
+          @for (column of visibleColumns(); track column.colId) {
+            <th class="data-table__filter-cell">
+              @if (column.filter !== false) {
+                <p-columnFilter
+                  [type]="filterType(column)"
+                  [field]="column.colId"
+                  [matchMode]="filterType(column) === 'text' ? 'contains' : undefined"
+                  display="row"
+                  filterOn="input"
+                />
+              }
+            </th>
+          }
+        </tr>
+      }
     </ng-template>
     <ng-template #body let-row let-rowIndex="rowIndex">
       <tr

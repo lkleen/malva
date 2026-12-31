@@ -65,8 +65,10 @@ function serve(deps: BankConnectionsRouterDeps): Promise<void> {
   return new Promise<void>((resolve: () => void): void => {
     const app: Express = express();
     app.use(express.json());
-    // Like the user-db middleware: every request runs in the user's context.
-    app.use((_req: Request, _res: Response, next: NextFunction): void => {
+    // Like the finance-db middleware: every request runs in the user's context.
+    app.use((_req: Request, res: Response, next: NextFunction): void => {
+      // Stands in for the access middleware; the roles are tested in `app.spec.ts`.
+      res.locals['access'] = { role: 'owner', accessRequested: false };
       runWithUserContext({ user: USER, database: harness.db }, next);
     });
     app.use('/bank-connections', createBankConnectionsRouter(deps));

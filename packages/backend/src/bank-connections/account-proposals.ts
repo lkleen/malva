@@ -53,6 +53,19 @@ function normalizeNumber(accountNumber: string): string {
   return accountNumber.replace(/\s/g, '').replace(/^0+/, '');
 }
 
+/**
+ * Whether `row` stands for the bank's `account`: the same IBAN, or for an account without one, a link
+ * to the same bank account number.
+ */
+export function isSameBankAccount(account: FintsBankAccount, row: AccountRow): boolean {
+  if (account.iban !== null) {
+    return row.iban !== null && normalizeIban(row.iban) === normalizeIban(account.iban);
+  }
+  return (
+    row.bank_account_number === account.accountNumber && row.bank_subaccount === account.subaccount
+  );
+}
+
 export interface MatchParams {
   readonly accounts: readonly FintsBankAccount[];
   /** Malva's accounts (`AccountRepository.list`). */

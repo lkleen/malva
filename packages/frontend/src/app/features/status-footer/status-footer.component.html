@@ -24,7 +24,7 @@
       @if (me.isDemo()) {
         <span class="status-footer__demo" role="status">{{ i18n.t('demo.badge') }}</span>
       } @else if (bank(); as status) {
-        @if (status.kind === 'tan' && status.bank !== null) {
+        @if (status.kind === 'tan' && status.bank !== null && me.canEdit()) {
           <button
             type="button"
             class="status-footer__bank status-footer__bank--urgent"

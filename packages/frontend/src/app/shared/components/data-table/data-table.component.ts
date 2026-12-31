@@ -454,6 +454,11 @@ export class DataTableComponent<Row extends object> {
     () => this.columns().filter(isVisibleColumn),
   );
 
+  /** Without a filterable column the filter row would be an empty strip. */
+  protected readonly columnFiltersShown = computed<boolean>(() =>
+    this.visibleColumns().some((column): boolean => column.filter !== false),
+  );
+
   protected readonly reorderEnabled = computed<boolean>(
     () => this.options().columnReorder ?? DEFAULT_TABLE_OPTIONS.columnReorder,
   );

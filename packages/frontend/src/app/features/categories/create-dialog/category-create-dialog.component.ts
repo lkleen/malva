@@ -2,6 +2,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import type { CategoryEditableFields, CategoryRow } from '@malva/shared/contracts/categories';
 import { TaxDataService } from '../../../core/services/tax-data.service';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import type { CategoryFormState } from '../category-form/category-form-state';
@@ -30,6 +31,7 @@ export class CategoryCreateDialogComponent {
   private readonly dialogRef: DialogRef<CategoryRow, CategoryCreateDialogComponent> =
     inject<DialogRef<CategoryRow, CategoryCreateDialogComponent>>(DialogRef);
 
+  protected readonly canEdit = inject(MeService).canEdit;
   protected readonly titleId: string = CATEGORY_CREATE_TITLE_ID;
   protected readonly state: CategoryFormState = inject(CategoryForms).create(
     inject<CategoryEditableFields>(DIALOG_DATA),

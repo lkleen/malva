@@ -50,14 +50,16 @@
                   }}</span>
                 }
                 <div class="account-group__actions">
-                  <button
-                    type="button"
-                    class="toolbar-control"
-                    [disabled]="isSyncing(connection)"
-                    (click)="syncs.syncNow(connection)"
-                  >
-                    {{ i18n.t('accounts.connections.syncNow') }}
-                  </button>
+                  @if (canEdit()) {
+                    <button
+                      type="button"
+                      class="toolbar-control"
+                      [disabled]="isSyncing(connection)"
+                      (click)="syncs.syncNow(connection)"
+                    >
+                      {{ i18n.t('accounts.connections.syncNow') }}
+                    </button>
+                  }
                   <button
                     type="button"
                     class="toolbar-control"
@@ -102,14 +104,16 @@
                     <span>{{ i18n.t('accounts.connections.paused.explanation') }}</span>
                   </div>
                   @if (reason === 'pin-rejected') {
-                    <button
-                      type="button"
-                      class="toolbar-control"
-                      (click)="editor.open(connection.id, 'pin')"
-                    >
-                      {{ i18n.t('accounts.connections.paused.changePin') }}
-                    </button>
-                  } @else {
+                    @if (isOwner()) {
+                      <button
+                        type="button"
+                        class="toolbar-control"
+                        (click)="editor.open(connection.id, 'pin')"
+                      >
+                        {{ i18n.t('accounts.connections.paused.changePin') }}
+                      </button>
+                    }
+                  } @else if (canEdit()) {
                     <button
                       type="button"
                       class="toolbar-control"

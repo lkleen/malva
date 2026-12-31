@@ -38,7 +38,7 @@
           i18n.t(connection().has_pin ? 'bankConnections.pin.stored' : 'bankConnections.pin.none')
         }}
       </p>
-      @if (!editingPin()) {
+      @if (isOwner() && !editingPin()) {
         <button
           type="button"
           class="app-dialog__button"
@@ -63,7 +63,7 @@
         }
       }
     </div>
-    @if (editingPin()) {
+    @if (isOwner() && editingPin()) {
       <form class="connection-settings__pin" (submit)="savePin($event)">
         <div class="app-form__field">
           <label class="app-dialog__label" for="connection-settings-pin">{{
@@ -105,91 +105,106 @@
     <h3 class="connection-settings__title" id="connection-settings-sync">
       {{ i18n.t('bankConnections.settings.sync') }}
     </h3>
-    <div class="app-form__field">
-      <label class="app-dialog__label" for="connection-settings-method">{{
-        i18n.t('bankConnections.tanMethod.label')
-      }}</label>
-      @if (tanMethods(); as methods) {
-        <select
-          id="connection-settings-method"
-          class="app-dialog__select"
-          (change)="chooseMethod($event)"
-        >
-          @for (method of methods; track method.id) {
-            <option
-              [value]="method.id"
-              [disabled]="!method.supported"
-              [selected]="editor.settings()?.tan_method === method.id"
-            >
-              {{ methodLabel(method) }}
-            </option>
+    @if (isOwner()) {
+      <div class="app-form__field">
+        <label class="app-dialog__label" for="connection-settings-method">{{
+          i18n.t('bankConnections.tanMethod.label')
+        }}</label>
+        @if (tanMethods(); as methods) {
+          <select
+            id="connection-settings-method"
+            class="app-dialog__select"
+            (change)="chooseMethod($event)"
+          >
+            @for (method of methods; track method.id) {
+              <option
+                [value]="method.id"
+                [disabled]="!method.supported"
+                [selected]="editor.settings()?.tan_method === method.id"
+              >
+                {{ methodLabel(method) }}
+              </option>
+            }
+          </select>
+          @if (selectedMethod(); as method) {
+            @if (method.media_required) {
+              <label class="app-dialog__label" for="connection-settings-medium">{{
+                i18n.t('bankConnections.tanMethod.medium')
+              }}</label>
+              <select
+                id="connection-settings-medium"
+                class="app-dialog__select"
+                (change)="editor.editSettings({ tan_medium: valueOf($event) })"
+              >
+                @for (medium of method.media; track medium) {
+                  <option [value]="medium" [selected]="editor.settings()?.tan_medium === medium">
+                    {{ medium }}
+                  </option>
+                }
+              </select>
+            }
           }
-        </select>
-        @if (selectedMethod(); as method) {
-          @if (method.media_required) {
-            <label class="app-dialog__label" for="connection-settings-medium">{{
-              i18n.t('bankConnections.tanMethod.medium')
-            }}</label>
-            <select
-              id="connection-settings-medium"
-              class="app-dialog__select"
-              (change)="editor.editSettings({ tan_medium: valueOf($event) })"
-            >
-              @for (medium of method.media; track medium) {
-                <option [value]="medium" [selected]="editor.settings()?.tan_medium === medium">
-                  {{ medium }}
-                </option>
-              }
-            </select>
-          }
-        }
-      } @else {
-        <p class="app-dialog__hint" id="connection-settings-method">{{ methodName() }}</p>
-      }
-    </div>
-    <fieldset class="connection-settings__fieldset">
-      <legend class="app-dialog__label">{{ i18n.t('bankConnections.interval.legend') }}</legend>
-      <div class="connection-settings__intervals">
-        @for (choice of intervals; track choice) {
-          <label class="app-form__choice">
-            <input
-              type="radio"
-              name="connection-settings-interval"
-              [checked]="editor.settings()?.sync_interval === choice"
-              [disabled]="choice !== 'off' && !connection().has_pin"
-              (change)="editor.editSettings({ sync_interval: choice })"
-            />
-            <span>{{ i18n.t(intervalLabelKeys[choice]) }}</span>
-          </label>
+        } @else {
+          <p class="app-dialog__hint" id="connection-settings-method">{{ methodName() }}</p>
         }
       </div>
-      @if (!connection().has_pin) {
-        <p class="app-dialog__hint">{{ i18n.t('bankConnections.settings.intervalNeedsPin') }}</p>
+      <fieldset class="connection-settings__fieldset">
+        <legend class="app-dialog__label">{{ i18n.t('bankConnections.interval.legend') }}</legend>
+        <div class="connection-settings__intervals">
+          @for (choice of intervals; track choice) {
+            <label class="app-form__choice">
+              <input
+                type="radio"
+                name="connection-settings-interval"
+                [checked]="editor.settings()?.sync_interval === choice"
+                [disabled]="choice !== 'off' && !connection().has_pin"
+                (change)="editor.editSettings({ sync_interval: choice })"
+              />
+              <span>{{ i18n.t(intervalLabelKeys[choice]) }}</span>
+            </label>
+          }
+        </div>
+        @if (!connection().has_pin) {
+          <p class="app-dialog__hint">{{ i18n.t('bankConnections.settings.intervalNeedsPin') }}</p>
+        }
+      </fieldset>
+      @if (editor.settingsFailure() ?? methodsFailure(); as problem) {
+        <p class="app-form__notice app-form__notice--danger" role="alert">
+          {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+        </p>
+      } @else if (editor.settingsSaved()) {
+        <p class="app-form__notice app-form__notice--ok" role="status">
+          {{ i18n.t('bankConnections.settings.saved') }}
+        </p>
       }
-    </fieldset>
-    @if (editor.settingsFailure() ?? methodsFailure(); as problem) {
-      <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+      <div class="connection-settings__actions">
+        <button
+          type="button"
+          class="app-dialog__button app-dialog__button--primary"
+          [disabled]="!editor.canSaveSettings()"
+          (click)="editor.saveSettings()"
+        >
+          {{
+            i18n.t(
+              editor.saving() ? 'bankConnections.settings.saving' : 'bankConnections.settings.save'
+            )
+          }}
+        </button>
+      </div>
+    } @else {
+      <p class="connection-settings__line">
+        {{ i18n.t('bankConnections.tanMethod.label') }}: {{ methodName() }}
       </p>
-    } @else if (editor.settingsSaved()) {
-      <p class="app-form__notice app-form__notice--ok" role="status">
-        {{ i18n.t('bankConnections.settings.saved') }}
+      @if (connection().tan_medium; as medium) {
+        <p class="connection-settings__line">
+          {{ i18n.t('bankConnections.tanMethod.medium') }}: {{ medium }}
+        </p>
+      }
+      <p class="connection-settings__line">
+        {{ i18n.t('bankConnections.interval.legend') }}:
+        {{ i18n.t(intervalLabelKeys[connection().sync_interval]) }}
       </p>
     }
-    <div class="connection-settings__actions">
-      <button
-        type="button"
-        class="app-dialog__button app-dialog__button--primary"
-        [disabled]="!editor.canSaveSettings()"
-        (click)="editor.saveSettings()"
-      >
-        {{
-          i18n.t(
-            editor.saving() ? 'bankConnections.settings.saving' : 'bankConnections.settings.save'
-          )
-        }}
-      </button>
-    </div>
   </section>
 
   <section class="connection-settings__section" aria-labelledby="connection-settings-accounts">
@@ -197,7 +212,7 @@
       <h3 class="connection-settings__title" id="connection-settings-accounts">
         {{ i18n.t('bankConnections.settings.accounts') }}
       </h3>
-      @if (editor.proposals() === null) {
+      @if (isOwner() && editor.proposals() === null) {
         <button
           type="button"
           class="app-dialog__button"
@@ -208,7 +223,7 @@
         </button>
       }
     </div>
-    @if (editor.proposals(); as list) {
+    @if (isOwner() && editor.proposals(); as list) {
       <app-account-links
         [proposals]="list"
         [accounts]="linkable()"
@@ -298,51 +313,53 @@
     }
   </section>
 
-  <section class="connection-settings__section" aria-labelledby="connection-settings-remove">
-    <h3
-      class="connection-settings__title"
-      id="connection-settings-remove"
-      tabindex="-1"
-      #removeHeading
-    >
-      {{ i18n.t('bankConnections.remove.title') }}
-    </h3>
-    <p class="app-dialog__hint">{{ i18n.t('bankConnections.remove.explanation') }}</p>
-    @if (removeFailure(); as problem) {
-      <p class="app-form__notice app-form__notice--danger" role="alert">
-        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
-      </p>
-    }
-    <div class="connection-settings__actions">
-      @if (confirmingRemove()) {
-        <p class="connection-settings__confirm" role="status">
-          {{ i18n.t('bankConnections.remove.confirm', { bank: connection().bank_name }) }}
+  @if (isOwner()) {
+    <section class="connection-settings__section" aria-labelledby="connection-settings-remove">
+      <h3
+        class="connection-settings__title"
+        id="connection-settings-remove"
+        tabindex="-1"
+        #removeHeading
+      >
+        {{ i18n.t('bankConnections.remove.title') }}
+      </h3>
+      <p class="app-dialog__hint">{{ i18n.t('bankConnections.remove.explanation') }}</p>
+      @if (removeFailure(); as problem) {
+        <p class="app-form__notice app-form__notice--danger" role="alert">
+          {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
         </p>
-        <button
-          type="button"
-          class="app-dialog__button"
-          [disabled]="removing()"
-          (click)="cancelRemove()"
-        >
-          {{ i18n.t('bankConnections.cancel') }}
-        </button>
-        <button
-          type="button"
-          class="app-dialog__button connection-settings__remove"
-          [disabled]="removing()"
-          (click)="remove()"
-        >
-          {{ i18n.t('bankConnections.remove.confirmButton') }}
-        </button>
-      } @else {
-        <button
-          type="button"
-          class="app-dialog__button connection-settings__remove"
-          (click)="askRemove()"
-        >
-          {{ i18n.t('bankConnections.remove.button') }}
-        </button>
       }
-    </div>
-  </section>
+      <div class="connection-settings__actions">
+        @if (confirmingRemove()) {
+          <p class="connection-settings__confirm" role="status">
+            {{ i18n.t('bankConnections.remove.confirm', { bank: connection().bank_name }) }}
+          </p>
+          <button
+            type="button"
+            class="app-dialog__button"
+            [disabled]="removing()"
+            (click)="cancelRemove()"
+          >
+            {{ i18n.t('bankConnections.cancel') }}
+          </button>
+          <button
+            type="button"
+            class="app-dialog__button connection-settings__remove"
+            [disabled]="removing()"
+            (click)="remove()"
+          >
+            {{ i18n.t('bankConnections.remove.confirmButton') }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="app-dialog__button connection-settings__remove"
+            (click)="askRemove()"
+          >
+            {{ i18n.t('bankConnections.remove.button') }}
+          </button>
+        }
+      </div>
+    </section>
+  }
 </div>

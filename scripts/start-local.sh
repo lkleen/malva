@@ -117,6 +117,17 @@ ensure_log_level() {
   echo "Added LOG_LEVEL=debug to $file (the backend requires it now)."
 }
 
+# ALLOWED_USERS was replaced by INITIAL_OWNER: add the owner line and drop the old list (idempotent).
+ensure_initial_owner() {
+  local file="$1"
+  if grep -q '^INITIAL_OWNER=' "$file"; then
+    return 0
+  fi
+  sed_inplace '/^ALLOWED_USERS=/d' "$file"
+  printf '\nINITIAL_OWNER=local-dev@example.com\n' >> "$file"
+  echo "Set INITIAL_OWNER=local-dev@example.com in $file (replaces ALLOWED_USERS)."
+}
+
 # First run: generate a local-only env file from the example, with real random secrets instead
 # of placeholders. This is dev convenience only — it does not weaken the auth contract, which
 # the backend enforces unconditionally regardless of where the values come from (see
@@ -134,7 +145,7 @@ if [ ! -f "$ENV_FILE" ]; then
   sed_inplace "s/^CREDENTIALS_KEY=.*/CREDENTIALS_KEY=$CREDENTIALS_KEY/" "$ENV_FILE"
   sed_inplace "s/^LOG_LEVEL=.*/LOG_LEVEL=debug/" "$ENV_FILE"
   # Match the fixed dev identity that packages/frontend/proxy.config.mjs injects.
-  sed_inplace "s/^ALLOWED_USERS=.*/ALLOWED_USERS=local-dev@example.com/" "$ENV_FILE"
+  sed_inplace "s/^INITIAL_OWNER=.*/INITIAL_OWNER=local-dev@example.com/" "$ENV_FILE"
 
   echo "Generated $ENV_FILE with fresh random secrets."
   echo "The PostgreSQL database will be created empty — Malva creates its tables on first use."
@@ -144,6 +155,7 @@ fi
 # Migrate existing MariaDB env files to Postgres (once, idempotently)
 migrate_env_file "$ENV_FILE"
 ensure_log_level "$ENV_FILE"
+ensure_initial_owner "$ENV_FILE"
 
 export $(grep -v '^#' "$ENV_FILE" | xargs)
 

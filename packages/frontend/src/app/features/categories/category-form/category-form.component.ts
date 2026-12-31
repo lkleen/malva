@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import { FinanceStore } from '../../../core/finance/finance.store';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TaxDescriptionComponent } from '../../../core/tax/tax-description/tax-description.component';
 import { TAX_EXCLUDED_CODE } from '../../../core/tax/tax-sections';
@@ -24,7 +25,7 @@ import {
 /** The name's field, for whoever opens the form. */
 export const CATEGORY_NAME_ID = 'category-edit-name';
 
-/** The fields of a category. Saving is up to whoever shows them. */
+/** The fields of a category, read-only for a viewer. Saving is up to whoever shows them. */
 @Component({
   selector: 'app-category-form',
   templateUrl: './category-form.component.html',
@@ -35,6 +36,7 @@ export const CATEGORY_NAME_ID = 'category-edit-name';
 export class CategoryFormComponent {
   protected readonly i18n = inject(TranslationService);
   private readonly finance = inject(FinanceStore);
+  protected readonly canEdit = inject(MeService).canEdit;
   private readonly nameField = viewChild.required<ElementRef<HTMLInputElement>>('nameField');
   private readonly colorField = viewChild.required<ElementRef<HTMLInputElement>>('colorField');
 

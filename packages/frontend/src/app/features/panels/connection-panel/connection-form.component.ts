@@ -9,9 +9,11 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -29,6 +31,7 @@ import { SelectionStore } from '../../../core/finance/selection.store';
 import type { TranslationKey } from '../../../core/models/translation.model';
 import { ApiService } from '../../../core/services/api.service';
 import { LocaleService } from '../../../core/services/locale.service';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
@@ -58,6 +61,7 @@ type PinMessage = 'bankConnections.pin.saved' | 'bankConnections.pin.forgotten';
  * the automatic sync (saved together), the linked accounts (edited with the wizard's account list),
  * the recent syncs and removing it. Every part saves on its own. What can be lost by leaving is kept
  * in the {@link ConnectionEditor}; the PIN lives only in its field here and is cleared once sent.
+ * Only an owner can change anything; everyone else sees the values.
  */
 @Component({
   selector: 'app-connection-form',
@@ -77,6 +81,7 @@ export class ConnectionFormComponent implements OnInit {
   private readonly selection = inject(SelectionStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  protected readonly isOwner = inject(MeService).isOwner;
   private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   private readonly pinField = viewChild<ElementRef<HTMLInputElement>>('pinField');
   private readonly removeHeading = viewChild.required<ElementRef<HTMLElement>>('removeHeading');
@@ -139,6 +144,14 @@ export class ConnectionFormComponent implements OnInit {
   protected readonly removeFailure = signal<BankConnectionFailure | null>(null);
 
   constructor() {
+    // A typed PIN or an open confirmation must not survive the loss of the role.
+    effect((): void => {
+      if (this.isOwner()) return;
+      untracked((): void => {
+        this.cancelPinEdit();
+        this.cancelRemove();
+      });
+    });
     afterRenderEffect((): void => {
       const part: ConnectionPart | null = this.editor.focusRequest();
       if (part === null) return;
@@ -156,13 +169,8 @@ export class ConnectionFormComponent implements OnInit {
 
   ngOnInit(): void {
     const id: number = this.connection().id;
-    this.api
-      .getBankConnectionTanMethods(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (methods: TanMethodOption[]): void => this.tanMethods.set(methods),
-        error: (cause: unknown): void => this.methodsFailure.set(bankConnectionFailureOf(cause)),
-      });
+    // The methods are only needed to choose one, which only an owner may.
+    if (this.isOwner()) this.loadTanMethods(id);
     this.loadRuns();
     this.service.runEnded
       .pipe(
@@ -170,6 +178,16 @@ export class ConnectionFormComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe((): void => this.loadRuns());
+  }
+
+  private loadTanMethods(id: number): void {
+    this.api
+      .getBankConnectionTanMethods(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (methods: TanMethodOption[]): void => this.tanMethods.set(methods),
+        error: (cause: unknown): void => this.methodsFailure.set(bankConnectionFailureOf(cause)),
+      });
   }
 
   protected valueOf(event: Event): string {

@@ -23,10 +23,10 @@ describe('PostgresSettingRepository', () => {
     });
 
     it('returns the parsed JSONB value for an existing key', async () => {
-      await db.execute(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())`, [
-        'theme',
-        JSON.stringify('dark'),
-      ]);
+      await db.execute(
+        `INSERT INTO settings (username, key, value, updated_at) VALUES ('test', $1, $2, now())`,
+        ['theme', JSON.stringify('dark')],
+      );
 
       const value = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('theme'),
@@ -37,10 +37,10 @@ describe('PostgresSettingRepository', () => {
 
     it('returns complex JSON objects', async () => {
       const data = { nested: { count: 42, items: ['a', 'b'] }, active: true };
-      await db.execute(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())`, [
-        'config',
-        JSON.stringify(data),
-      ]);
+      await db.execute(
+        `INSERT INTO settings (username, key, value, updated_at) VALUES ('test', $1, $2, now())`,
+        ['config', JSON.stringify(data)],
+      );
 
       const value = await runWithUserContext({ user: 'test', database: db }, () =>
         repo.get('config'),
@@ -121,10 +121,10 @@ describe('PostgresSettingRepository', () => {
 
   describe('delete', () => {
     it('removes an existing setting', async () => {
-      await db.execute(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2, now())`, [
-        'temp',
-        JSON.stringify('value'),
-      ]);
+      await db.execute(
+        `INSERT INTO settings (username, key, value, updated_at) VALUES ('test', $1, $2, now())`,
+        ['temp', JSON.stringify('value')],
+      );
 
       await runWithUserContext({ user: 'test', database: db }, () => repo.delete('temp'));
 
@@ -139,6 +139,31 @@ describe('PostgresSettingRepository', () => {
       await runWithUserContext({ user: 'test', database: db }, () => repo.delete('nonexistent'));
 
       // No error
+    });
+  });
+
+  describe('per user', () => {
+    function as<T>(user: string, fn: () => Promise<T>): Promise<T> {
+      return runWithUserContext({ user, database: db }, fn);
+    }
+
+    it('keeps the same key apart for each user', async () => {
+      await as('alice', () => repo.put({ key: 'lang', value: 'en' }));
+      await as('bob', () => repo.put({ key: 'lang', value: 'de' }));
+
+      expect(await as('alice', () => repo.get('lang'))).toBe('en');
+      expect(await as('bob', () => repo.get('lang'))).toBe('de');
+      expect(await as('carol', () => repo.get('lang'))).toBeUndefined();
+    });
+
+    it("deletes only the current user's value", async () => {
+      await as('alice', () => repo.put({ key: 'lang', value: 'en' }));
+      await as('bob', () => repo.put({ key: 'lang', value: 'de' }));
+
+      await as('alice', () => repo.delete('lang'));
+
+      expect(await as('alice', () => repo.get('lang'))).toBeUndefined();
+      expect(await as('bob', () => repo.get('lang'))).toBe('de');
     });
   });
 });

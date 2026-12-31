@@ -5,6 +5,7 @@ import type { CategoryRow } from '@malva/shared/contracts/categories';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { LocaleService } from '../../../core/services/locale.service';
+import { MeService } from '../../../core/services/me.service';
 import { TableDensityService } from '../../../core/services/table-density.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { TaxCodeComponent } from '../../../core/tax/tax-code/tax-code.component';
@@ -60,6 +61,7 @@ export class CategoriesTableComponent {
   protected readonly editor = inject(CategoryEditor);
   private readonly locale = inject(LocaleService).locale;
   protected readonly densities = inject(TableDensityService);
+  private readonly me = inject(MeService);
 
   // Lookups and translations are lambdas evaluated live (they read signals when the table calls
   // them), so the array itself is built once.
@@ -148,10 +150,10 @@ export class CategoriesTableComponent {
     scrollHeight: 'flex',
     emptyKey: 'categories.empty',
     rowActivation: true,
-    // Edit only: the page has no transaction to prefill a new category from.
+    // Edit (View for a viewer) only: the page has no transaction to prefill a new category from.
     getContextMenuItems: ({ row }): readonly DataTableMenuItem[] => [
       {
-        nameKey: 'categories.menuEdit',
+        nameKey: this.me.canEdit() ? 'categories.menuEdit' : 'table.menuView',
         action: (): void => void this.editor.open(row.id),
       },
     ],

@@ -1,18 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AppUser } from '@malva/shared/contracts/user';
 import { createTestAppDb } from '../db/test-db';
 import type { Db } from '../db/database';
 import { PostgresAppUserRepository } from './app-user';
-import { DuplicateKeyError } from './repository-errors';
+import { LastOwnerError, UnknownUserError } from './repository-errors';
 
+// PGlite has a single connection, so two owners changing each other at once can't be tested here.
 describe('PostgresAppUserRepository', () => {
   let appDb: Db;
   let repo: PostgresAppUserRepository;
-
-  const secret = {
-    ciphertext: Buffer.from('ciphertext'),
-    iv: Buffer.from('iv12345678901234'),
-    tag: Buffer.from('tag1234567890123'),
-  };
 
   beforeEach(async () => {
     appDb = await createTestAppDb();
@@ -23,302 +19,145 @@ describe('PostgresAppUserRepository', () => {
     await appDb.close();
   });
 
-  describe('getDatabase', () => {
-    it('returns null when the user has no database configured', async () => {
-      const record = await repo.getDatabase('alice');
+  async function addOwner(username: string): Promise<void> {
+    await appDb.execute(`INSERT INTO app_users (username, role) VALUES ($1, 'owner')`, [username]);
+  }
 
-      expect(record).toBeNull();
+  describe('find', () => {
+    it('returns null for an unknown user', async () => {
+      expect(await repo.find('alice')).toBeNull();
     });
 
-    it('returns the user database settings with encrypted password', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        [
-          'alice',
-          'hibiscus-db',
-          3306,
-          'alice_db',
-          'alice',
-          secret.ciphertext,
-          secret.iv,
-          secret.tag,
-          5,
-        ],
-      );
+    it('returns a user who never asked without a request time', async () => {
+      await addOwner('alice');
 
-      const record = await repo.getDatabase('alice');
-
-      expect(record).toEqual({
-        settings: {
-          host: 'hibiscus-db',
-          port: 3306,
-          name: 'alice_db',
-          user: 'alice',
-        },
-        password: {
-          // PGlite returns Uint8Array instead of Buffer
-          ciphertext: expect.any(Uint8Array),
-          iv: expect.any(Uint8Array),
-          tag: expect.any(Uint8Array),
-        },
-        version: 5,
+      expect(await repo.find('alice')).toEqual({
+        username: 'alice',
+        role: 'owner',
+        requestedAt: null,
       });
-      // Verify the binary data matches
-      expect(Buffer.from(record!.password.ciphertext)).toEqual(secret.ciphertext);
-      expect(Buffer.from(record!.password.iv)).toEqual(secret.iv);
-      expect(Buffer.from(record!.password.tag)).toEqual(secret.tag);
     });
   });
 
-  describe('isDatabaseUsedByOther', () => {
-    it('returns false when no other user has the same database', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
+  describe('list', () => {
+    it('returns open requests first, each group by username', async () => {
+      await addOwner('alice');
+      await addOwner('bob');
+      await repo.requestAccess('zoe');
+      await repo.requestAccess('carol');
 
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
-        host: 'host-b',
-        port: 5432,
-        name: 'db-b',
-        user: 'bob',
-      });
+      const users: AppUser[] = await repo.list();
 
-      expect(isUsed).toBe(false);
-    });
-
-    it('returns true when another user has the same database', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        [
-          'alice',
-          'shared-host',
-          5432,
-          'shared-db',
-          'alice',
-          secret.ciphertext,
-          secret.iv,
-          secret.tag,
-          0,
-        ],
-      );
-
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
-        host: 'shared-host',
-        port: 5432,
-        name: 'shared-db',
-        user: 'bob',
-      });
-
-      expect(isUsed).toBe(true);
-    });
-
-    it('compares host case-insensitively', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'Hibiscus-DB', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
-
-      const isUsed = await repo.isDatabaseUsedByOther('bob', {
-        host: 'hibiscus-db',
-        port: 5432,
-        name: 'db',
-        user: 'bob',
-      });
-
-      expect(isUsed).toBe(true);
-    });
-
-    it('returns false when the same user has the database', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
-
-      const isUsed = await repo.isDatabaseUsedByOther('alice', {
-        host: 'host',
-        port: 5432,
-        name: 'db',
-        user: 'alice',
-      });
-
-      expect(isUsed).toBe(false);
+      expect(users.map((user: AppUser): string => user.username)).toEqual([
+        'carol',
+        'zoe',
+        'alice',
+        'bob',
+      ]);
     });
   });
 
-  describe('saveDatabase', () => {
-    it('creates a new user database row with version 0', async () => {
-      await repo.saveDatabase({
-        username: 'alice',
-        settings: {
-          host: 'localhost',
-          port: 5432,
-          name: 'alice_db',
-          user: 'alice',
-        },
-        password: secret,
-      });
+  describe('requestAccess', () => {
+    it('records an open request with its time, once', async () => {
+      await repo.requestAccess('carol');
+      const first: AppUser | null = await repo.find('carol');
 
-      const rows = await appDb.query<{ username: string; db_host: string; db_version: number }>(
-        'SELECT username, db_host, db_version FROM app_users WHERE username = $1',
-        ['alice'],
-      );
+      await repo.requestAccess('carol');
 
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toEqual({
-        username: 'alice',
-        db_host: 'localhost',
-        db_version: 0,
-      });
+      expect(first).toEqual({ username: 'carol', role: null, requestedAt: expect.any(String) });
+      expect(await repo.find('carol')).toEqual(first);
     });
 
-    it('updates an existing user database row and increments version', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'old-host', 5432, 'old-db', 'alice', secret.ciphertext, secret.iv, secret.tag, 3],
-      );
+    it('never changes a user with a role', async () => {
+      await addOwner('alice');
 
-      await repo.saveDatabase({
+      await repo.requestAccess('alice');
+
+      expect(await repo.find('alice')).toEqual({
         username: 'alice',
-        settings: {
-          host: 'new-host',
-          port: 5433,
-          name: 'new-db',
-          user: 'alice',
-        },
-        password: secret,
+        role: 'owner',
+        requestedAt: null,
       });
-
-      const rows = await appDb.query<{ db_host: string; db_port: number; db_version: number }>(
-        'SELECT db_host, db_port, db_version FROM app_users WHERE username = $1',
-        ['alice'],
-      );
-
-      expect(rows[0]).toEqual({
-        db_host: 'new-host',
-        db_port: 5433,
-        db_version: 4,
-      });
-    });
-
-    it('stores the encrypted password fields', async () => {
-      await repo.saveDatabase({
-        username: 'alice',
-        settings: {
-          host: 'localhost',
-          port: 5432,
-          name: 'alice_db',
-          user: 'alice',
-        },
-        password: secret,
-      });
-
-      const rows = await appDb.query<{
-        db_password_ciphertext: Uint8Array;
-        db_password_iv: Uint8Array;
-        db_password_tag: Uint8Array;
-      }>(
-        'SELECT db_password_ciphertext, db_password_iv, db_password_tag FROM app_users WHERE username = $1',
-        ['alice'],
-      );
-
-      // PGlite returns Uint8Array; verify content matches
-      expect(Buffer.from(rows[0]!.db_password_ciphertext)).toEqual(secret.ciphertext);
-      expect(Buffer.from(rows[0]!.db_password_iv)).toEqual(secret.iv);
-      expect(Buffer.from(rows[0]!.db_password_tag)).toEqual(secret.tag);
-    });
-
-    it('throws DuplicateKeyError when another user has the same database', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        [
-          'alice',
-          'shared-host',
-          5432,
-          'shared-db',
-          'alice',
-          secret.ciphertext,
-          secret.iv,
-          secret.tag,
-          0,
-        ],
-      );
-
-      const promise = repo.saveDatabase({
-        username: 'bob',
-        settings: {
-          host: 'shared-host',
-          port: 5432,
-          name: 'shared-db',
-          user: 'bob',
-        },
-        password: secret,
-      });
-
-      await expect(promise).rejects.toThrow(DuplicateKeyError);
-    });
-
-    it('enforces case-insensitive uniqueness on host via the unique index', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'Shared-Host', 5432, 'db', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
-
-      const promise = repo.saveDatabase({
-        username: 'bob',
-        settings: {
-          host: 'shared-host',
-          port: 5432,
-          name: 'db',
-          user: 'bob',
-        },
-        password: secret,
-      });
-
-      await expect(promise).rejects.toThrow(DuplicateKeyError);
     });
   });
 
-  describe('listUsersWithDatabase', () => {
-    it('returns every user with a database set up, ordered by username', async () => {
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['charlie', 'host-c', 5432, 'db-c', 'charlie', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
-      await appDb.execute(
-        `INSERT INTO app_users (username, db_host, db_port, db_name, db_user,
-           db_password_ciphertext, db_password_iv, db_password_tag, db_version, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
-        ['alice', 'host-a', 5432, 'db-a', 'alice', secret.ciphertext, secret.iv, secret.tag, 0],
-      );
+  describe('setRole', () => {
+    it('grants a role to a request and keeps its time', async () => {
+      await repo.requestAccess('carol');
 
-      const users = await repo.listUsersWithDatabase();
+      await repo.setRole('carol', 'viewer');
 
-      expect(users).toEqual(['alice', 'charlie']);
+      expect(await repo.find('carol')).toEqual({
+        username: 'carol',
+        role: 'viewer',
+        requestedAt: expect.any(String),
+      });
     });
 
-    it('returns an empty array when no users have a database', async () => {
-      const users = await repo.listUsersWithDatabase();
-
-      expect(users).toEqual([]);
+    it('throws for an unknown user and creates none', async () => {
+      await expect(repo.setRole('nobody', 'owner')).rejects.toBeInstanceOf(UnknownUserError);
+      expect(await repo.list()).toEqual([]);
     });
+
+    it('refuses to demote the last owner', async () => {
+      await addOwner('alice');
+
+      await expect(repo.setRole('alice', 'editor')).rejects.toBeInstanceOf(LastOwnerError);
+      expect((await repo.find('alice'))?.role).toBe('owner');
+    });
+
+    it('accepts setting the last owner to owner again', async () => {
+      await addOwner('alice');
+
+      await repo.setRole('alice', 'owner');
+
+      expect((await repo.find('alice'))?.role).toBe('owner');
+    });
+
+    it('demotes an owner while another one is left', async () => {
+      await addOwner('alice');
+      await addOwner('bob');
+
+      await repo.setRole('alice', 'viewer');
+
+      expect((await repo.find('alice'))?.role).toBe('viewer');
+      await expect(repo.setRole('bob', 'viewer')).rejects.toBeInstanceOf(LastOwnerError);
+    });
+  });
+
+  describe('remove', () => {
+    it('declines a request, after which the user may ask again', async () => {
+      await repo.requestAccess('carol');
+
+      await repo.remove('carol');
+
+      expect(await repo.find('carol')).toBeNull();
+      await repo.requestAccess('carol');
+      expect((await repo.find('carol'))?.role).toBeNull();
+    });
+
+    it('throws for an unknown user', async () => {
+      await expect(repo.remove('nobody')).rejects.toBeInstanceOf(UnknownUserError);
+    });
+
+    it('refuses to remove the last owner, but removes one of two', async () => {
+      await addOwner('alice');
+      await addOwner('bob');
+
+      await repo.remove('alice');
+
+      expect(await repo.find('alice')).toBeNull();
+      await expect(repo.remove('bob')).rejects.toBeInstanceOf(LastOwnerError);
+      expect((await repo.find('bob'))?.role).toBe('owner');
+    });
+  });
+
+  it('does not name the user in its error messages', async () => {
+    await addOwner('alice@example.com');
+
+    await expect(repo.remove('alice@example.com')).rejects.toThrow(
+      'The last owner cannot be removed or demoted',
+    );
+    await expect(repo.remove('bob@example.com')).rejects.toThrow('No such user or access request');
   });
 });

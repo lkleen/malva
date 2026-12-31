@@ -3,10 +3,11 @@ import { types as pgTypes } from 'pg';
 import type { ClientBase, CustomTypesConfig, Pool, PoolClient, QueryResult } from 'pg';
 import type { PGlite, QueryOptions, Results, Transaction } from '@electric-sql/pglite';
 
-/** The user context held in AsyncLocalStorage for the current request. */
+/** The context of the current request or scheduled work, held in AsyncLocalStorage. */
 export interface UserContext {
-  readonly user: string;
-  /** `null` on the routes that run without the user's database (`/api/me`, `/api/user/*`). */
+  /** The signed-in user; `null` for scheduled work, which nobody signed in for. */
+  readonly user: string | null;
+  /** The finance database; `null` for work that runs without it. */
   readonly database: Db | null;
 }
 
@@ -14,18 +15,22 @@ const userContext = new AsyncLocalStorage<UserContext>();
 
 /**
  * Runs `fn` in a context where `currentUser()` and `getDb()` return the given user and database.
- * This is set once per request by the middleware.
+ * Set once per request by the middleware, and by the scheduler for its own work.
  */
 export function runWithUserContext<T>(context: UserContext, fn: () => T): T {
   return userContext.run(context, fn);
 }
 
-/** The signed-in user of the current request; throws when called outside a user context. */
+/**
+ * The signed-in user of the current request; throws outside a user context and in scheduled work,
+ * which has no signed-in user.
+ */
 export function currentUser(): string {
   const context = userContext.getStore();
   if (context === undefined) {
     throw new DatabaseNotConfiguredError('No user context available');
   }
+  if (context.user === null) throw new Error('Scheduled work has no signed-in user');
   return context.user;
 }
 
@@ -36,6 +41,21 @@ export function getDb(): Db {
     throw new DatabaseNotConfiguredError('No database configured for this request');
   }
   return context.database;
+}
+
+/**
+ * Runs `fn` in one transaction on the context's database, with the transaction as the context's
+ * database and the same user (or none): every repository call inside (they all use `getDb()`) joins
+ * it.
+ */
+export function inTransaction<T>(fn: () => Promise<T>): Promise<T> {
+  const context: UserContext | undefined = userContext.getStore();
+  if (context === undefined || context.database === null) {
+    throw new DatabaseNotConfiguredError('No database configured for this transaction');
+  }
+  return context.database.transaction((tx: Db): Promise<T> =>
+    runWithUserContext({ user: context.user, database: tx }, fn),
+  );
 }
 
 /**
@@ -75,15 +95,15 @@ export interface Db {
   transaction<T>(fn: (tx: Db) => Promise<T>): Promise<T>;
 
   /**
-   * Close the connection (pool.end() / pglite.close()). Used at shutdown and when invalidating a
-   * user's pool.
+   * Close the connection (pool.end() / pglite.close()). Used at shutdown and when the
+   * finance database is replaced.
    */
   close(): Promise<void>;
 }
 
 /**
- * Thrown by `currentUser()` / `getDb()` when called outside a user context, or by repository
- * methods when the user has not configured their database yet.
+ * Thrown by `currentUser()` / `getDb()` when called outside a user context, and by `getDb()` in a
+ * context without a database.
  */
 export class DatabaseNotConfiguredError extends Error {
   constructor(message: string) {

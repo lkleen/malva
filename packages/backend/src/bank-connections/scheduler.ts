@@ -1,7 +1,7 @@
 import type { BankConnection, SyncInterval } from '@malva/shared/contracts/bank-connections';
 import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
-import type { UserDatabaseLookup, UserDatabases } from '../db/user-databases';
+import type { FinanceDatabase, FinanceDatabaseLookup } from '../db/finance-database';
 import { getLogger } from '../logging/logger';
 import { newTraceId, runWithTrace } from '../logging/trace-context';
 import type { BankConnectionRepository } from '../repositories/bank-connection';
@@ -26,7 +26,7 @@ const INTERVAL_MS: Readonly<Record<Exclude<SyncInterval, 'off'>, number>> = {
 };
 
 export interface SyncSchedulerDeps {
-  readonly users: Pick<UserDatabases, 'listUsersWithDatabase' | 'acquire'>;
+  readonly database: Pick<FinanceDatabase, 'acquire'>;
   readonly bankConnections: Pick<BankConnectionRepository, 'list'>;
   readonly syncRuns: Pick<SyncRunRepository, 'lastSuccessAt' | 'listStartedSince'>;
   readonly sync: Pick<SyncService, 'runScheduled'>;
@@ -64,11 +64,11 @@ export async function isDue(
 }
 
 /**
- * Runs the due connections of every user with a database, one user and one connection after the
- * other, each user in their own context (their database). A tick never starts while the previous
- * one runs, so two scheduled runs never overlap. Scheduled runs never wait for a TAN (a TAN pauses
- * the connection), so a tick is bounded by the bank dialogs. This is the top level of a scheduled
- * run: failures are logged (the run row records the outcome) and never stop the timer.
+ * Runs the due connections of the finance database one after the other, in a context without a
+ * signed-in user. A tick never starts while the previous one runs, so two scheduled runs never
+ * overlap. Scheduled runs never wait for a TAN (a TAN pauses the connection), so a tick is bounded
+ * by the bank dialogs. This is the top level of a scheduled run: failures are logged (the run row
+ * records the outcome) and never stop the timer.
  */
 export class SyncScheduler {
   private timer: NodeJS.Timeout | null = null;
@@ -111,35 +111,25 @@ export class SyncScheduler {
   }
 
   private async runDue(): Promise<void> {
-    let users: string[];
     try {
-      users = await this.deps.users.listUsersWithDatabase();
+      const lookup: FinanceDatabaseLookup = await this.deps.database.acquire();
+      if (this.stopped || lookup.status !== 'configured') return;
+      await runWithUserContext({ user: null, database: lookup.database.db }, () =>
+        this.runDueConnections(),
+      );
     } catch (error: unknown) {
-      getLogger().error({ err: error }, 'Listing the users with a database failed');
-      return;
-    }
-    for (const user of users) {
-      if (this.stopped) return;
-      try {
-        const lookup: UserDatabaseLookup = await this.deps.users.acquire(user);
-        if (lookup.status !== 'configured') continue;
-        await runWithUserContext({ user, database: lookup.database.db }, () =>
-          this.runDueOfUser(user),
-        );
-      } catch (error: unknown) {
-        getLogger().error({ err: error }, 'The scheduled syncs of a user failed');
-      }
+      getLogger().error({ err: error }, 'The scheduled syncs failed');
     }
   }
 
-  /** Runs in `user`'s context. */
-  private async runDueOfUser(user: string): Promise<void> {
+  /** Runs in the context of the finance database. */
+  private async runDueConnections(): Promise<void> {
     const connections: BankConnection[] = await this.deps.bankConnections.list();
     for (const connection of connections) {
       if (this.stopped) return;
       try {
         if (!(await isDue(this.deps, connection))) continue;
-        await this.deps.sync.runScheduled({ user, connectionId: connection.id });
+        await this.deps.sync.runScheduled({ connectionId: connection.id });
       } catch (error: unknown) {
         if (error instanceof BankConnectionServiceError) {
           getLogger().info(

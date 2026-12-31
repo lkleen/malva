@@ -17,6 +17,7 @@ import type {
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { LocaleService } from '../../../core/services/locale.service';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
 import { assignCategories } from '../../../core/utils/category-matching';
@@ -24,7 +25,10 @@ import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.c
 import { CategoryFieldComponent } from '../../transactions/category-field/category-field.component';
 import { type EditorField, TransactionEditor } from './transaction-editor';
 
-/** Edits the active transaction, or assigns a category to all ticked ones. */
+/**
+ * Edits the active transaction, or assigns a category to all ticked ones. A viewer only sees the
+ * values.
+ */
 @Component({
   selector: 'app-transaction-panel',
   templateUrl: './transaction-panel.component.html',
@@ -37,6 +41,7 @@ export class TransactionPanelComponent {
   protected readonly locale = inject(LocaleService).locale;
   protected readonly editor = inject(TransactionEditor);
   protected readonly selection = inject(SelectionStore);
+  protected readonly canEdit = inject(MeService).canEdit;
   private readonly finance = inject(FinanceStore);
 
   private readonly comment = viewChild<ElementRef<HTMLTextAreaElement>>('comment');
@@ -63,6 +68,17 @@ export class TransactionPanelComponent {
       accountsById: this.finance.accountsById(),
     });
     return byTransactionId.get(row.id) ?? null;
+  });
+
+  /** The single transaction's category as text, for who cannot change it. */
+  protected readonly categoryText = computed<string>(() => {
+    const chosen: number | null = this.editor.values()?.category_id ?? null;
+    const id: number | null = chosen ?? this.automaticCategory()?.id ?? null;
+    if (id === null) return this.i18n.t('transactions.edit.noCategory');
+    const category: string = this.finance.categoryPathsById().get(id) ?? String(id);
+    return chosen === null
+      ? this.i18n.t('transactionPanel.automaticValue', { category })
+      : category;
   });
 
   protected readonly canSave = computed<boolean>(

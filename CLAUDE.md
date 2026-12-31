@@ -18,34 +18,34 @@ deliberately **not** `@` imports — an `@` import is expanded into every sessio
 Skills containing a `.copied-from-claude-config` file are copies from `../claude-config/skills/`. Never
 edit them here — edit the skill in `claude-config` and re-run `pnpm run copy-skills` there.
 
-| Task type                                                                 | Load                                                                   |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Project structure, data model, package boundaries                         | `docs/architecture.md`                                                 |
-| Data sources, demo data, launcher, release packaging                      | `docs/architecture.md`                                                 |
-| Backend routes, repositories, the DB client                               | `docs/architecture.md`                                                 |
-| Forward-auth contract, `ALLOWED_USERS`, `docker-compose.example.yml`      | `docs/architecture.md#authentication`                                  |
-| Build commands, local dev, environment setup                              | `web-toolchain` skill                                                  |
-| Dependencies, `pnpm-workspace.yaml`, lockfile, pnpm version               | `pnpm` skill                                                           |
-| Layout, flexbox, responsive design, CSS conventions                       | `frontend` skill                                                       |
-| Component architecture, signals, DI, i18n                                 | `frontend-angular` skill                                               |
-| User-facing error, warning and failure texts, error codes shown in the UI | `user-error-messages` skill                                            |
-| Unit tests (`*.spec.ts`), fake timers, stubs, test log output             | `vitest` skill (Angular rendering: `frontend-angular` skill)           |
-| Test runner setup, isolation, parallel or order-dependent tests           | `unit-testing` skill + `vitest` skill                                  |
-| Log statements, log levels, trace ids, request logging, redaction         | `logging` skill + `pino` skill + `logging-project` skill               |
-| Log storage, retention, `LOG_LEVEL`                                       | `logging-project` skill                                                |
-| Finding out why a request failed from its trace id                        | `log-trace-analysis` skill                                             |
-| Choosing or changing a log store, collector or log UI                     | `log-consumer` skill, then `fluent-bit`, `victorialogs`                |
-| Querying VictoriaLogs                                                     | `victorialogs-query` skill                                             |
-| CDK overlays, a11y, virtual scroll, drag-drop                             | `frontend-angular-cdk` skill                                           |
-| Dockable panels, splitters, popout windows, saved panel layouts           | `angular-docking-layout` skill                                         |
-| Tokens, theming, dark mode                                                | `frontend-theming` skill                                               |
-| Creating or modifying a theme file                                        | `frontend-theming` skill + `frontend-theming-custom` skill             |
-| Transactions table — columns, `/api/transactions`, grid sort/filter/group | `transactions-table` skill (`.claude/skills/transactions-table`)       |
-| Any table or grid work (`p-table`, `p-treetable`)                         | `angular-primeng-table` skill (`.claude/skills/angular-primeng-table`) |
-| Architecture decisions, ADRs (`docs/adr/`)                                | `adr` skill                                                            |
-| Planning / plan mode (writing or updating a plan)                         | `plan-mode` skill                                                      |
-| Executing an approved plan                                                | `plan-execution` skill (`.claude/skills/plan-execution`)               |
-| Cutting a release, release notes                                          | `release-notes` skill + `next-tag` skill                               |
+| Task type                                                                   | Load                                                                   |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Project structure, data model, package boundaries                           | `docs/architecture.md`                                                 |
+| Data sources, demo data, launcher, release packaging                        | `docs/architecture.md`                                                 |
+| Backend routes, repositories, the DB client                                 | `docs/architecture.md`                                                 |
+| Forward-auth contract, roles, `INITIAL_OWNER`, `docker-compose.example.yml` | `docs/architecture.md#authentication`                                  |
+| Build commands, local dev, environment setup                                | `web-toolchain` skill                                                  |
+| Dependencies, `pnpm-workspace.yaml`, lockfile, pnpm version                 | `pnpm` skill                                                           |
+| Layout, flexbox, responsive design, CSS conventions                         | `frontend` skill                                                       |
+| Component architecture, signals, DI, i18n                                   | `frontend-angular` skill                                               |
+| User-facing error, warning and failure texts, error codes shown in the UI   | `user-error-messages` skill                                            |
+| Unit tests (`*.spec.ts`), fake timers, stubs, test log output               | `vitest` skill (Angular rendering: `frontend-angular` skill)           |
+| Test runner setup, isolation, parallel or order-dependent tests             | `unit-testing` skill + `vitest` skill                                  |
+| Log statements, log levels, trace ids, request logging, redaction           | `logging` skill + `pino` skill + `logging-project` skill               |
+| Log storage, retention, `LOG_LEVEL`                                         | `logging-project` skill                                                |
+| Finding out why a request failed from its trace id                          | `log-trace-analysis` skill                                             |
+| Choosing or changing a log store, collector or log UI                       | `log-consumer` skill, then `fluent-bit`, `victorialogs`                |
+| Querying VictoriaLogs                                                       | `victorialogs-query` skill                                             |
+| CDK overlays, a11y, virtual scroll, drag-drop                               | `frontend-angular-cdk` skill                                           |
+| Dockable panels, splitters, popout windows, saved panel layouts             | `angular-docking-layout` skill                                         |
+| Tokens, theming, dark mode                                                  | `frontend-theming` skill                                               |
+| Creating or modifying a theme file                                          | `frontend-theming` skill + `frontend-theming-custom` skill             |
+| Transactions table — columns, `/api/transactions`, grid sort/filter/group   | `transactions-table` skill (`.claude/skills/transactions-table`)       |
+| Any table or grid work (`p-table`, `p-treetable`)                           | `angular-primeng-table` skill (`.claude/skills/angular-primeng-table`) |
+| Architecture decisions, ADRs (`docs/adr/`)                                  | `adr` skill                                                            |
+| Planning / plan mode (writing or updating a plan)                           | `plan-mode` skill                                                      |
+| Executing an approved plan                                                  | `plan-execution` skill (`.claude/skills/plan-execution`)               |
+| Cutting a release, release notes                                            | `release-notes` skill + `next-tag` skill                               |
 
 **No Angular Material.** This project uses `@angular/cdk` primitives plus the custom token/component
 system described in the `frontend-theming`/`frontend-theming-custom` skills — do not add
@@ -113,7 +113,8 @@ In addition to `@../claude-config/checklist.md`:
   "FinTS product ID").
 - **Never weaken the auth contract.** The backend must refuse every request without both a valid
   identity header and a matching `INTERNAL_PROXY_SECRET`, unconditionally — no `APP_ENV` (or any
-  other) flag may add a bypass. See `docs/architecture.md#authentication`.
+  other) flag may add a bypass. Every API route declares its minimum role, and `app.spec.ts` fails
+  for a route that does not. See `docs/architecture.md#authentication`.
 - **Never publish the app's port in a Compose file.** Only a fronting proxy service may publish a
   port; the app itself stays on an internal Docker network in every shipped Compose file.
 - Keep `docs/architecture.md` in sync when the data model, routes, or auth contract change.

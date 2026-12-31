@@ -17,7 +17,7 @@ function makeConfig(overrides: Partial<PostgresConfig> = {}): PostgresConfig {
     DB_PASSWORD: 'password',
     PORT: 3000,
     AUTH_HEADER_USER: 'X-Forwarded-User',
-    ALLOWED_USERS: [VALID_USER],
+    INITIAL_OWNER: 'someone-else@example.com',
     INTERNAL_PROXY_SECRET: VALID_SECRET,
     CREDENTIALS_KEY: Buffer.alloc(32),
     ALLOWED_DB_HOSTS: [{ host: 'localhost', port: null }],
@@ -52,7 +52,7 @@ function makeContext(headers: Record<string, string>): MockContext {
 describe('createAuthMiddleware', () => {
   const middleware = createAuthMiddleware(makeConfig());
 
-  it('passes through when the identity header, matching secret, and allowlisted user are all present', () => {
+  it('passes through when the identity header, and matching secret are present, whoever the user is', () => {
     const { req, res, next } = makeContext({
       'X-Forwarded-User': VALID_USER,
       [INTERNAL_AUTH_SECRET_HEADER]: VALID_SECRET,
@@ -109,19 +109,19 @@ describe('createAuthMiddleware', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('returns 403 when header+secret are valid but the user is not allowlisted', () => {
+  it.each([[''], [' '], ['\t  ']])('returns 401 for the empty identity %j', (identity: string) => {
     const { req, res, next, statusMock } = makeContext({
-      'X-Forwarded-User': 'mallory@example.com',
+      'X-Forwarded-User': identity,
       [INTERNAL_AUTH_SECRET_HEADER]: VALID_SECRET,
     });
 
     middleware(req, res, next as unknown as NextFunction);
 
-    expect(statusMock).toHaveBeenCalledWith(403);
+    expect(statusMock).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
 
-  it('never yields a 2xx for any combination missing a valid header, a valid secret, or allowlisting', () => {
+  it('never yields a 2xx for any combination missing a valid header or a valid secret', () => {
     const cases: Record<string, string>[] = [
       {},
       { 'X-Forwarded-User': VALID_USER },
@@ -130,10 +130,6 @@ describe('createAuthMiddleware', () => {
       { 'X-Forwarded-User': VALID_USER, [INTERNAL_AUTH_SECRET_HEADER]: '' },
       { 'X-Forwarded-User': VALID_USER, [INTERNAL_AUTH_SECRET_HEADER]: 'wrong-secret' },
       { 'X-Forwarded-User': VALID_USER, [INTERNAL_AUTH_SECRET_HEADER]: 'short' },
-      {
-        'X-Forwarded-User': 'mallory@example.com',
-        [INTERNAL_AUTH_SECRET_HEADER]: VALID_SECRET,
-      },
     ];
 
     for (const headers of cases) {
@@ -143,9 +139,7 @@ describe('createAuthMiddleware', () => {
 
       expect(next).not.toHaveBeenCalled();
       expect(statusMock).toHaveBeenCalledOnce();
-      const statusCode = statusMock.mock.calls[0]?.[0] as number;
-      expect(statusCode).toBeGreaterThanOrEqual(400);
-      expect(statusCode).toBeLessThan(500);
+      expect(statusMock).toHaveBeenCalledWith(401);
     }
   });
 });

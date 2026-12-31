@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type {
   BankAccountLinkRequest,
   BankAccountProposal,
@@ -10,6 +10,7 @@ import { DraftGuard } from '../../../core/drafts/draft-guard';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { ApiService } from '../../../core/services/api.service';
+import { MeService } from '../../../core/services/me.service';
 import { DockingController } from '../../../shared/docking/docking.controller';
 import {
   defaultLinks,
@@ -70,6 +71,7 @@ export class ConnectionEditor {
   private readonly selection = inject(SelectionStore);
   private readonly guard = inject(DraftGuard);
   private readonly docking = inject(DockingController);
+  private readonly me = inject(MeService);
 
   private readonly settingsDraft = signal<SettingsDraft | null>(null);
   private readonly linksDraft = signal<LinksDraft | null>(null);
@@ -138,6 +140,10 @@ export class ConnectionEditor {
       discard: (): void => this.discard(),
     });
     inject(DestroyRef).onDestroy(unregister);
+    // Input that can no longer be saved must not keep the user on the page.
+    effect((): void => {
+      if (!this.me.isOwner()) untracked((): void => this.discard());
+    });
   }
 
   /** Makes a connection (or none) the chosen one, unless the user wants to keep editing. */

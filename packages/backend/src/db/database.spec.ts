@@ -4,6 +4,7 @@ import {
   currentUser,
   DatabaseNotConfiguredError,
   getDb,
+  inTransaction,
   PG_TYPES,
   PgliteDb,
   runWithUserContext,
@@ -106,5 +107,31 @@ describe('user context', () => {
       expect(currentUser()).toBe('bob');
       expect(() => getDb()).toThrow(DatabaseNotConfiguredError);
     });
+  });
+
+  it('has a database but no user in scheduled work', () => {
+    runWithUserContext({ user: null, database: db }, () => {
+      expect(getDb()).toBe(db);
+      expect(() => currentUser()).toThrow('no signed-in user');
+    });
+  });
+
+  it('keeps the user, or none, inside inTransaction and rolls back on failure', async () => {
+    await runWithUserContext({ user: 'alice', database: db }, () =>
+      inTransaction(async (): Promise<void> => {
+        expect(currentUser()).toBe('alice');
+        expect(getDb()).not.toBe(db);
+      }),
+    );
+    await expect(
+      runWithUserContext({ user: null, database: db }, () =>
+        inTransaction(async (): Promise<void> => {
+          expect(() => currentUser()).toThrow('no signed-in user');
+          await getDb().execute('INSERT INTO items (id) VALUES (6)');
+          throw new Error('undo');
+        }),
+      ),
+    ).rejects.toThrow('undo');
+    expect(await db.query('SELECT id FROM items WHERE id = 6')).toEqual([]);
   });
 });

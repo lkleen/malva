@@ -49,21 +49,22 @@
 lives. `src/data-source.ts` `createDataSource(...)` builds the parts; everything after it is
 shared, including one set of repositories.
 
-| Value      | App database (users)                      | User database                                                               |
-| ---------- | ----------------------------------------- | --------------------------------------------------------------------------- |
-| `postgres` | PostgreSQL from `DB_*`, table `app_users` | per user, entered in setup; its host must be on `ALLOWED_DB_HOSTS`          |
-| `local`    | none                                      | one embedded PGlite database in `LOCAL_DB_DIR`; exactly one `ALLOWED_USERS` |
-| `demo`     | none                                      | an in-memory PGlite, seeded from `demo-data/demo-data.json.gz` at startup   |
+| Value      | App database (roles, connection)                                     | Finance database                                                                           |
+| ---------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `postgres` | PostgreSQL from `DB_*`, tables `app_users` and `database_connection` | one shared database, entered by the owner in setup; its host must be on `ALLOWED_DB_HOSTS` |
+| `local`    | none                                                                 | one embedded PGlite database in `LOCAL_DB_DIR`; the one user is `INITIAL_OWNER`            |
+| `demo`     | none                                                                 | an in-memory PGlite, seeded from `demo-data/demo-data.json.gz` at startup                  |
 
 - **`Db`** (`db/database.ts`) is the one database interface: `query`, `queryArrays` (rows as
   arrays, for the columnar transactions payload), `execute`, `transaction` (nested calls use
   savepoints) and `close`. `PgDb` (a `pg` pool), `PgClientDb` and `PgliteDb` implement it with `$1`
   placeholders. Both drivers parse the same way (`PG_TYPES` for `pg`): `numeric` and `int8` →
   number, `date` → `'YYYY-MM-DD'`, timestamps → ISO strings.
-- **User context.** A request's database is resolved once and the rest of the request runs inside
-  an `AsyncLocalStorage` context, so `getDb()` returns the current user's database and the
-  repositories take no database argument. Without a database it throws
-  `DatabaseNotConfiguredError`.
+- **User context.** A request's user and role are resolved once, and the rest of the request runs
+  inside an `AsyncLocalStorage` context. `getDb()` returns the installation's finance database, so
+  the repositories take no database argument; without a database it throws
+  `DatabaseNotConfiguredError`. `currentUser()` returns the request's username and throws when there
+  is none (`UserContext.user` is `null` in scheduled work).
 - **Repositories.** Each repository is an interface with one PostgreSQL implementation
   (`repositories/*.ts`), collected in `Repositories` by `createRepositories(appUsers)`. Routes and
   route specs only see the interfaces; route specs inject fakes through deps objects, repository
@@ -72,35 +73,37 @@ shared, including one set of repositories.
   `MissingReferenceError` and `StillReferencedError`; `repositories/pg-errors.ts` maps the
   PostgreSQL codes (`23505`, `23503`, `23001`) and constraint names to them. Routes know no
   driver error codes.
-- **`UserDatabases`** (`db/user-databases.ts`) gives a user's database: `UserPools` for
-  `postgres`, `LocalUserDatabases` for `local`, `DemoUserDatabases` for `demo`.
+- **`FinanceDatabase`** (`db/finance-database.ts`) gives the installation's finance database:
+  `PostgresFinanceDatabase` (`db/postgres-finance-database.ts`) for `postgres`,
+  `LocalFinanceDatabase` (`db/local-finance-database.ts`) for `local`, `DemoFinanceDatabase`
+  (`demo/demo-finance-database.ts`) for `demo`.
 - **Demo mode.** `DB_*`, `ALLOWED_DB_HOSTS` and `CREDENTIALS_KEY` are not used. The backend loads
   the demo data into an in-memory PGlite (`demo/demo-database.ts`, about a second) and serves it
-  through the same repositories as production; changes are lost on restart. Every user in
-  `ALLOWED_USERS` shares that database, so setup is skipped. The stored date presets start with a
+  through the same repositories as production; changes are lost on restart. Every user shares that
+  database, only `INITIAL_OWNER` has a role (owner), and there is no user management. The stored date presets start with a
   fixed range over the last 12 months of data (`demo/demo-date-presets.ts`), so an older download
-  still opens on data. `/api/user/database` test and save answer `409` `demo-mode`. The frontend
+  still opens on data. `/api/database` test and save answer `409` `demo-mode`. The frontend
   shows a "Demo data" badge and a read-only database tab.
-- **Local mode.** For the launcher: one PGlite folder, migrated at startup, for the one allowed
-  user; `/api/user/database` test and save answer `409` `local-mode`.
+- **Local mode.** For the launcher: one PGlite folder, migrated at startup, for `INITIAL_OWNER`, the
+  only user, who is owner; `/api/database` test and save answer `409` `local-mode`.
 - **Demo data file.** The backend build writes it from a deterministic story generator
   (`packages/backend/src/demo/generator/`): the invented Tobias Testmann from 2014 to the build
   date, about 25,000 transactions.
 
 ## Data model
 
-Malva owns its schema. Every user works on **their own database**; with `postgres` Malva creates
-its tables in an **empty** database the user connects in setup (it never runs `CREATE
-DATABASE`). Column names are English and the table keeps only the columns the app uses.
+Malva owns its schema. All users of an installation work on **one finance database**; with
+`postgres` Malva creates its tables in an **empty** database the owner connects in setup (it never
+runs `CREATE DATABASE`). Column names are English and the table keeps only the columns the app uses.
 
 **Migrations** (`db/migrations/`) are TypeScript modules (`.sql` files are gitignored and not
-copied by `tsc`), one transaction each, recorded in `schema_migrations`. The user migrations run
-once per database on first use; the app migrations at startup. `inspectSchema` tells an `empty`
+copied by `tsc`), one transaction each, recorded in `schema_migrations`. The finance
+migrations run once per pool, before its first use (memoised); the app migrations at startup. `inspectSchema` tells an `empty`
 database, a `malva` one (it has `schema_migrations`) and an `other` one (tables, but no
 `schema_migrations`); `other` is refused, and a database with a newer version than the server
 knows raises `SchemaTooNewError` (`409` `schema-too-new`).
 
-Tables of a user database:
+Tables of the finance database:
 
 | Table               | Purpose                                                                                                                                                                                      |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,13 +112,14 @@ Tables of a user database:
 | `categories`        | Categories: self-referencing tree (`parent_id`), number, pattern (`is_regex`), `kind`, hex `color`, account scope, `skip_in_reports`                                                         |
 | `tax_sections`      | User-maintained tax sections (code, name, form, guidance); the defaults and `St-0` are seeded by the first migration                                                                         |
 | `category_tax_tags` | One tax tag per category; FKs to `categories.id` (cascade) and `tax_sections.code`                                                                                                           |
-| `settings`          | The user's settings: `key` → JSON `value` (no user column: one user per database)                                                                                                            |
+| `settings`          | Each user's settings: `username` and `key` (primary key) → JSON `value`                                                                                                                      |
 | `bank_connections`  | FinTS logins (bank, server, user ID, TAN method), the PIN encrypted with `CREDENTIALS_KEY` (ciphertext, IV, tag), the bank's parameter data, sync interval, pause reason, last sync          |
 | `sync_runs`         | History of a connection's syncs: trigger, start/end, status, new transactions, error code (cascade with the connection)                                                                      |
 | `schema_migrations` | Applied migration versions                                                                                                                                                                   |
 
-The app database (`postgres` only) has `app_users`, one row per username, and its own
-`schema_migrations`.
+The app database (`postgres` only) has `app_users` (one row per username: its `role`, or `NULL` for an
+open access request, and `requested_at`), `database_connection` (one row: the finance database's
+connection settings and `version`), and its own `schema_migrations`.
 
 Ids are identity columns (`generated by default`, so an import can keep source ids), amounts and
 balances `numeric(15,2)`, dates `date`; `kind` is `'expense'`, `'income'` or `NULL` (any), `color`
@@ -123,8 +127,8 @@ is `#rrggbb` or `NULL` (no own colour). Foreign keys: `transactions.account_id` 
 `transactions.category_id` → `categories` (`ON DELETE SET NULL`), `categories.parent_id` and
 `categories.account_id`, `accounts.bank_connection_id` → `bank_connections` (`ON DELETE SET NULL`:
 removing a connection keeps its accounts and transactions). A bank account is linked to one Malva
-account per connection (`accounts_bank_account_unique`, `NULLS NOT DISTINCT`, so user databases need
-PostgreSQL 15 or newer).
+account per connection (`accounts_bank_account_unique`, `NULLS NOT DISTINCT`, so the finance database
+needs PostgreSQL 15 or newer).
 
 Write scope is the user's settings (date range presets, table densities per view), tax sections,
 tax tags, categories (every column but `id`, via `POST`/`PUT /api/categories`; there is no
@@ -144,59 +148,65 @@ one DB transaction with the category's tax tag, under the same `409` guard.
 ## API (v1)
 
 All routes are under `/api` and require authentication (see below) — there is no unauthenticated
-route in this app at all. `/api/me` and `/api/user/*` work for a user without a database; every
-other route answers `409` `{ error: 'database-not-configured' }` until the user has set one up
-(request/response types in `packages/shared/src/contracts/user.d.ts`).
+route in this app at all. `/api/me`, `/api/about` and `/api/access-request` work for every signed-in
+user; every other route needs the minimum role in the last column (`access-required` `403` without a
+role, `role-not-sufficient` `403` below it). Routes that read the finance database answer `409`
+`{ error: 'database-not-configured' }` until the connection is saved. Request and response types are
+in `packages/shared/src/contracts/user.d.ts`.
 
-| Method & path                                 | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/me`                                 | The authenticated identity, `database: 'configured' \| 'unconfigured'` and `dataSource` (`Me`)                                                                                                                                                                                                                                                                                                                          |
-| `GET /api/about`                              | The running version and build (`About`: `version`, the last release; `build` with `state` `release`, `commit` or `uncommitted`, or `null` when the commit is unknown). Behind the auth gate, but needs no user database                                                                                                                                                                                                 |
-| `GET /api/user/database`                      | The user's database settings (`UserDatabase`, password never returned) and the operator's `allowedHosts` (`UserDatabaseResponse`)                                                                                                                                                                                                                                                                                       |
-| `PUT /api/user/database`                      | Save host, port, name, user and optionally the password (`UserDatabaseUpdateRequest`); the connection is tested first, and on success Malva creates or updates its tables; `204`; `400` `host-not-allowed`, a failed test, or a database holding other tables (`schema: 'other'`); `409` `schema-too-new`; `409` `busy` while an operation of the user runs; `409` `database-in-use` when another user has the database |
-| `POST /api/user/database/test`                | Test a connection without saving (`UserDatabaseTestResponse`: `ok`, `schema` — `empty`, `malva` or `other` —, `error`); the allowlist applies; `409` `schema-too-new`                                                                                                                                                                                                                                                   |
-| `GET /api/accounts`                           | List `accounts` rows, as stored (`AccountRow`)                                                                                                                                                                                                                                                                                                                                                                          |
-| `PUT /api/accounts/:id/type`                  | Set the account's `type` (`AccountTypeUpdateRequest`: `expected`, `next`; `null` = not set); `204`; `400` invalid id/body or unknown type; `404` no such account; `409` if the account no longer holds `expected`                                                                                                                                                                                                       |
-| `GET /api/bank-connections`                   | The bank connections (`BankConnection[]`); never the PIN or the bank's parameter data, only `has_pin`. The only bank-connection route that works in demo mode; every other route below answers `409` `{ error: 'demo-mode' }` there                                                                                                                                                                                     |
-| `GET /api/banks?q=`                           | Bank directory search by name, BLZ or BIC, at most 20 hits; `400` `invalid` unless `q` has 2–60 characters                                                                                                                                                                                                                                                                                                              |
-| `POST /api/bank-connections/setup`            | Start the add-connection wizard for the user (`BankConnectionSetupStartRequest`); one setup per user; answers the `BankConnectionSetupState`                                                                                                                                                                                                                                                                            |
-| `GET /api/bank-connections/setup`             | The current `BankConnectionSetupState` (`connecting`, `tan-method`, `tan`, `accounts`, `failed`); the wizard polls it while a bank dialog runs                                                                                                                                                                                                                                                                          |
-| `POST /api/bank-connections/setup/tan-method` | Choose the TAN method; answers the setup state                                                                                                                                                                                                                                                                                                                                                                          |
-| `POST /api/bank-connections/setup/tan`        | Answer the setup's TAN challenge (`TanAnswerRequest`); answers the setup state                                                                                                                                                                                                                                                                                                                                          |
-| `POST /api/bank-connections/setup/complete`   | Create the connection with the chosen accounts and sync settings; `201` with the `BankConnection`                                                                                                                                                                                                                                                                                                                       |
-| `DELETE /api/bank-connections/setup`          | Cancel the setup; `204`                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `GET /api/bank-connections/:id/tan-methods`   | The TAN methods stored from the bank's parameter data                                                                                                                                                                                                                                                                                                                                                                   |
-| `PUT /api/bank-connections/:id/settings`      | Change the connection's settings (`BankConnectionSettingsRequest`); answers the `BankConnection`                                                                                                                                                                                                                                                                                                                        |
-| `PUT /api/bank-connections/:id/pin`           | Store the PIN encrypted for automatic sync; `204`                                                                                                                                                                                                                                                                                                                                                                       |
-| `DELETE /api/bank-connections/:id/pin`        | Forget the stored PIN; `204`                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /api/bank-connections/:id/accounts`      | The bank's accounts as proposals, from the stored account data (UPD)                                                                                                                                                                                                                                                                                                                                                    |
-| `PUT /api/bank-connections/:id/accounts`      | Change which bank accounts are linked to Malva accounts; `204`                                                                                                                                                                                                                                                                                                                                                          |
-| `POST /api/bank-connections/:id/sync`         | "Sync now" (`SyncNowRequest`, optional `pin` for a connection without a stored one); starts a manual run in the background, `202`; `409` `busy` while a run of the connection is going                                                                                                                                                                                                                                  |
-| `GET /api/bank-connections/:id/sync`          | The running sync (`ConnectionSyncState`): `running`, `run_id` (the running run, else the last) and the open TAN challenge, if any                                                                                                                                                                                                                                                                                       |
-| `POST /api/bank-connections/:id/sync/tan`     | Answer the running manual sync's TAN challenge (`TanAnswerRequest`)                                                                                                                                                                                                                                                                                                                                                     |
-| `GET /api/bank-connections/:id/runs`          | The 20 most recent `sync_runs` of the connection (`SyncRun[]`); `404` no such connection                                                                                                                                                                                                                                                                                                                                |
-| `DELETE /api/bank-connections/:id`            | Delete the connection; `204`                                                                                                                                                                                                                                                                                                                                                                                            |
-| `GET /api/transactions`                       | Every `transactions` row, as stored, unfiltered and unpaged — columnar (`TransactionsResponse`)                                                                                                                                                                                                                                                                                                                         |
-| `PATCH /api/transactions/:id`                 | Change `comment` and/or `category_id` (`TransactionUpdateRequest`: `expected`, `next`); `204`; `400` invalid id/body or unknown category; `404` no such row; `409` if the row no longer holds `expected`                                                                                                                                                                                                                |
-| `POST /api/transactions/assign-category`      | Set `category_id` on 1–10,000 selected rows (`TransactionAssignRequest`: `items` of `{ id, expected: { comment, category_id } }`, `category_id`); one DB transaction, all-or-nothing; `204`; `400` invalid body or unknown category; `409` `{ error: 'conflict', conflictIds }` if any row no longer holds its `expected`, nothing saved                                                                                |
-| `GET /api/categories`                         | List `categories` rows, as stored (`CategoryRow`)                                                                                                                                                                                                                                                                                                                                                                       |
-| `POST /api/categories`                        | Create a `categories` row (`CategoryCreateRequest`: every column but `id` plus `taxTag`, zod-validated); answers `201` with the created `CategoryRow` as stored; `400` invalid body, unknown parent/account or unknown tax section                                                                                                                                                                                      |
-| `PUT /api/categories/:id`                     | Change every editable column (`CategoryUpdateRequest`: `expected`, `next`, `taxTag`); one DB transaction with the tag; `204`; `400` invalid body, unknown parent/account, or `{ error: 'cycle' }` when the new parent is the category itself or one of its descendants; `404` no such row; `409` if the row or its tag no longer holds `expected`                                                                       |
-| `GET /api/settings/date-presets`              | User's date presets; defaults if not stored                                                                                                                                                                                                                                                                                                                                                                             |
-| `PUT /api/settings/date-presets`              | Save whole preset list (zod-validated); answers `204`                                                                                                                                                                                                                                                                                                                                                                   |
-| `DELETE /api/settings/date-presets`           | Restore defaults; answers `204`                                                                                                                                                                                                                                                                                                                                                                                         |
-| `GET /api/settings/table-densities`           | User's stored density map (`TableDensities`, view → density); `{}` if not stored                                                                                                                                                                                                                                                                                                                                        |
-| `PUT /api/settings/table-densities`           | Save the whole map (zod-validated); answers `204`                                                                                                                                                                                                                                                                                                                                                                       |
-| `GET /api/tax-tags`                           | Every tax tag (`TaxTag[]`: `category_id`, `code`)                                                                                                                                                                                                                                                                                                                                                                       |
-| `GET /api/tax-sections`                       | Every tax section (`TaxSection[]`), ordered by code; never the built-in `St-0`                                                                                                                                                                                                                                                                                                                                          |
-| `POST /api/tax-sections`                      | Create a section (`TaxSection`, zod-validated); `201` with the section as stored; `400` invalid body or code; `409` `{ error: 'duplicate' }` when the code is taken                                                                                                                                                                                                                                                     |
-| `PUT /api/tax-sections/:code`                 | Change a section (`TaxSectionUpdateRequest`: `expected`, `next`; a new code carries its tags along); `204`; `400` invalid body or `:code` ≠ `expected.code`; `409` `conflict` (changed or gone) or `duplicate`                                                                                                                                                                                                          |
-| `DELETE /api/tax-sections/:code`              | Delete a section; `204`; `404` no such section; `409` `{ error: 'in-use' }` while a category is tagged with it                                                                                                                                                                                                                                                                                                          |
-| `GET /api/import/status`                      | Whether a Hibiscus import may start (`ImportStatus`): only while the database holds no accounts, transactions or categories; `reason` `not-empty` or `demo-mode` otherwise                                                                                                                                                                                                                                              |
-| `POST /api/import/hibiscus/test`              | Connect to a Hibiscus MariaDB without importing (`HibiscusSource` → `HibiscusTestResponse`: row counts and which old `hf_*` tables exist); `400` `host-not-allowed`                                                                                                                                                                                                                                                     |
-| `POST /api/import/hibiscus`                   | Import it into the empty database in one transaction (`HibiscusImportResult`); `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`                                                                                                                                                                                                                                                    |
-| `POST /api/import/camt/preview`               | What importing CAMT files would do, nothing written (`StatementImportRequest` → `StatementPreviewResponse`: per statement the target account or `create`, period, entries, new, duplicates, pending); `400` `invalid-xml`, `unsupported-format`, `invalid-statement` with `file`; `409` `ambiguous-account`, `demo-mode`                                                                                                |
-| `POST /api/import/camt`                       | Import them in one transaction (`StatementImportResult`); same errors plus `409` `busy`                                                                                                                                                                                                                                                                                                                                 |
+| Method & path                                 | Purpose                                                                                                                                                                                                                                                                                                                                                            | Role   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| `GET /api/me`                                 | The authenticated identity: `role` (`null` without one), `accessRequested`, `database` (`configured` or `unconfigured`) and `dataSource` (`Me`)                                                                                                                                                                                                                    | any    |
+| `GET /api/about`                              | The running version and build (`About`: `version`, the last release; `build` with `state` `release`, `commit` or `uncommitted`, or `null` when the commit is unknown). Needs no role and no finance database                                                                                                                                                       | any    |
+| `POST /api/access-request`                    | Ask for access (no role yet); idempotent, `204`                                                                                                                                                                                                                                                                                                                    | any    |
+| `GET /api/users`                              | Users with a role and open requests (`AppUser[]`)                                                                                                                                                                                                                                                                                                                  | owner  |
+| `PUT /api/users/:username`                    | Grant or change a role (`UserRoleRequest`: `role`); `204`; `404` `unknown-user`; `409` `last-owner`                                                                                                                                                                                                                                                                | owner  |
+| `DELETE /api/users/:username`                 | Decline a request or remove a user; `204`; `404` `unknown-user`; `409` `last-owner`                                                                                                                                                                                                                                                                                | owner  |
+| `GET /api/database`                           | The finance database's connection settings (`DatabaseConnectionResponse`: `database`, `null` until saved, the password never returned) and the operator's `allowedHosts`                                                                                                                                                                                           | owner  |
+| `PUT /api/database`                           | Save host, port, name, user and optionally the password (`DatabaseConnectionUpdateRequest`); the connection is tested first, and on success Malva creates or updates its tables; `204`; `400` `host-not-allowed`, a failed test, or a database holding other tables (`schema: 'other'`); `409` `schema-too-new`; `409` `busy` while an installation operation runs | owner  |
+| `POST /api/database/test`                     | Test a connection without saving (`DatabaseConnectionTestResponse`: `ok`, `schema` — `empty`, `malva` or `other` —, `error`); `409` `schema-too-new`                                                                                                                                                                                                               | owner  |
+| `GET /api/accounts`                           | List `accounts` rows, as stored (`AccountRow`)                                                                                                                                                                                                                                                                                                                     | viewer |
+| `PUT /api/accounts/:id/type`                  | Set the account's `type` (`AccountTypeUpdateRequest`: `expected`, `next`; `null` = not set); `204`; `400` invalid id/body or unknown type; `404` no such account; `409` if the account no longer holds `expected`                                                                                                                                                  | editor |
+| `GET /api/bank-connections`                   | The bank connections (`BankConnection[]`); never the PIN or the bank's parameter data, only `has_pin`. The only bank-connection route that works in demo mode; every other route below answers `409` `{ error: 'demo-mode' }` there                                                                                                                                | viewer |
+| `GET /api/banks?q=`                           | Bank directory search by name, BLZ or BIC, at most 20 hits; `400` `invalid` unless `q` has 2–60 characters                                                                                                                                                                                                                                                         | owner  |
+| `POST /api/bank-connections/setup`            | Start the add-connection wizard for the user (`BankConnectionSetupStartRequest`); one setup per user; answers the `BankConnectionSetupState`                                                                                                                                                                                                                       | owner  |
+| `GET /api/bank-connections/setup`             | The current `BankConnectionSetupState` (`connecting`, `tan-method`, `tan`, `accounts`, `failed`); the wizard polls it while a bank dialog runs                                                                                                                                                                                                                     | owner  |
+| `POST /api/bank-connections/setup/tan-method` | Choose the TAN method; answers the setup state                                                                                                                                                                                                                                                                                                                     | owner  |
+| `POST /api/bank-connections/setup/tan`        | Answer the setup's TAN challenge (`TanAnswerRequest`); answers the setup state                                                                                                                                                                                                                                                                                     | owner  |
+| `POST /api/bank-connections/setup/complete`   | Create the connection with the chosen accounts and sync settings; `201` with the `BankConnection`                                                                                                                                                                                                                                                                  | owner  |
+| `DELETE /api/bank-connections/setup`          | Cancel the setup; `204`                                                                                                                                                                                                                                                                                                                                            | owner  |
+| `GET /api/bank-connections/:id/tan-methods`   | The TAN methods stored from the bank's parameter data                                                                                                                                                                                                                                                                                                              | owner  |
+| `PUT /api/bank-connections/:id/settings`      | Change the connection's settings (`BankConnectionSettingsRequest`); answers the `BankConnection`                                                                                                                                                                                                                                                                   | owner  |
+| `PUT /api/bank-connections/:id/pin`           | Store the PIN encrypted for automatic sync; `204`                                                                                                                                                                                                                                                                                                                  | owner  |
+| `DELETE /api/bank-connections/:id/pin`        | Forget the stored PIN; `204`                                                                                                                                                                                                                                                                                                                                       | owner  |
+| `GET /api/bank-connections/:id/accounts`      | The bank's accounts as proposals, from the stored account data (UPD)                                                                                                                                                                                                                                                                                               | owner  |
+| `PUT /api/bank-connections/:id/accounts`      | Change which bank accounts are linked to Malva accounts; `204`                                                                                                                                                                                                                                                                                                     | owner  |
+| `POST /api/bank-connections/:id/sync`         | "Sync now" (`SyncNowRequest`, optional `pin` for a connection without a stored one); starts a manual run in the background, `202`; `409` `busy` while a run of the connection is going                                                                                                                                                                             | editor |
+| `GET /api/bank-connections/:id/sync`          | The running sync (`ConnectionSyncState`): `running`, `run_id` (the running run, else the last) and the open TAN challenge, if any                                                                                                                                                                                                                                  | editor |
+| `POST /api/bank-connections/:id/sync/tan`     | Answer the running manual sync's TAN challenge (`TanAnswerRequest`)                                                                                                                                                                                                                                                                                                | editor |
+| `GET /api/bank-connections/:id/runs`          | The 20 most recent `sync_runs` of the connection (`SyncRun[]`); `404` no such connection                                                                                                                                                                                                                                                                           | viewer |
+| `DELETE /api/bank-connections/:id`            | Delete the connection; `204`                                                                                                                                                                                                                                                                                                                                       | owner  |
+| `GET /api/transactions`                       | Every `transactions` row, as stored, unfiltered and unpaged — columnar (`TransactionsResponse`)                                                                                                                                                                                                                                                                    | viewer |
+| `PATCH /api/transactions/:id`                 | Change `comment` and/or `category_id` (`TransactionUpdateRequest`: `expected`, `next`); `204`; `400` invalid id/body or unknown category; `404` no such row; `409` if the row no longer holds `expected`                                                                                                                                                           | editor |
+| `POST /api/transactions/assign-category`      | Set `category_id` on 1–10,000 selected rows (`TransactionAssignRequest`: `items` of `{ id, expected: { comment, category_id } }`, `category_id`); one DB transaction, all-or-nothing; `204`; `400` invalid body or unknown category; `409` `{ error: 'conflict', conflictIds }` if any row no longer holds its `expected`, nothing saved                           | editor |
+| `GET /api/categories`                         | List `categories` rows, as stored (`CategoryRow`)                                                                                                                                                                                                                                                                                                                  | viewer |
+| `POST /api/categories`                        | Create a `categories` row (`CategoryCreateRequest`: every column but `id` plus `taxTag`, zod-validated); answers `201` with the created `CategoryRow` as stored; `400` invalid body, unknown parent/account or unknown tax section                                                                                                                                 | editor |
+| `PUT /api/categories/:id`                     | Change every editable column (`CategoryUpdateRequest`: `expected`, `next`, `taxTag`); one DB transaction with the tag; `204`; `400` invalid body, unknown parent/account, or `{ error: 'cycle' }` when the new parent is the category itself or one of its descendants; `404` no such row; `409` if the row or its tag no longer holds `expected`                  | editor |
+| `GET /api/settings/date-presets`              | User's date presets; defaults if not stored                                                                                                                                                                                                                                                                                                                        | viewer |
+| `PUT /api/settings/date-presets`              | Save whole preset list (zod-validated); answers `204`                                                                                                                                                                                                                                                                                                              | viewer |
+| `DELETE /api/settings/date-presets`           | Restore defaults; answers `204`                                                                                                                                                                                                                                                                                                                                    | viewer |
+| `GET /api/settings/table-densities`           | User's stored density map (`TableDensities`, view → density); `{}` if not stored                                                                                                                                                                                                                                                                                   | viewer |
+| `PUT /api/settings/table-densities`           | Save the whole map (zod-validated); answers `204`                                                                                                                                                                                                                                                                                                                  | viewer |
+| `GET /api/tax-tags`                           | Every tax tag (`TaxTag[]`: `category_id`, `code`)                                                                                                                                                                                                                                                                                                                  | viewer |
+| `GET /api/tax-sections`                       | Every tax section (`TaxSection[]`), ordered by code; never the built-in `St-0`                                                                                                                                                                                                                                                                                     | viewer |
+| `POST /api/tax-sections`                      | Create a section (`TaxSection`, zod-validated); `201` with the section as stored; `400` invalid body or code; `409` `{ error: 'duplicate' }` when the code is taken                                                                                                                                                                                                | editor |
+| `PUT /api/tax-sections/:code`                 | Change a section (`TaxSectionUpdateRequest`: `expected`, `next`; a new code carries its tags along); `204`; `400` invalid body or `:code` ≠ `expected.code`; `409` `conflict` (changed or gone) or `duplicate`                                                                                                                                                     | editor |
+| `DELETE /api/tax-sections/:code`              | Delete a section; `204`; `404` no such section; `409` `{ error: 'in-use' }` while a category is tagged with it                                                                                                                                                                                                                                                     | editor |
+| `GET /api/import/status`                      | Whether a Hibiscus import may start (`ImportStatus`): only while the database holds no accounts, transactions or categories; `reason` `not-empty` or `demo-mode` otherwise                                                                                                                                                                                         | owner  |
+| `POST /api/import/hibiscus/test`              | Connect to a Hibiscus MariaDB without importing (`HibiscusSource` → `HibiscusTestResponse`: row counts and which old `hf_*` tables exist); `400` `host-not-allowed`                                                                                                                                                                                                | owner  |
+| `POST /api/import/hibiscus`                   | Import it into the empty database in one transaction (`HibiscusImportResult`); `409` `not-empty`, `demo-mode` or `busy`; `400` `host-not-allowed` or `source-failed`                                                                                                                                                                                               | owner  |
+| `POST /api/import/camt/preview`               | What importing CAMT files would do, nothing written (`StatementImportRequest` → `StatementPreviewResponse`: per statement the target account or `create`, period, entries, new, duplicates, pending); `400` `invalid-xml`, `unsupported-format`, `invalid-statement` with `file`; `409` `ambiguous-account`, `demo-mode`                                           | owner  |
+| `POST /api/import/camt`                       | Import them in one transaction (`StatementImportResult`); same errors plus `409` `busy`                                                                                                                                                                                                                                                                            | owner  |
 
 ### Shared contracts
 
@@ -238,7 +248,7 @@ by account and over time (bank formats, imported history), so the table does not
 ### Hibiscus import
 
 `src/import/` imports an existing Hibiscus database on MariaDB/MySQL (`contracts/import.d.ts`).
-It is offered only while the user's database is empty; importing into a database that already
+It is offered only while the finance database is empty; importing into a database that already
 holds data comes later, and so does H2, which will read Jameica's own export format rather than
 the encrypted H2 file.
 
@@ -254,18 +264,18 @@ the encrypted H2 file.
   References to rows the source no longer has are stored as `NULL` and counted
   (`skippedReferences`). The tables an earlier version of this app added (`hf_tax_section`,
   `hf_category_tax_tag`, `hf_user_setting`) are imported when present; of the settings only the
-  keys this app knows, of the current user (or of the only user present).
+  keys this app knows, under the importing user's username.
 - **Writing** (`import-service.ts`): everything is read and mapped first, then written in one
   transaction that re-checks emptiness under an exclusive lock, inserts in batches of 1,000, keeps
-  the source ids and moves the identity sequences on. The user is marked busy meanwhile, and a
-  second import of the same user answers `409` `busy`.
+  the source ids and moves the identity sequences on. The installation is marked busy meanwhile,
+  and a second import answers `409` `busy`.
 - **Frontend** (`features/import/`): setup offers the import as an optional second step after the
-  database (postgres); Settings → Import offers it later (also in `local` mode). Both end with a
+  database (postgres); Settings → Import offers it later (also in `local` mode). Owners only. Both end with a
   full page load, so settings services loaded earlier start fresh.
 
 ### User settings
 
-Per-user settings are stored in the `settings` table of the user's own database (one user per database, so no user column). The
+Each user's settings are stored in the `settings` table of the finance database, under the user's username. The
 shared contract `@malva/shared/contracts/user-settings` defines the setting types.
 
 **Date presets** (first setting): relative units like "current month" or fixed date ranges, each
@@ -538,7 +548,7 @@ Pieces:
   `accounts.balance`/`balance_date` follow the closing balance unless a newer one is stored.
 - `statement-service.ts` — preview and import. A statement goes to the one account with its IBAN;
   without one the account is created from the statement, several → `ambiguous-account`. An import
-  is all files in one transaction, all-or-nothing, marked as a user operation (`busy`). Demo mode
+  is all files in one transaction, all-or-nothing, marked as an installation-wide operation (`busy`). Demo mode
   is refused.
 
 #### FinTS sync
@@ -565,14 +575,17 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
 - `bank-connections/setup-service.ts` — the add-connection wizard: one setup per user, in memory,
   which expires 15 minutes after the user's last activity. `connection-service.ts` serves the
   connection panel (TAN methods and accounts from the stored BPD/UPD, PIN, links).
-- `bank-connections/sync-service.ts` — one run per connection at a time (`busy` otherwise). Each
+- `bank-connections/sync-service.ts` — one run per connection at a time, whoever starts it (`busy`
+  otherwise). The run's TAN challenge is keyed by the connection only, so an editor can answer the
+  TAN of a run another user started. Each
   linked account is fetched from its newest booked transaction's date minus 10 days (without a
   booked transaction: all the bank has) and stored through `statement-merge.ts` in one
   transaction under the same table lock as the CAMT upload, so the two cannot interleave. A run
   is a `sync_runs` row; the last 50 per connection are kept. A TAN request in a scheduled run
   pauses the connection (`paused_reason` `tan-required`); a rejected PIN or login pauses it
   with `pin-rejected`, so a scheduled run never repeats it until the bank locks the login. A manual run lifts a pause.
-- `bank-connections/scheduler.ts` — a 1-minute tick. A connection is due when its interval has
+- `bank-connections/scheduler.ts` — a 1-minute tick over the connections of the one finance database
+  (not over users). A connection is due when its interval has
   passed since the last successful sync (any trigger). It skips connections with the interval
   `off`, paused ones and ones without a stored PIN, runs at most 4 scheduled runs per rolling 24
   hours and does not retry within an hour. It does not start in demo mode or without a product ID.
@@ -645,55 +658,88 @@ no code outside this folder touches dockview. All pages but the settings use it.
 ## Multi-user
 
 Several people can use one deployment. The only identity is the username the authenticating proxy
-asserts (`AUTH_HEADER_USER`, filtered by `ALLOWED_USERS`); nothing from the IdP is duplicated.
-This section is about `DATA_SOURCE=postgres`; `local` serves exactly one user and `demo` shares one
-in-memory database between all of them.
+asserts (`AUTH_HEADER_USER`); nothing from the IdP is duplicated. Each user has a role stored in the
+app database, and a signed-in user without a role can only ask for access. The decision is recorded in
+[ADR 0007](adr/0007-roles-and-shared-database.md).
+This section is about `DATA_SOURCE=postgres`; `local` and `demo` serve exactly one user, `INITIAL_OWNER`,
+who is owner and has no user management.
 
-- **Per-user database.** Each user configures their own PostgreSQL database in the web UI (host,
-  port, name, user, password). The settings live in `app_users`, one row per username, in the
-  **app database** (`DB_*`, migrated at startup). A request's user is resolved to their database
-  (`middleware/user-db.ts`) and the rest of the request runs inside the user context (see Data
-  sources). `/api/me` and `/api/user/*` run without opening the user's database, so a broken or
-  too new one can still be repaired; every other route answers `409` `database-not-configured`
-  for a user without a database. Pools are created lazily and cached per user, versioned by
-  `app_users.db_version`; saving new settings swaps the pool. The user migrations run once per
-  pool before its first use (a failure is retried on the next request).
-- **One user per database.** `PUT /api/user/database` answers `409` `database-in-use` when another
-  username already has the same host (compared case-insensitively), port and database name. A
-  friendly pre-check does the lookup; the decision is made by a unique index on
-  (`lower(db_host)`, `db_port`, `db_name`) of `app_users`, whose violation maps to the same `409`,
-  so two simultaneous saves cannot both win. The row is written with `INSERT … ON CONFLICT
-(username) DO UPDATE`, whose conflict target is the username only, so a clash on the database
-  index raises the error instead of touching the other user's row.
+Access rules (`x` = allowed):
+
+|                                                                                 | no role | viewer | editor | owner |
+| ------------------------------------------------------------------------------- | ------- | ------ | ------ | ----- |
+| Own status, About, request access                                               | x       | x      | x      | x     |
+| See accounts, transactions, categories, tax sections, connections, runs; export |         | x      | x      | x     |
+| Own date presets and table densities                                            |         | x      | x      | x     |
+| Edit transactions, categories, account types, tax sections                      |         |        | x      | x     |
+| "Sync now", read sync state, answer its TAN                                     |         |        | x      | x     |
+| Add, change, delete connections; PIN; account links                             |         |        |        | x     |
+| CAMT and Hibiscus import                                                        |         |        |        | x     |
+| Database connection                                                             |         |        |        | x     |
+| Grant, change, remove roles                                                     |         |        |        | x     |
+
+- **Role check.** `middleware/access.ts` reads the user's role on every request (no cache, so a change
+  applies at once). `requireRole(minimum)` answers `403` `access-required` without a role and
+  `role-not-sufficient` below the minimum. `app.ts` mounts every router with its read and write role;
+  `bank-connections.ts` sets one on every route. Routes are never matched by URL string, because
+  Express ignores case and trailing slashes. `app.spec.ts` fails for a route without a declared role.
+- **Order.** Authentication (`middleware/auth.ts`), role check, finance database
+  (`middleware/finance-db.ts`), router. Nobody without a role opens the finance database.
+- **One finance database.** The installation has one database for all users, with the same
+  versioned swap, memoised migrations and `ALLOWED_DB_HOSTS` check as before, behind
+  `db/finance-database.ts` (see Data sources). Its connection is the one row of `database_connection`.
+- **Becoming owner.** `INITIAL_OWNER` (one username, exactly as the proxy asserts it) is the owner
+  while no connection is stored. The first successful save writes the connection and that user's
+  owner row in one transaction. From then on only `app_users` counts, so the variable has no effect;
+  a typo is fixed by restarting before setup.
+- **Requests and roles.** `POST /api/access-request` stores an open request (`role` `NULL`). An owner
+  grants a role or declines the request; declining or removing deletes the row, and the person can
+  ask again. Owners are not limited in number, but the last one cannot be removed or demoted: changing
+  or removing an owner locks the owner rows (`SELECT … FOR UPDATE`, ordered by username) in the same
+  transaction, and the last one gets `409` `last-owner`.
 - **Host allowlist.** The operator sets `ALLOWED_DB_HOSTS` (comma-separated `host` or
-  `host:port`). It is checked when the settings are saved and tested, and again before every pool
-  is created, so users cannot point the server at arbitrary hosts. An entry without a port allows
-  every port of that host.
-- **Database user.** The PostgreSQL role of each user database needs only that database, with the
+  `host:port`). It is checked when the connection is saved and tested, and again before the
+  database is opened, so the owner cannot point the server at arbitrary hosts. An entry without a
+  port allows every port of that host.
+- **Database user.** The PostgreSQL role of the finance database needs only that database, with the
   right to create tables in its `public` schema (for the migrations). The app's own `DB_*` role
   needs its app database.
-- **Server key.** `CREDENTIALS_KEY` (base64 of 32 random bytes) encrypts the users' database
-  passwords (AES-256-GCM, `db/credential-crypto.ts`); the app must open a user's database without
-  the user, so nothing stronger is possible. Losing it means every user enters their database
-  password again. `local` needs the key too, for the bank PINs (the launcher creates it in its data
-  folder); `demo` stores nothing and needs none.
-- **Busy and reconfiguring registry** (`db/user-activity.ts`). Per user, a reconfiguration (saving
-  the database) is exclusive with operations that must not see the database switch underneath
-  them; the conflict is `409` `busy`. Each check and its mark happen in one synchronous turn. **The
-  registry lives in process memory, so only a single backend process is supported.**
+- **Server key.** `CREDENTIALS_KEY` (base64 of 32 random bytes) encrypts the database password and
+  the bank PINs (AES-256-GCM, `db/credential-crypto.ts`); the app must open the finance database
+  without any user's input, so nothing stronger is possible. Losing it means the password and every
+  PIN are entered again. `local` needs the key too (the launcher creates it in its data folder);
+  `demo` stores nothing and needs none.
+- **Locks per installation.** Everything that must not run twice on the shared data is locked for the
+  whole installation, not per user: the busy and reconfiguring state (`db/activity.ts`: a
+  reconfiguration of the database is exclusive with operations that must not see the database switch
+  underneath them; the conflict is `409` `busy`), the sync runs (`runKey` in `sync-service.ts`, see
+  Bank sync) and the Hibiscus import (`importing` in `import-service.ts`). Each check and its mark
+  happen in one synchronous turn. The add-connection wizard stays per user. **The state lives in
+  process memory, so only a single backend process is supported.**
 
 ### Frontend
 
-- `MeService` loads `/api/me` into a signal (`isDemo`, `isLocal` from `dataSource`). The `:locale`
-  routes have a `canMatch` guard (`databaseConfiguredGuard`) that redirects to `/:locale/setup`
-  while `database` is `unconfigured`; the setup route has the inverse guard. An HTTP interceptor
-  sends the user to setup on any `409` `database-not-configured`.
-- **Setup** (`features/setup`): the database step — host from the allowlist, port (5432), name,
-  user, password, "Test connection". The test says whether the database is empty (Malva creates
+- `MeService` loads `/api/me` into a signal: `role`, `canEdit` (editor or owner), `isOwner`, and
+  `isDemo` and `isLocal` from `dataSource`.
+- **Guards.** `core/guards/access.guard.ts` sends a user without a role to the access page. The
+  setup route and the owner-only settings tabs need the owner role. `core/utils/access.ts`
+  (`landingOf`) picks the first page the role may open. `core/interceptors/access.interceptor.ts`
+  sends `access-required` to the access page and reloads `/api/me` on `role-not-sufficient`.
+  The database-not-configured redirect to setup is unchanged, but only owners reach setup.
+- **Access page** (`features/access`, `/:locale/access`): "Request access", then "Requested, waiting for
+  an owner". It also covers a user in `local` or `demo` who cannot be given access.
+- **Setup** (`features/setup`, owners only): the database step — host from the allowlist, port (5432),
+  name, user, password, "Test connection". The test says whether the database is empty (Malva creates
   its tables when saved), already a Malva database (used as it is) or holds other tables (saving
   is disabled).
+- **Settings → Users** (`features/settings`, owners only): open requests first (grant a role or
+  decline), then the users with a role picker and a remove action, in `<app-data-table>`.
 - **Settings → Database** shows the same form (an empty password keeps the stored one); in
-  `local` mode a read-only note, in `demo` mode the demo notice.
+  `local` mode a read-only note, in `demo` mode the demo notice. Owners only.
+- **Read-only states.** Viewers see read-only panels: category form and create, transaction panel,
+  category assignment and selection bar, account type, tax sections. "Sync now" needs `canEdit`; adding
+  a connection, the connection form, the PIN and the links need `isOwner`. The backend is the actual
+  protection; these checks only avoid dead ends.
 - **About** (`features/about`, lazy): opened from the user menu. The route `/:locale/about` has only
   `supportedLocaleGuard`, so it works before the database is set up. Its children are `project`
   (the default: author, focus, origin) and `release-notes` (newest first, from
@@ -719,8 +765,8 @@ comes from two independent, always-on layers:
    - a matching value in a second header carrying a pre-shared secret (env
      `INTERNAL_PROXY_SECRET`, compared in constant time)
 
-   Missing or mismatched → `401`. A request whose identity header value isn't in the required
-   `ALLOWED_USERS` allowlist (comma-separated usernames/emails) → `403`.
+   Missing or mismatched → `401`. A signed-in user without a role gets `403` on every route except
+   `/api/me`, `/api/about` and `/api/access-request` (see [Multi-user](#multi-user)).
 
 There is deliberately no `APP_ENV`-gated bypass anywhere near this check — an earlier draft of
 this design trusted a plain dev-mode header with no secret, which would have been silently
@@ -847,12 +893,12 @@ locale data in `app.config.ts`, and add a `locale.<code>` label to every diction
 
 ## Settings
 
-Per-user settings are accessed via a route-based tab interface at `/:locale/settings/<tab>`,
+Settings are accessed via a route-based tab interface at `/:locale/settings/<tab>`,
 with all tabs defined in a single source (`SETTINGS_TABS` in `settings-tabs.ts`). The route
 structure is: root shell component loads the active tab child route lazily. The first tab is
-the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: four tabs. **Database** manages the
-user's own database (see Multi-user), **Import** imports a Hibiscus database (see Hibiscus
-import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. **Layouts** lists
+the default. Settings are reachable from the shell's navigation and the user menu. Currently implemented: five tabs. **Database** sets the finance database's connection (owners
+only, see Multi-user), **Users** grants and removes roles (owners only), **Import** imports a Hibiscus
+database (owners only, see Hibiscus import). **Date range presets** shows a preset picker on the left; picking one saves it immediately. **Layouts** lists
 the docked views, says which of them this browser has a saved arrangement for, and resets each one
 (see [Docked views](#docked-views)). (The former
 Table density tab and its demo table were removed; density is chosen in each page's toolbar.)
@@ -861,7 +907,7 @@ Table density tab and its demo table were removed; density is chosen in each pag
 
 See the root `README.md` for the full setup. In short: `pnpm start:local`
 (`scripts/start-local.sh`) starts the local PostgreSQL container (`docker-compose.dev.yml`; app
-database `malva_app`, user database `malva`, created by `docker/postgres-init/`) and both packages
+database `malva_app`, finance database `malva`, created by `docker/postgres-init/`) and both packages
 together, with the auth contract satisfied automatically (see above) — no manual token setup
 needed. An `.env.dev.local` from the MariaDB days is migrated once (backup first): its MariaDB
 values move to `HIBISCUS_DB_*`, and the old Hibiscus MariaDB then starts too, under the compose

@@ -1,15 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import type { UserDatabaseTestResponse, UserError } from '@malva/shared/contracts/user';
+import type { DatabaseConnectionTestResponse, UserError } from '@malva/shared/contracts/user';
 
-const USER_ERRORS: readonly UserError['error'][] = [
-  'database-not-configured',
-  'host-not-allowed',
-  'busy',
-  'database-in-use',
-  'schema-too-new',
-  'demo-mode',
-  'local-mode',
-];
+/** Every code; a `Record` so that the compiler names one that is missing. */
+const USER_ERRORS: Record<UserError['error'], true> = {
+  'access-required': true,
+  'role-not-sufficient': true,
+  'unknown-user': true,
+  'last-owner': true,
+  'database-not-configured': true,
+  'host-not-allowed': true,
+  busy: true,
+  'schema-too-new': true,
+  'demo-mode': true,
+  'local-mode': true,
+};
+
+function isUserError(code: unknown): code is UserError['error'] {
+  return typeof code === 'string' && Object.hasOwn(USER_ERRORS, code);
+}
 
 /**
  * The `UserError.error` an HTTP failure carried, or `null` for any other failure (network, 5xx,
@@ -20,14 +28,14 @@ export function userErrorOf(failure: unknown): UserError['error'] | null {
   const body: unknown = failure.error;
   if (typeof body !== 'object' || body === null || !('error' in body)) return null;
   const code: unknown = body.error;
-  return USER_ERRORS.find((known: UserError['error']) => known === code) ?? null;
+  return isUserError(code) ? code : null;
 }
 
 /**
- * The connection test result a failed `PUT /api/user/database` carried (`400` with a
- * `UserDatabaseTestResponse`), or `null` for any other failure.
+ * The connection test result a failed `PUT /api/database` carried (`400` with a
+ * `DatabaseConnectionTestResponse`), or `null` for any other failure.
  */
-export function testResultOf(failure: unknown): UserDatabaseTestResponse | null {
+export function testResultOf(failure: unknown): DatabaseConnectionTestResponse | null {
   if (!(failure instanceof HttpErrorResponse) || failure.status !== 400) return null;
   const body: unknown = failure.error;
   if (

@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type {
   TransactionEditableFields,
   TransactionRow,
@@ -7,6 +7,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import { DraftGuard } from '../../../core/drafts/draft-guard';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
+import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { traceIdOf } from '../../../core/utils/trace-id';
 import { DockingController } from '../../../shared/docking/docking.controller';
@@ -55,6 +56,7 @@ export class TransactionEditor {
   private readonly guard = inject(DraftGuard);
   private readonly docking = inject(DockingController);
   private readonly i18n = inject(TranslationService);
+  private readonly me = inject(MeService);
 
   private readonly draft = signal<TransactionDraft | null>(null);
   private running: Promise<boolean> | null = null;
@@ -94,10 +96,20 @@ export class TransactionEditor {
       subject: computed<string>(() => this.subject()),
       dirty: this.dirty,
       saving: this.saving,
-      save: (): Promise<boolean> => this.save(),
+      // The draft may be gone already, when the role was taken away while the question was open.
+      save: (): Promise<boolean> => (this.dirty() ? this.save() : Promise.resolve(true)),
       discard: (): void => this.discard(),
     });
     inject(DestroyRef).onDestroy(unregister);
+    // Input that can no longer be saved must not keep the user on the page.
+    effect((): void => {
+      if (this.me.canEdit()) return;
+      untracked((): void => {
+        this.discard();
+        this.bulkCategory.set(undefined);
+        this.bulkFailure.set(null);
+      });
+    });
   }
 
   /** Makes a transaction the active one, unless the user wants to keep editing the current one. */

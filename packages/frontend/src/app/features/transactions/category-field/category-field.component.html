@@ -5,11 +5,12 @@
   cdkOverlayOrigin
   type="button"
   class="category-field__trigger"
+  [class.category-field__trigger--readonly]="readOnly()"
   aria-haspopup="dialog"
   [id]="id"
   [attr.aria-labelledby]="id + '-label ' + id"
   [attr.aria-expanded]="isOpen()"
-  [disabled]="disabled()"
+  [disabled]="disabled() || readOnly()"
   (click)="isOpen.set(!isOpen())"
 >
   @if (shownId() !== null) {

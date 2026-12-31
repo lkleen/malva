@@ -27,6 +27,7 @@ import type { StoredBankingInformation } from '../banking-information';
 /** Fixtures of the bank-connection service specs: a fake bank, PGlite and the three services. */
 
 export const USER = 'alice@example.com';
+export const OTHER_USER = 'bob@example.com';
 export const PIN = '12345';
 export const TODAY = '2026-12-21';
 
@@ -183,6 +184,8 @@ export interface Harness {
   readonly connections: ConnectionService;
   /** Runs `fn` in `USER`'s context on the harness database. */
   run<T>(fn: () => Promise<T> | T): Promise<T>;
+  /** Runs `fn` as `user` (`null`: scheduled work) on the harness database. */
+  runAs<T>(user: string | null, fn: () => Promise<T> | T): Promise<T>;
 }
 
 /** Records statement requests; the session's other methods go to the fake as they are. */
@@ -238,6 +241,8 @@ export async function createHarness(script: FakeBankScript): Promise<Harness> {
     bankConnections,
     sync,
   });
+  const runAs = <T>(user: string | null, fn: () => Promise<T> | T): Promise<T> =>
+    runWithUserContext({ user, database: db }, async (): Promise<T> => fn());
   return {
     db,
     bank,
@@ -250,8 +255,8 @@ export async function createHarness(script: FakeBankScript): Promise<Harness> {
     sync,
     setup,
     connections,
-    run: <T>(fn: () => Promise<T> | T): Promise<T> =>
-      runWithUserContext({ user: USER, database: db }, async (): Promise<T> => fn()),
+    run: <T>(fn: () => Promise<T> | T): Promise<T> => runAs(USER, fn),
+    runAs,
   };
 }
 

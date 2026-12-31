@@ -21,6 +21,7 @@ import {
   failedRequest,
   traceparentOf,
 } from '../../../core/utils/testing/traced-response';
+import { provideMe } from '../../panels/testing/me-stub';
 
 function section(code: string, name: string): TaxSection {
   return {
@@ -62,6 +63,7 @@ describe('CategoryCreateDialogComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         CategoryDialogs,
+        provideMe(),
         { provide: FinanceStore, useFactory: () => source },
         { provide: TaxTagsService, useValue: { tags, load: () => loadTags(), applySaved } },
         {

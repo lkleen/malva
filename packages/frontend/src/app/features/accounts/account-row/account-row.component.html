@@ -11,21 +11,31 @@
     <span class="account-card__iban">{{ account().iban }}</span>
   }
 </div>
-<select
-  class="account-card__type"
-  [attr.aria-label]="i18n.t('accounts.type.label', { account: accountLabel(account()) })"
-  [disabled]="saving()"
-  (change)="changeType($event)"
->
-  <option [value]="unset" [selected]="account().type === null">
-    {{ i18n.t('accounts.type.unset') }}
-  </option>
-  @for (type of accountTypes; track type) {
-    <option [value]="type" [selected]="account().type === type">
-      {{ i18n.t(typeLabelKeys[type]) }}
+@if (canEdit()) {
+  <select
+    class="account-card__type"
+    [attr.aria-label]="i18n.t('accounts.type.label', { account: accountLabel(account()) })"
+    [disabled]="saving()"
+    (change)="changeType($event)"
+  >
+    <option [value]="unset" [selected]="account().type === null">
+      {{ i18n.t('accounts.type.unset') }}
     </option>
-  }
-</select>
+    @for (type of accountTypes; track type) {
+      <option [value]="type" [selected]="account().type === type">
+        {{ i18n.t(typeLabelKeys[type]) }}
+      </option>
+    }
+  </select>
+} @else {
+  @let type = account().type;
+  <span class="account-card__type-value">
+    <span class="visually-hidden">{{
+      i18n.t('accounts.type.label', { account: accountLabel(account()) })
+    }}</span>
+    {{ i18n.t(type === null ? 'accounts.type.unset' : typeLabelKeys[type]) }}
+  </span>
+}
 <div class="account-card__balance">
   @let balance = account().balance;
   @if (balance !== null) {

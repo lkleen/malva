@@ -36,6 +36,7 @@ export class AccountsComponent {
   protected readonly i18n = inject(TranslationService);
   /** Demo mode has no bank connections, so nothing to add. */
   protected readonly isDemo = inject(MeService).isDemo;
+  protected readonly isOwner = inject(MeService).isOwner;
   private readonly finance = inject(FinanceStore);
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly dialogs = inject(BankConnectionDialogs);

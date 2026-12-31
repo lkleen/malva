@@ -1,5 +1,4 @@
-import type { Repositories } from './repositories';
-import type { AppUserRepository } from './app-user';
+import type { AppRepositories, Repositories } from './repositories';
 import { PostgresAccountRepository } from './account';
 import { PostgresTransactionRepository } from './transaction';
 import { PostgresCategoryRepository } from './category';
@@ -10,13 +9,14 @@ import { PostgresBankConnectionRepository } from './bank-connection';
 import { PostgresSyncRunRepository } from './sync-run';
 
 /**
- * Create repository instances for the Postgres/PGlite backend. `appUsers` is the data source's own
- * (the app database with `postgres`, none with local/demo data); the user repositories use the
- * user database (from `getDb()` in the user context).
+ * Create repository instances for the Postgres/PGlite backend. `appRepositories` are the data
+ * source's own (the app database with `postgres`, fixed ones with local/demo data); the others use
+ * the finance database (from `getDb()` in the user context).
  */
-export function createRepositories(appUsers: AppUserRepository): Repositories {
+export function createRepositories(appRepositories: AppRepositories): Repositories {
   return {
-    appUsers,
+    appUsers: appRepositories.appUsers,
+    databaseConnection: appRepositories.databaseConnection,
     accounts: new PostgresAccountRepository(),
     transactions: new PostgresTransactionRepository(),
     categories: new PostgresCategoryRepository(),

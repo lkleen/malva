@@ -8,7 +8,7 @@ import type { DataSource } from '../config/config';
 import { runWithUserContext } from '../db/database';
 import type { Db } from '../db/database';
 import { createTestDb } from '../db/test-db';
-import { beginReconfiguring, endReconfiguring, UserBusyError } from '../db/user-activity';
+import { beginReconfiguring, endReconfiguring, BusyError } from '../db/activity';
 import { seedAccount } from '../repositories/testing/seed';
 import { DEFAULT_TAX_SECTIONS } from '../tax/tax-section-defaults';
 import { HibiscusSourceError } from './hibiscus-reader';
@@ -113,8 +113,8 @@ function service(dataSource: DataSource = 'local'): ImportService {
   });
 }
 
-function asUser<T>(fn: () => Promise<T>): Promise<T> {
-  return runWithUserContext({ user: USER, database: db }, fn);
+function asUser<T>(fn: () => Promise<T>, user: string = USER): Promise<T> {
+  return runWithUserContext({ user, database: db }, fn);
 }
 
 async function count(table: string): Promise<number> {
@@ -232,8 +232,8 @@ describe('ImportService.importHibiscus', () => {
       { category_id: 10, code: 'St-0' },
       { category_id: 12, code: 'St-XY' },
     ]);
-    expect(await db.query('SELECT key, value FROM settings')).toEqual([
-      { key: 'table-densities', value: { categories: 'compact' } },
+    expect(await db.query('SELECT username, key, value FROM settings')).toEqual([
+      { username: USER, key: 'table-densities', value: { categories: 'compact' } },
     ]);
   });
 
@@ -362,7 +362,7 @@ describe('ImportService.importHibiscus', () => {
     expect(await count('accounts')).toBe(0);
   });
 
-  it('refuses a second import of the same user while one runs', async () => {
+  it('refuses a second import, also of another user, while one runs', async () => {
     let release: () => void = () => undefined;
     reader.onRead = () =>
       new Promise<void>((resolve: () => void) => {
@@ -373,21 +373,40 @@ describe('ImportService.importHibiscus', () => {
     // Let the first import reach the read.
     await new Promise((resolve) => setTimeout(resolve, 20));
 
-    await expect(asUser(() => imports.importHibiscus(SOURCE))).rejects.toBeInstanceOf(
-      UserBusyError,
+    await expect(asUser(() => imports.importHibiscus(SOURCE))).rejects.toBeInstanceOf(BusyError);
+    await expect(asUser(() => imports.importHibiscus(SOURCE), 'bob')).rejects.toBeInstanceOf(
+      BusyError,
     );
     release();
     await expect(first).resolves.toMatchObject({ accounts: 2 });
   });
 
-  it('refuses while the user reconfigures their database', async () => {
-    beginReconfiguring(USER);
+  it('runs exactly one of two imports two users start at once', async () => {
+    const imports: ImportService = service();
+
+    const results = await Promise.allSettled([
+      asUser(() => imports.importHibiscus(SOURCE), 'alice'),
+      asUser(() => imports.importHibiscus(SOURCE), 'bob'),
+    ]);
+
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected']);
+    expect(results[1]).toMatchObject({ reason: expect.any(BusyError) });
+    expect(reader.reads).toBe(1);
+    expect(await count('accounts')).toBe(2);
+    // The finished import freed the slot: now the data refuses the next one, not `busy`.
+    await expect(asUser(() => imports.importHibiscus(SOURCE), 'bob')).rejects.toBeInstanceOf(
+      ImportRefusedError,
+    );
+  });
+
+  it('refuses while the database is being reconfigured', async () => {
+    beginReconfiguring();
     try {
       await expect(asUser(() => service().importHibiscus(SOURCE))).rejects.toBeInstanceOf(
-        UserBusyError,
+        BusyError,
       );
     } finally {
-      endReconfiguring(USER);
+      endReconfiguring();
     }
   });
 

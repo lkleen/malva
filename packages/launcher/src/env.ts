@@ -39,7 +39,7 @@ export function buildBackendEnv(
   env['LOG_LEVEL'] = 'info';
   env['PORT'] = String(params.backendPort);
   env['AUTH_HEADER_USER'] = USER_HEADER;
-  env['ALLOWED_USERS'] = LOCAL_USER;
+  env['INITIAL_OWNER'] = LOCAL_USER;
   env['INTERNAL_PROXY_SECRET'] = params.proxySecret;
   if (params.mode === 'local') {
     if (params.credentialsKey === undefined)

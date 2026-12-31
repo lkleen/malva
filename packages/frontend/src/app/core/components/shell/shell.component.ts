@@ -63,13 +63,17 @@ export class ShellComponent {
    */
   protected readonly mode = signal<ShellMode | null>(null);
 
-  protected readonly navLinks: readonly NavLink[] = [
+  private readonly allLinks: readonly NavLink[] = [
     { path: 'overview', labelKey: 'nav.overview', icon: 'overview' },
     { path: 'accounts', labelKey: 'nav.accounts', icon: 'accounts' },
     { path: 'transactions', labelKey: 'nav.transactions', icon: 'transactions' },
     { path: 'categories', labelKey: 'nav.categories', icon: 'categories' },
     { path: 'settings', labelKey: 'nav.settings', icon: 'settings' },
   ];
+  /** None for a user who can only open the access page: every link would lead back to it. */
+  protected readonly navLinks = computed<readonly NavLink[]>(() =>
+    this.me.navigable() ? this.allLinks : [],
+  );
 
   protected readonly drawerOpen = signal(false);
   private overlayRef: OverlayRef | null = null;
@@ -161,7 +165,7 @@ export class ShellComponent {
     const componentRef = this.overlayRef.attach(drawerPortal);
 
     // Pass nav links to drawer component via input
-    componentRef.setInput('navLinks', this.navLinks);
+    componentRef.setInput('navLinks', this.navLinks());
 
     this.drawerFocusTrap = this.focusTrapFactory.create(
       componentRef.location.nativeElement.parentElement!,

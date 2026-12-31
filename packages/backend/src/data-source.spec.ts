@@ -2,32 +2,35 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AppUser } from '@malva/shared/contracts/user';
 import type { TransactionRow, TransactionsResponse } from '@malva/shared/contracts/transactions';
 import type { Config, DemoConfig, LocalConfig } from './config/config';
 import { createDataSource } from './data-source';
 import type { DataSourceParts } from './data-source';
 import { runWithUserContext } from './db/database';
-import { LocalUserDatabases } from './db/local-user-databases';
-import type { UserDatabaseLookup } from './db/user-databases';
+import type { FinanceDatabaseLookup } from './db/finance-database';
+import { LocalFinanceDatabase } from './db/local-finance-database';
 import { DEMO_DATA_FILE_NAME, encodeDemoDataset } from './demo/demo-dataset';
 import type { DemoDataset } from './demo/demo-dataset';
-import { DemoUserDatabases } from './demo/demo-user-databases';
+import { DemoFinanceDatabase } from './demo/demo-finance-database';
 import { demoDatePresets } from './demo/demo-date-presets';
 import { captureLogs } from './logging/testing/capture-logs.fixture';
 import type { LogCapture } from './logging/testing/capture-logs.fixture';
 import { DATE_PRESETS_SETTING_KEY } from './settings/date-presets';
+
+const OWNER = 'alice@example.com';
 
 const COMMON = {
   LOG_LEVEL: 'silent',
   PORT: 3000,
   AUTH_HEADER_USER: 'X-Forwarded-User',
   INTERNAL_PROXY_SECRET: 'secret',
+  INITIAL_OWNER: OWNER,
 } as const;
 
 const demoConfig: DemoConfig = {
   ...COMMON,
   DATA_SOURCE: 'demo',
-  ALLOWED_USERS: ['alice@example.com', 'bob@example.com'],
 };
 
 function transaction(id: number, booking_date: string): TransactionRow {
@@ -104,11 +107,31 @@ function create(config: Config): Promise<DataSourceParts> {
   return createDataSource({ config, demoDataPath });
 }
 
-/** Runs `fn` as `user`, on the database the data source gives that user. */
+/** Runs `fn` as `user` on the data source's finance database. */
 async function asUser<T>(parts: DataSourceParts, user: string, fn: () => Promise<T>): Promise<T> {
-  const lookup: UserDatabaseLookup = await parts.databases.acquire(user);
-  if (lookup.status !== 'configured') throw new Error(`${user} is ${lookup.status}`);
+  const lookup: FinanceDatabaseLookup = await parts.financeDatabase.acquire();
+  if (lookup.status !== 'configured') throw new Error(`The database is ${lookup.status}`);
   return runWithUserContext({ user, database: lookup.database.db }, fn);
+}
+
+/** Local/demo mode: `INITIAL_OWNER` is the owner, nobody else exists and nothing can change. */
+async function expectFixedOwner(parts: DataSourceParts): Promise<void> {
+  const { appUsers, databaseConnection } = parts.repositories;
+  const owner: AppUser = { username: OWNER, role: 'owner', requestedAt: null };
+  expect(await appUsers.find(OWNER)).toEqual(owner);
+  expect(await appUsers.find('bob@example.com')).toBeNull();
+  expect(await appUsers.list()).toEqual([owner]);
+  await expect(appUsers.requestAccess('bob@example.com')).rejects.toThrow('cannot be managed');
+  await expect(appUsers.setRole(OWNER, 'viewer')).rejects.toThrow('cannot be managed');
+  await expect(appUsers.remove(OWNER)).rejects.toThrow('cannot be managed');
+  expect(await databaseConnection.get()).toBeNull();
+  await expect(
+    databaseConnection.save({
+      settings: { host: 'h', port: 5432, name: 'n', user: 'u' },
+      password: { ciphertext: Buffer.alloc(1), iv: Buffer.alloc(1), tag: Buffer.alloc(1) },
+      savedBy: OWNER,
+    }),
+  ).rejects.toThrow('can be saved');
 }
 
 describe('createDataSource with the demo data', () => {
@@ -119,21 +142,19 @@ describe('createDataSource with the demo data', () => {
   });
 
   it('builds the in-memory database from the data file', async () => {
-    expect(parts.databases).toBeInstanceOf(DemoUserDatabases);
+    expect(parts.financeDatabase).toBeInstanceOf(DemoFinanceDatabase);
     expect(parts.allowedDbHosts).toEqual([]);
     const response: TransactionsResponse = await asUser(parts, 'alice@example.com', () =>
       parts.repositories.transactions.list(),
     );
     expect(response.rows).toHaveLength(3);
-    expect(await parts.databases.databaseStatus('alice@example.com')).toBe('configured');
+    expect(await parts.financeDatabase.status()).toBe('configured');
   });
 
-  it('starts every allowed user on a date range that holds data', async () => {
-    for (const user of demoConfig.ALLOWED_USERS) {
-      expect(
-        await asUser(parts, user, () => parts.repositories.settings.get(DATE_PRESETS_SETTING_KEY)),
-      ).toEqual(demoDatePresets(dataset.generatedAt));
-    }
+  it('starts the owner on a date range that holds data', async () => {
+    expect(
+      await asUser(parts, OWNER, () => parts.repositories.settings.get(DATE_PRESETS_SETTING_KEY)),
+    ).toEqual(demoDatePresets(dataset.generatedAt));
   });
 
   it('logs that changes stay in memory', async () => {
@@ -149,8 +170,8 @@ describe('createDataSource with the demo data', () => {
     );
   });
 
-  it('has no app users and tests no database connection', async () => {
-    expect(await parts.repositories.appUsers.getDatabase('alice@example.com')).toBeNull();
+  it('has one fixed owner and no database connection to manage', async () => {
+    await expectFixedOwner(parts);
     await expect(
       parts.testDatabase({ host: 'h', port: 5432, name: 'n', user: 'u', password: 'p' }),
     ).rejects.toThrow('demo data');
@@ -167,7 +188,6 @@ describe('createDataSource with the local database', () => {
   const localConfig = (dbDir: string): LocalConfig => ({
     ...COMMON,
     DATA_SOURCE: 'local',
-    ALLOWED_USERS: ['alice@example.com'],
     LOCAL_DB_DIR: dbDir,
     CREDENTIALS_KEY: Buffer.alloc(32, 7),
   });
@@ -176,15 +196,14 @@ describe('createDataSource with the local database', () => {
     const dbDir: string = join(directory, 'local-db');
     const first: DataSourceParts = await create(localConfig(dbDir));
 
-    expect(first.databases).toBeInstanceOf(LocalUserDatabases);
+    expect(first.financeDatabase).toBeInstanceOf(LocalFinanceDatabase);
     expect(first.allowedDbHosts).toEqual([]);
-    expect(await first.databases.databaseStatus('alice@example.com')).toBe('configured');
-    expect(await first.databases.databaseStatus('bob@example.com')).toBe('unconfigured');
+    expect(await first.financeDatabase.status()).toBe('configured');
     await asUser(first, 'alice@example.com', () =>
       first.repositories.settings.put({ key: DATE_PRESETS_SETTING_KEY, value: [] }),
     );
-    const lookup: UserDatabaseLookup = await first.databases.acquire('alice@example.com');
-    if (lookup.status !== 'configured') throw new Error(`alice is ${lookup.status}`);
+    const lookup: FinanceDatabaseLookup = await first.financeDatabase.acquire();
+    if (lookup.status !== 'configured') throw new Error(`The database is ${lookup.status}`);
     await lookup.database.db.close();
 
     const second: DataSourceParts = await create(localConfig(dbDir));
@@ -197,18 +216,12 @@ describe('createDataSource with the local database', () => {
   }, 90_000); // Opens a PGlite folder twice: ~1 s alone, but over 30 s seen while the frontend and
   // backend suites run in parallel.
 
-  it('has no app users and tests no database connection', async () => {
+  it('has one fixed owner and no database connection to manage', async () => {
     const parts: DataSourceParts = await create(localConfig(join(directory, 'local-db-2')));
 
-    expect(await parts.repositories.appUsers.getDatabase('alice@example.com')).toBeNull();
+    await expectFixedOwner(parts);
     await expect(
       parts.testDatabase({ host: 'h', port: 5432, name: 'n', user: 'u', password: 'p' }),
     ).rejects.toThrow('local mode');
-  });
-
-  it('refuses more than one allowed user', async () => {
-    await expect(
-      create({ ...localConfig(join(directory, 'local-db-3')), ALLOWED_USERS: ['a', 'b'] }),
-    ).rejects.toThrow('exactly one ALLOWED_USERS');
   });
 });

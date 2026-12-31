@@ -4,18 +4,21 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import type {
-  UserDatabaseTestResponse,
-  UserDatabaseUpdateRequest,
+  DatabaseConnectionTestResponse,
+  DatabaseConnectionUpdateRequest,
 } from '@malva/shared/contracts/user';
 
 import type { DatabaseConnectionTarget } from '../db/connection';
 import { SchemaTooNewError } from '../db/migrations/migration';
-import { isReconfiguring, markUserBusy, unmarkUserBusy, UserBusyError } from '../db/user-activity';
-import type { AppUserDatabaseWrite, AppUserRepository } from '../repositories/app-user';
-import { DuplicateKeyError } from '../repositories/repository-errors';
+import { BusyError, isBusy, isReconfiguring, markBusy, unmarkBusy } from '../db/activity';
+import type { Access, AccessResolver } from '../middleware/access';
+import type {
+  DatabaseConnectionRepository,
+  DatabaseConnectionWrite,
+} from '../repositories/database-connection';
 import { CredentialCrypto } from '../db/credential-crypto';
-import { createUserDatabaseRouter } from './user-database';
-import type { UserDatabaseRouterDeps } from './user-database';
+import { createDatabaseRouter } from './database';
+import type { DatabaseRouterDeps } from './database';
 
 interface HttpResponse {
   status: number;
@@ -28,23 +31,23 @@ const STORED_PASSWORD = 'stored-pass-0815';
 const USER = 'alice';
 
 const crypto: CredentialCrypto = new CredentialCrypto(randomBytes(32));
-const invalidate: Mock<(username: string) => void> = vi.fn();
-const appUsers: {
-  getDatabase: Mock<AppUserRepository['getDatabase']>;
-  isDatabaseUsedByOther: Mock<AppUserRepository['isDatabaseUsedByOther']>;
-  saveDatabase: Mock<AppUserRepository['saveDatabase']>;
-} = { getDatabase: vi.fn(), isDatabaseUsedByOther: vi.fn(), saveDatabase: vi.fn() };
-let test: Mock<(target: DatabaseConnectionTarget) => Promise<UserDatabaseTestResponse>>;
+const invalidate: Mock<() => void> = vi.fn();
+const resolveAccess: Mock<AccessResolver> = vi.fn();
+const databaseConnection: {
+  get: Mock<DatabaseConnectionRepository['get']>;
+  save: Mock<DatabaseConnectionRepository['save']>;
+} = { get: vi.fn(), save: vi.fn() };
+let test: Mock<(target: DatabaseConnectionTarget) => Promise<DatabaseConnectionTestResponse>>;
 let server: ReturnType<Express['listen']>;
 let baseUrl: string;
 
-const withoutPassword: UserDatabaseUpdateRequest = {
+const withoutPassword: DatabaseConnectionUpdateRequest = {
   host: 'User-DB',
   port: 5432,
   name: 'alice',
   user: 'alice',
 };
-const request: UserDatabaseUpdateRequest = { ...withoutPassword, password: PASSWORD };
+const request: DatabaseConnectionUpdateRequest = { ...withoutPassword, password: PASSWORD };
 
 async function send(method: string, path: string, body?: unknown): Promise<HttpResponse> {
   const response: globalThis.Response = await fetch(`${baseUrl}${path}`, {
@@ -57,7 +60,7 @@ async function send(method: string, path: string, body?: unknown): Promise<HttpR
 }
 
 function storePassword(): void {
-  appUsers.getDatabase.mockResolvedValue({
+  databaseConnection.get.mockResolvedValue({
     settings: { host: 'user-db', port: 5432, name: 'alice', user: 'alice' },
     password: crypto.encrypt(STORED_PASSWORD),
     version: 3,
@@ -74,9 +77,10 @@ beforeAll(
         res.locals['user'] = USER;
         next();
       });
-      const deps: UserDatabaseRouterDeps = {
-        databases: { invalidate },
-        appUsers,
+      const deps: DatabaseRouterDeps = {
+        financeDatabase: { invalidate },
+        databaseConnection,
+        resolveAccess,
         crypto,
         allowedHosts: [
           { host: 'user-db', port: null },
@@ -85,9 +89,9 @@ beforeAll(
         test: (target: DatabaseConnectionTarget) => test(target),
         dataSource: 'postgres',
       };
-      app.use('/user/database', createUserDatabaseRouter(deps));
-      app.use('/demo/user/database', createUserDatabaseRouter({ ...deps, dataSource: 'demo' }));
-      app.use('/local/user/database', createUserDatabaseRouter({ ...deps, dataSource: 'local' }));
+      app.use('/database', createDatabaseRouter(deps));
+      app.use('/demo/database', createDatabaseRouter({ ...deps, dataSource: 'demo' }));
+      app.use('/local/database', createDatabaseRouter({ ...deps, dataSource: 'local' }));
       // eslint-disable-next-line @typescript-eslint/max-params, @typescript-eslint/no-unused-vars
       app.use((err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
         res.status(500).json({ error: 'Internal Server Error' });
@@ -112,22 +116,19 @@ afterAll(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  appUsers.getDatabase.mockResolvedValue(null);
+  databaseConnection.get.mockResolvedValue(null);
+  resolveAccess.mockResolvedValue({ role: 'owner', accessRequested: false });
   test = vi.fn().mockResolvedValue({ ok: true, schema: 'malva', error: null });
 });
 
 afterEach(() => {
   // Leaves no busy mark behind for the next test.
-  try {
-    unmarkUserBusy(USER);
-  } catch {
-    // Not marked: nothing to clear.
-  }
+  while (isBusy()) unmarkBusy();
 });
 
-describe('GET /user/database', () => {
+describe('GET /database', () => {
   it('answers null and the allowlist before the database is set up', async () => {
-    const response: HttpResponse = await send('GET', '/user/database');
+    const response: HttpResponse = await send('GET', '/database');
 
     expect(response).toMatchObject({
       status: 200,
@@ -138,7 +139,7 @@ describe('GET /user/database', () => {
   it('returns the settings with passwordSet and never the password', async () => {
     storePassword();
 
-    const response: HttpResponse = await send('GET', '/user/database');
+    const response: HttpResponse = await send('GET', '/database');
 
     expect(response.body).toEqual({
       database: {
@@ -154,11 +155,11 @@ describe('GET /user/database', () => {
   });
 });
 
-describe('POST /user/database/test', () => {
+describe('POST /database/test', () => {
   it('tests the sent settings and passes the result through', async () => {
     test.mockResolvedValue({ ok: true, schema: 'empty', error: null });
 
-    const response: HttpResponse = await send('POST', '/user/database/test', request);
+    const response: HttpResponse = await send('POST', '/database/test', request);
 
     expect(response).toMatchObject({
       status: 200,
@@ -169,7 +170,7 @@ describe('POST /user/database/test', () => {
 
   it('uses the stored password when none is sent', async () => {
     storePassword();
-    await send('POST', '/user/database/test', withoutPassword);
+    await send('POST', '/database/test', withoutPassword);
 
     expect(test.mock.calls[0]?.[0].password).toBe(STORED_PASSWORD);
   });
@@ -179,7 +180,7 @@ describe('POST /user/database/test', () => {
     ['a host that only ends like an allowed one', { host: 'x.user-db' }],
     ['an allowed host on another port', { host: '10.0.0.5', port: 5432 }],
   ])('rejects %s with host-not-allowed', async (_label: string, change: object) => {
-    const response: HttpResponse = await send('POST', '/user/database/test', {
+    const response: HttpResponse = await send('POST', '/database/test', {
       ...request,
       ...change,
     });
@@ -191,7 +192,7 @@ describe('POST /user/database/test', () => {
   it('answers 409 schema-too-new for a newer Malva schema', async () => {
     test.mockRejectedValue(new SchemaTooNewError(2, 1));
 
-    const response: HttpResponse = await send('POST', '/user/database/test', request);
+    const response: HttpResponse = await send('POST', '/database/test', request);
 
     expect(response).toMatchObject({ status: 409, body: { error: 'schema-too-new' } });
   });
@@ -199,11 +200,11 @@ describe('POST /user/database/test', () => {
   it('hands any other test failure to the error handler', async () => {
     test.mockRejectedValue(new Error('boom'));
 
-    expect((await send('POST', '/user/database/test', request)).status).toBe(500);
+    expect((await send('POST', '/database/test', request)).status).toBe(500);
   });
 
   it('never echoes the password, not even in a validation error', async () => {
-    const response: HttpResponse = await send('POST', '/user/database/test', {
+    const response: HttpResponse = await send('POST', '/database/test', {
       ...request,
       port: 'not a port',
     });
@@ -213,32 +214,49 @@ describe('POST /user/database/test', () => {
   });
 });
 
-describe('PUT /user/database', () => {
-  it('answers 409 database-in-use when another user has the database', async () => {
-    appUsers.isDatabaseUsedByOther.mockResolvedValue(true);
+describe('PUT /database', () => {
+  it.each([
+    ['access-required', null],
+    ['role-not-sufficient', 'viewer'],
+    ['role-not-sufficient', 'editor'],
+  ] as const)(
+    'answers 403 %s when the role became %s before the save',
+    async (error: string, role: Access['role']) => {
+      let tested: boolean = false;
+      test.mockImplementation(async (): Promise<DatabaseConnectionTestResponse> => {
+        tested = true;
+        return { ok: true, schema: 'malva', error: null };
+      });
+      // Only the answer after the test may count: the test can take seconds.
+      resolveAccess.mockImplementation(async (): Promise<Access> => {
+        return { role: tested ? role : 'owner', accessRequested: false };
+      });
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+      const response: HttpResponse = await send('PUT', '/database', request);
 
-    expect(response).toMatchObject({ status: 409, body: { error: 'database-in-use' } });
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
-  });
+      expect(response).toMatchObject({ status: 403, body: { error } });
+      expect(resolveAccess).toHaveBeenLastCalledWith(USER);
+      expect(databaseConnection.save).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
+      expect(isReconfiguring()).toBe(false);
+    },
+  );
 
-  it('answers 409 database-in-use when the unique key rejects a concurrent save', async () => {
-    appUsers.saveDatabase.mockRejectedValue(new DuplicateKeyError('The database of another user'));
+  it('saves nothing when the role cannot be looked up again', async () => {
+    resolveAccess.mockRejectedValue(new Error('app db down'));
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
-
-    expect(response).toMatchObject({ status: 409, body: { error: 'database-in-use' } });
-    expect(invalidate).not.toHaveBeenCalled();
+    expect((await send('PUT', '/database', request)).status).toBe(500);
+    expect(databaseConnection.save).not.toHaveBeenCalled();
+    expect(isReconfiguring()).toBe(false);
   });
 
   it('tests, saves the password encrypted and drops the old pool', async () => {
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response.status).toBe(204);
     expect(response.text).toBe('');
-    const write: AppUserDatabaseWrite | undefined = appUsers.saveDatabase.mock.calls[0]?.[0];
-    expect(write?.username).toBe(USER);
+    const write: DatabaseConnectionWrite | undefined = databaseConnection.save.mock.calls[0]?.[0];
+    expect(write?.savedBy).toBe(USER);
     expect(write?.settings).toEqual({
       host: 'User-DB',
       port: 5432,
@@ -247,91 +265,91 @@ describe('PUT /user/database', () => {
     });
     expect(write?.password.ciphertext.toString('utf8')).not.toContain(PASSWORD);
     expect(write === undefined ? null : crypto.decrypt(write.password)).toBe(PASSWORD);
-    expect(invalidate).toHaveBeenCalledWith(USER);
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 
   it('keeps the stored password when none is sent', async () => {
     storePassword();
-    expect((await send('PUT', '/user/database', withoutPassword)).status).toBe(204);
+    expect((await send('PUT', '/database', withoutPassword)).status).toBe(204);
 
-    const write: AppUserDatabaseWrite | undefined = appUsers.saveDatabase.mock.calls[0]?.[0];
+    const write: DatabaseConnectionWrite | undefined = databaseConnection.save.mock.calls[0]?.[0];
     expect(write === undefined ? null : crypto.decrypt(write.password)).toBe(STORED_PASSWORD);
   });
 
   it('requires the password the first time', async () => {
-    const response: HttpResponse = await send('PUT', '/user/database', withoutPassword);
+    const response: HttpResponse = await send('PUT', '/database', withoutPassword);
 
     expect(response).toMatchObject({
       status: 400,
       body: { error: 'Invalid request', details: { fieldErrors: { password: ['Required'] } } },
     });
     expect(test).not.toHaveBeenCalled();
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
   });
 
   it('refuses a host off the allowlist without testing or saving', async () => {
-    const response: HttpResponse = await send('PUT', '/user/database', {
+    const response: HttpResponse = await send('PUT', '/database', {
       ...request,
       host: 'evil-db',
     });
 
     expect(response).toMatchObject({ status: 400, body: { error: 'host-not-allowed' } });
     expect(test).not.toHaveBeenCalled();
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
   });
 
   it('answers a failing test with 400 and the test result, without saving', async () => {
     test.mockResolvedValue({ ok: false, schema: null, error: 'Access denied' });
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response).toMatchObject({
       status: 400,
       body: { ok: false, schema: null, error: 'Access denied' },
     });
     expect(response.text).not.toContain(PASSWORD);
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
   });
 
   it('refuses a database holding other tables with 400 and the test result', async () => {
     test.mockResolvedValue({ ok: true, schema: 'other', error: null });
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response).toMatchObject({
       status: 400,
       body: { ok: true, schema: 'other', error: null },
     });
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
   it('saves an empty database, where Malva creates its tables on first use', async () => {
     test.mockResolvedValue({ ok: true, schema: 'empty', error: null });
 
-    expect((await send('PUT', '/user/database', request)).status).toBe(204);
-    expect(appUsers.saveDatabase).toHaveBeenCalledOnce();
-    expect(invalidate).toHaveBeenCalledWith(USER);
+    expect((await send('PUT', '/database', request)).status).toBe(204);
+    expect(databaseConnection.save).toHaveBeenCalledOnce();
+    expect(invalidate).toHaveBeenCalledOnce();
   });
 
   it('answers 409 schema-too-new for a newer Malva schema, without saving', async () => {
     test.mockRejectedValue(new SchemaTooNewError(2, 1));
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response).toMatchObject({ status: 409, body: { error: 'schema-too-new' } });
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
-    expect(isReconfiguring(USER)).toBe(false);
+    expect(isReconfiguring()).toBe(false);
   });
 
-  it('answers 409 busy while other work of the user runs', async () => {
-    markUserBusy(USER);
+  it('answers 409 busy while other work runs', async () => {
+    markBusy();
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response).toMatchObject({ status: 409, body: { error: 'busy' } });
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
   });
 
@@ -340,7 +358,7 @@ describe('PUT /user/database', () => {
     test.mockImplementation(async () => {
       workRefused = ((): unknown => {
         try {
-          markUserBusy(USER);
+          markBusy();
           return null;
         } catch (error: unknown) {
           return error;
@@ -349,51 +367,51 @@ describe('PUT /user/database', () => {
       return { ok: true, schema: 'malva', error: null };
     });
 
-    const response: HttpResponse = await send('PUT', '/user/database', request);
+    const response: HttpResponse = await send('PUT', '/database', request);
 
     expect(response.status).toBe(204);
-    expect(workRefused).toBeInstanceOf(UserBusyError);
-    expect(isReconfiguring(USER)).toBe(false);
+    expect(workRefused).toBeInstanceOf(BusyError);
+    expect(isReconfiguring()).toBe(false);
   });
 
   it('answers 409 busy to a second save while the first one runs', async () => {
     let release: () => void = (): void => undefined;
     test.mockImplementationOnce(
       () =>
-        new Promise<UserDatabaseTestResponse>((resolve) => {
+        new Promise<DatabaseConnectionTestResponse>((resolve) => {
           release = () => resolve({ ok: true, schema: 'malva', error: null });
         }),
     );
 
-    const first: Promise<HttpResponse> = send('PUT', '/user/database', request);
+    const first: Promise<HttpResponse> = send('PUT', '/database', request);
     await vi.waitFor(() => expect(test).toHaveBeenCalledTimes(1));
-    const second: HttpResponse = await send('PUT', '/user/database', request);
+    const second: HttpResponse = await send('PUT', '/database', request);
     release();
 
     expect(second).toMatchObject({ status: 409, body: { error: 'busy' } });
     expect((await first).status).toBe(204);
-    expect(appUsers.saveDatabase).toHaveBeenCalledTimes(1);
+    expect(databaseConnection.save).toHaveBeenCalledTimes(1);
   });
 
   it('ends the reconfiguration when saving fails', async () => {
-    appUsers.saveDatabase.mockRejectedValueOnce(new Error('app db down'));
+    databaseConnection.save.mockRejectedValueOnce(new Error('app db down'));
 
-    expect((await send('PUT', '/user/database', request)).status).toBe(500);
-    expect(isReconfiguring(USER)).toBe(false);
+    expect((await send('PUT', '/database', request)).status).toBe(500);
+    expect(isReconfiguring()).toBe(false);
   });
 });
 
-describe('/user/database with the demo data', () => {
+describe('/database with the demo data', () => {
   it('keeps answering GET', async () => {
     storePassword();
 
-    const response: HttpResponse = await send('GET', '/demo/user/database');
+    const response: HttpResponse = await send('GET', '/demo/database');
 
     expect(response).toMatchObject({ status: 200, body: { database: { passwordSet: true } } });
   });
 
   it('answers 409 demo-mode to a test and connects nowhere', async () => {
-    const response: HttpResponse = await send('POST', '/demo/user/database/test', request);
+    const response: HttpResponse = await send('POST', '/demo/database/test', request);
 
     expect(response).toEqual({
       status: 409,
@@ -404,7 +422,7 @@ describe('/user/database with the demo data', () => {
   });
 
   it('answers 409 demo-mode to a save and saves nothing', async () => {
-    const response: HttpResponse = await send('PUT', '/demo/user/database', request);
+    const response: HttpResponse = await send('PUT', '/demo/database', request);
 
     expect(response).toEqual({
       status: 409,
@@ -412,31 +430,31 @@ describe('/user/database with the demo data', () => {
       text: expect.any(String),
     });
     expect(test).not.toHaveBeenCalled();
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
 
-describe('/user/database with the local database', () => {
+describe('/database with the local database', () => {
   it('keeps answering GET', async () => {
-    const response: HttpResponse = await send('GET', '/local/user/database');
+    const response: HttpResponse = await send('GET', '/local/database');
 
     expect(response).toMatchObject({ status: 200, body: { database: null } });
   });
 
   it('answers 409 local-mode to a test and connects nowhere', async () => {
-    const response: HttpResponse = await send('POST', '/local/user/database/test', request);
+    const response: HttpResponse = await send('POST', '/local/database/test', request);
 
     expect(response).toMatchObject({ status: 409, body: { error: 'local-mode' } });
     expect(test).not.toHaveBeenCalled();
   });
 
   it('answers 409 local-mode to a save and saves nothing', async () => {
-    const response: HttpResponse = await send('PUT', '/local/user/database', request);
+    const response: HttpResponse = await send('PUT', '/local/database', request);
 
     expect(response).toMatchObject({ status: 409, body: { error: 'local-mode' } });
     expect(test).not.toHaveBeenCalled();
-    expect(appUsers.saveDatabase).not.toHaveBeenCalled();
+    expect(databaseConnection.save).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
   });
 });
