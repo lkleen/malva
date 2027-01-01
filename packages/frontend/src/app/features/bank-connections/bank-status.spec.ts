@@ -1,10 +1,26 @@
-import type { ConnectionSyncState } from '@malva/shared/contracts/bank-connections';
-import { bankConnection, syncState } from '../bank-connections/bank-connections.fixture';
-import { bankStatus } from './bank-status';
+import type { BankConnection, ConnectionSyncState } from '@malva/shared/contracts/bank-connections';
+import { bankConnection, syncState } from './bank-connections.fixture';
+import {
+  type BankStatus,
+  bankStatus as worstOf,
+  connectionStatus,
+  isUrgent,
+  needsUser,
+} from './bank-status';
 
 const NO_RUNS: ReadonlyMap<number, ConnectionSyncState> = new Map();
 const SYNCED = '2026-12-27T10:00:00Z';
 const NOW: number = Date.parse('2026-12-27T12:00:00Z');
+
+function bankStatus(
+  connections: readonly BankConnection[],
+  states: ReadonlyMap<number, ConnectionSyncState>,
+  now: number,
+): BankStatus {
+  return worstOf(connections, (connection) =>
+    connectionStatus(connection, { state: states.get(connection.id), asksPin: false }, now),
+  );
+}
 
 describe('bankStatus', () => {
   it('says when there is no connection', () => {
@@ -32,7 +48,7 @@ describe('bankStatus', () => {
   it.each([
     [{ paused_reason: 'tan-required' as const }, 'tan'],
     [{ paused_reason: 'consent-expired' as const }, 'tan'],
-    [{ paused_reason: 'pin-rejected' as const }, 'pin'],
+    [{ paused_reason: 'pin-rejected' as const }, 'rejected'],
     [{ last_sync_status: 'tan-required' as const }, 'tan'],
     [{ last_sync_status: 'failed' as const }, 'failed'],
   ])('maps %o to %s', (overrides, kind) => {
@@ -56,5 +72,20 @@ describe('bankStatus', () => {
       kind: 'tan',
       bank: running,
     });
+  });
+
+  it('says that a PIN is asked for, unless the sync runs already', () => {
+    const connection = bankConnection({ paused_reason: 'pin-rejected' });
+    expect(connectionStatus(connection, { state: undefined, asksPin: true }, NOW)).toBe('pin');
+    expect(connectionStatus(connection, { state: syncState(), asksPin: true }, NOW)).toBe(
+      'syncing',
+    );
+  });
+
+  it('knows which ones need the user', () => {
+    expect((['tan', 'pin', 'rejected'] as const).every(needsUser)).toBe(true);
+    expect(needsUser('failed')).toBe(false);
+    expect(isUrgent('failed')).toBe(true);
+    expect(isUrgent('outdated')).toBe(false);
   });
 });

@@ -1,4 +1,3 @@
-import { DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  output,
   signal,
   untracked,
   viewChild,
@@ -44,7 +44,6 @@ import { ApiService } from '../../../core/services/api.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import { accountLabel } from '../../../core/utils/account-label';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
-import { APP_DIALOG_CLASS } from '../../../shared/dialog/dialog-classes';
 import {
   AccountLinksComponent,
   defaultLinks,
@@ -57,10 +56,7 @@ import {
   type BankConnectionFailure,
 } from '../bank-connection-errors';
 import { INTERVALS, INTERVAL_LABEL_KEYS } from '../sync-intervals';
-import { TanChallengeComponent } from '../tan-card/tan-challenge.component';
-
-/** The `ariaLabelledBy` target of the dialog. */
-export const SETUP_WIZARD_TITLE_ID = 'setup-wizard-title';
+import { TanChallengeComponent } from '../tan-challenge/tan-challenge.component';
 
 /** How often the setup is polled while the bank dialog runs or an app approval is awaited. */
 export const SETUP_POLL_MS = 1500;
@@ -114,27 +110,29 @@ export function needsPolling(state: BankConnectionSetupState): boolean {
  * accounts and choose the automatic sync. Every server answer is a `BankConnectionSetupState`; the
  * wizard shows the step it belongs to and polls while the bank dialog runs. Only one request runs
  * at a time: a user action cancels a pending poll, so an older answer never overwrites a newer
- * one. The PIN is cleared from its field as soon as it is sent. Closing the wizard before the end
- * cancels the setup session. Closes with the new connection's id.
+ * one. The PIN is cleared from its field as soon as it is sent. Removing the wizard before the end,
+ * by cancelling or leaving the page, cancels the setup session.
  */
 @Component({
   selector: 'app-setup-wizard',
   templateUrl: './setup-wizard.component.html',
   styleUrl: './setup-wizard.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: APP_DIALOG_CLASS },
+  host: { class: 'setup-wizard' },
   imports: [AccountLinksComponent, TanChallengeComponent, TraceIdComponent],
 })
 export class SetupWizardComponent {
   protected readonly i18n = inject(TranslationService);
   private readonly api = inject(ApiService);
-  private readonly dialogRef: DialogRef<number, SetupWizardComponent> =
-    inject<DialogRef<number, SetupWizardComponent>>(DialogRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('stepHeading');
 
-  protected readonly titleId: string = SETUP_WIZARD_TITLE_ID;
+  /** The new connection's id; its first sync has started. */
+  readonly completed = output<number>();
+  /** The user does not want to add a connection. */
+  readonly cancelled = output<void>();
+
   protected readonly steps: readonly WizardStep[] = WIZARD_STEPS;
   protected readonly stepLabelKeys: Record<WizardStep, TranslationKey> = STEP_LABEL_KEYS;
   protected readonly stepTitleKeys: Record<WizardStep, TranslationKey> = STEP_TITLE_KEYS;
@@ -147,7 +145,7 @@ export class SetupWizardComponent {
   protected readonly busy = signal<boolean>(false);
   protected readonly failure = signal<BankConnectionFailure | null>(null);
   private pending: Subscription | null = null;
-  /** A setup session exists on the server that closing the wizard has to cancel. */
+  /** A setup session exists on the server that removing the wizard has to cancel. */
   private sessionOpen = false;
 
   // Step 1: bank
@@ -403,7 +401,7 @@ export class SetupWizardComponent {
         next: (response: BankConnectionSetupCompleteResponse): void => {
           this.sessionOpen = false;
           this.busy.set(false);
-          this.dialogRef.close(response.connection_id);
+          this.completed.emit(response.connection_id);
         },
         error: (cause: unknown): void => {
           this.busy.set(false);
@@ -412,10 +410,6 @@ export class SetupWizardComponent {
           this.failure.set(failure);
         },
       });
-  }
-
-  protected cancel(): void {
-    this.dialogRef.close();
   }
 
   protected methodLabel(method: TanMethodOption): string {

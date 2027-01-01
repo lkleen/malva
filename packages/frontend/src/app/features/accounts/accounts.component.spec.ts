@@ -1,4 +1,3 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -13,7 +12,7 @@ import {
   transactionsResponse,
 } from '../transactions/testing/transaction-fixture';
 import { ACCOUNTS_ROUTES } from './accounts.routes';
-import { meStub, provideMe } from '../panels/testing/me-stub';
+import { provideMe } from '../panels/testing/me-stub';
 
 /** Without a layout engine the view has no width, so its panels show one at a time. */
 describe('AccountsComponent', () => {
@@ -58,7 +57,6 @@ describe('AccountsComponent', () => {
   });
 
   afterEach(() => {
-    TestBed.inject(Dialog).closeAll();
     httpMock.verify();
     vi.unstubAllGlobals();
   });
@@ -104,23 +102,8 @@ describe('AccountsComponent', () => {
     expect(panel()).not.toContain('Interest');
   });
 
-  it('opens the wizard to add a bank connection', async () => {
-    button('Add bank connection').click();
-    await settle();
-    expect(document.querySelector('app-setup-wizard')).not.toBeNull();
-    httpMock.expectOne('/api/accounts').flush([]);
-  });
-
-  it.each(['editor', 'viewer'] as const)('offers no bank connection to a %s', async (role) => {
-    meStub().role.set(role);
-    await settle();
+  it('leaves adding a bank connection to its own page', () => {
     expect(root.textContent).toContain('Giro');
-    expect(root.textContent).not.toContain('Add bank connection');
-  });
-
-  it('offers no bank connection in demo mode', async () => {
-    meStub().isDemo.set(true);
-    await settle();
     expect(root.textContent).not.toContain('Add bank connection');
   });
 });

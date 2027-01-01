@@ -10,7 +10,7 @@ import { account } from '../../transactions/testing/transaction-fixture';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { DockingController, provideDocking } from '../../../shared/docking/docking.controller';
-import { ACCOUNTS_LAYOUT } from '../../accounts/accounts.layout';
+import { BANK_CONNECTIONS_LAYOUT } from '../../bank-connections/bank-connections.layout';
 import {
   bankAccountProposal,
   bankConnection,
@@ -65,7 +65,7 @@ describe('ConnectionPanelComponent', () => {
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideDocking(ACCOUNTS_LAYOUT),
+        provideDocking(BANK_CONNECTIONS_LAYOUT),
         ConnectionEditor,
         provideMe(),
       ],
@@ -270,17 +270,7 @@ describe('ConnectionPanelComponent', () => {
     await settle();
 
     expect(selection.connectionId()).toBeNull();
-    expect(dialog().textContent).toContain('Click an account');
-  });
-
-  it('says when the chosen account has no connection', async () => {
-    await open(bankConnection({ id: 2 }));
-    await editor.select(null);
-    await settle();
-    expect(dialog().textContent).toContain('Click an account');
-    selection.accountId.set(5);
-    await settle();
-    expect(dialog().textContent).toContain('not linked to a bank connection');
+    expect(dialog().textContent).toContain('Choose a connection');
   });
 
   it('asks before unsaved settings are left, and saves them on demand', async () => {
@@ -333,15 +323,13 @@ describe('ConnectionPanelComponent', () => {
     expect(dialog().querySelector('input[type=password]')).toBeNull();
   });
 
-  it('opens ready for a new PIN and drops an account of another bank', async () => {
+  it('opens ready for a new PIN', async () => {
     await open(bankConnection({ id: 2 }), bankConnection({ id: 3 }));
-    selection.accountId.set(4);
     await editor.open(3, 'pin');
     await settle();
     answerForm(3);
     await settle();
     expect(document.activeElement).toBe(dialog().querySelector('input[type=password]'));
-    expect(selection.accountId()).toBeNull();
     expect(TestBed.inject(DockingController).narrowPanel()?.id).toBe('connection');
   });
 

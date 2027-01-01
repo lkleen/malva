@@ -130,7 +130,7 @@ describe('PendingTanRegistry with a decoupled challenge', () => {
     await expect(answer).resolves.toBeUndefined();
     // Still open between two polls, until the session reports the order settled.
     expect(registry.challenge(KEY)?.kind).toBe('decoupled');
-    prompt.settled();
+    prompt.settled(true);
     expect(registry.challenge(KEY)).toBeNull();
   });
 
@@ -166,7 +166,7 @@ describe('PendingTanRegistry with a decoupled challenge', () => {
     const first: Promise<string | undefined> = prompt.request(decoupledChallenge);
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 5000);
     await first;
-    prompt.settled();
+    prompt.settled(true);
     await vi.advanceTimersByTimeAsync(4000);
 
     const second: Promise<string | undefined> = prompt.request(decoupledChallenge);
@@ -198,7 +198,7 @@ describe('PendingTanRegistry.settled', () => {
   it('forgets the challenge and clears its timer', () => {
     void prompt.request(tanChallenge);
 
-    prompt.settled();
+    prompt.settled(true);
 
     expect(registry.challenge(KEY)).toBeNull();
     expect(vi.getTimerCount()).toBe(0);

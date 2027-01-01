@@ -14,6 +14,7 @@ import type {
 } from 'lib-fints' with { 'resolution-mode': 'import' };
 import { FintsError } from './fints-session';
 import type {
+  BankMessage,
   FintsLogin,
   FintsSession,
   FintsSessionFactory,
@@ -249,6 +250,8 @@ function fakePrompt(): FakePrompt {
   return { request: vi.fn(), settled: vi.fn() };
 }
 
+const onBankAnswers = (): void => undefined;
+
 const factory: FintsSessionFactory = createLibFintsSessionFactory({
   productId: PRODUCT_ID,
   productVersion: '0.1',
@@ -284,7 +287,7 @@ describe('createLibFintsSessionFactory', () => {
       productVersion: '0.1',
     });
 
-    expect(() => noId({ login: login({}), prompt: fakePrompt() })).toThrow(
+    expect(() => noId({ login: login({}), prompt: fakePrompt(), onBankAnswers })).toThrow(
       expect.objectContaining({ code: 'fints-unavailable' }),
     );
   });
@@ -308,7 +311,11 @@ describe('synchronize', () => {
         return ok({});
       });
     };
-    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt: fakePrompt(),
+      onBankAnswers,
+    });
 
     const result: FintsSynchronization = await session.synchronize();
 
@@ -362,7 +369,7 @@ describe('synchronize', () => {
     };
     const prompt: FakePrompt = fakePrompt();
     prompt.request.mockResolvedValue(undefined);
-    const session: FintsSession = factory({ login: login({}), prompt });
+    const session: FintsSession = factory({ login: login({}), prompt, onBankAnswers });
     await session.synchronize();
 
     session.selectTanMethod('923', null);
@@ -406,6 +413,7 @@ describe('synchronize', () => {
         bankingInformation: infoWithAccounts(),
       }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
 
     const result: FintsSynchronization = await session.synchronize();
@@ -431,6 +439,7 @@ describe('synchronize', () => {
     const session: FintsSession = factory({
       login: login({ tanMethod: '902', bankingInformation: infoWithAccounts() }),
       prompt,
+      onBankAnswers,
     });
 
     await session.synchronize();
@@ -457,6 +466,7 @@ describe('synchronize', () => {
     const session: FintsSession = factory({
       login: login({ tanMethod: '902', bankingInformation: infoWithAccounts() }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
 
     const error: FintsError = await rejection(session.synchronize());
@@ -467,7 +477,11 @@ describe('synchronize', () => {
 
 describe('selectTanMethod', () => {
   it('throws before the bank parameters are known', () => {
-    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt: fakePrompt(),
+      onBankAnswers,
+    });
 
     expect(() => session.selectTanMethod('902', null)).toThrow('Synchronize');
   });
@@ -476,6 +490,7 @@ describe('selectTanMethod', () => {
     const session: FintsSession = factory({
       login: login({ bankingInformation: infoWithAccounts() }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
 
     expect(() => session.selectTanMethod(id, null)).toThrow(
@@ -489,7 +504,11 @@ describe('bank refusals', () => {
     fake.state.setup = (client: FakeClient): void => {
       client.synchronize.mockReturnValue(response);
     };
-    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt: fakePrompt(),
+      onBankAnswers,
+    });
     return rejection(session.synchronize());
   }
 
@@ -525,7 +544,11 @@ describe('bank refusals', () => {
         return ok({});
       });
     };
-    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt: fakePrompt(),
+      onBankAnswers,
+    });
     const error: FintsError = await rejection(session.synchronize());
 
     expect(error.code).toBe('unreadable-answer');
@@ -563,9 +586,45 @@ describe('bank refusals', () => {
     fake.state.setup = (client: FakeClient): void => {
       client.synchronize.mockRejectedValue(original);
     };
-    const session: FintsSession = factory({ login: login({}), prompt: fakePrompt() });
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt: fakePrompt(),
+      onBankAnswers,
+    });
 
     await expect(session.synchronize()).rejects.toBe(original);
+  });
+});
+
+describe('bank answers', () => {
+  it('reports those of every response, also a TAN request and a refusal, without PIN or TAN', async () => {
+    fake.state.setup = (client: FakeClient): void => {
+      client.synchronize.mockResolvedValue(
+        tanRequired({ bankAnswers: [{ code: 30, text: `TAN für PIN ${PIN}` }] }),
+      );
+      client.synchronizeWithTan.mockResolvedValue(
+        refused([{ code: 9941, text: `TAN 123456 falsch, PIN ${PIN}` }]),
+      );
+    };
+    const reported: BankMessage[][] = [];
+    const prompt: FakePrompt = fakePrompt();
+    prompt.request.mockResolvedValue('123456');
+    const session: FintsSession = factory({
+      login: login({}),
+      prompt,
+      onBankAnswers: (answers: readonly BankMessage[]): void => {
+        reported.push([...answers]);
+      },
+    });
+
+    const error: FintsError = await rejection(session.synchronize());
+
+    expect(reported).toEqual([
+      [{ code: 30, text: 'TAN für PIN ***' }],
+      [{ code: 9941, text: 'TAN *** falsch, PIN ***' }],
+    ]);
+    expect(error.message).not.toContain('123456');
+    expect(prompt.settled).toHaveBeenCalledWith(false);
   });
 });
 
@@ -596,6 +655,7 @@ describe('getStatements', () => {
     return factory({
       login: login({ tanMethod: '902', bankingInformation: infoWithAccounts() }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
   }
 
@@ -752,6 +812,7 @@ describe('getStatements', () => {
     const session: FintsSession = factory({
       login: login({ tanMethod: '902', bankingInformation: { ...info, upd } }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
 
     const result: FintsStatement = await session.getStatements({
@@ -789,6 +850,7 @@ describe('getBalance', () => {
     const session: FintsSession = factory({
       login: login({ tanMethod: '902', bankingInformation: infoWithAccounts() }),
       prompt: fakePrompt(),
+      onBankAnswers,
     });
 
     expect(await session.getBalance({ accountNumber: '1234567', subaccount: null })).toEqual({

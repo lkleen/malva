@@ -1,0 +1,93 @@
+@if (view.adding()) {
+  <app-setup-wizard (completed)="view.finishAdding($event)" (cancelled)="view.cancelAdding()" />
+} @else {
+  <div class="connection-list">
+    @if (me.isDemo()) {
+      <p class="connection-list__text">{{ i18n.t('bankConnections.error.demoMode') }}</p>
+    } @else {
+      @if (bankConnections.refreshError(); as failure) {
+        <p class="connection-list__text connection-list__text--error" role="alert">
+          {{
+            i18n.t(
+              bankConnections.connections() === null
+                ? 'bankConnections.loadError'
+                : 'accounts.connections.stale'
+            )
+          }}
+          <app-trace-id [traceId]="failure.traceId" />
+        </p>
+      }
+      @if (bankConnections.connections(); as connections) {
+        @if (connections.length === 0) {
+          <p class="connection-list__text">
+            {{ i18n.t(me.isOwner() ? 'bankConnections.empty' : 'bankConnections.emptyReadOnly') }}
+          </p>
+        } @else {
+          <ul class="connection-list__cards">
+            @for (connection of connections; track connection.id) {
+              @let chosen = connection.id === selection.connectionId();
+              <li class="connection-card" [class.connection-card--chosen]="chosen">
+                <div class="connection-card__heading">
+                  <h2 class="connection-card__title">
+                    <button
+                      type="button"
+                      class="connection-card__name"
+                      [attr.aria-pressed]="chosen"
+                      (click)="view.choose(connection)"
+                    >
+                      {{ connection.bank_name }}
+                    </button>
+                  </h2>
+                  <app-connection-status [connection]="connection" />
+                  @if (me.canEdit()) {
+                    <button
+                      type="button"
+                      class="toolbar-control connection-card__action"
+                      [disabled]="syncs.isSyncing(connection)"
+                      [attr.aria-label]="
+                        i18n.t('bankConnections.syncNowOf', { bank: connection.bank_name })
+                      "
+                      (click)="view.sync(connection)"
+                    >
+                      {{ i18n.t('bankConnections.syncNow') }}
+                    </button>
+                  }
+                </div>
+                <p class="connection-card__meta">{{ metaOf(connection) }}</p>
+                @if (connection.paused_reason; as reason) {
+                  <div class="connection-card__notice">
+                    <div class="connection-card__notice-text">
+                      <strong>{{ i18n.t(pauseLabelKeys[reason]) }}</strong>
+                      <span>{{ i18n.t('bankConnections.paused.explanation') }}</span>
+                    </div>
+                    @if (reason === 'pin-rejected') {
+                      @if (me.isOwner()) {
+                        <button
+                          type="button"
+                          class="toolbar-control connection-card__action"
+                          (click)="editor.open(connection.id, 'pin')"
+                        >
+                          {{ i18n.t('bankConnections.pin.change') }}
+                        </button>
+                      }
+                    } @else if (me.canEdit()) {
+                      <button
+                        type="button"
+                        class="toolbar-control connection-card__action"
+                        (click)="view.sync(connection)"
+                      >
+                        {{ i18n.t('bankConnections.paused.enterTan') }}
+                      </button>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        }
+      } @else if (bankConnections.refreshError() === null) {
+        <p class="connection-list__text">{{ i18n.t('bankConnections.loading') }}</p>
+      }
+    }
+  </div>
+}

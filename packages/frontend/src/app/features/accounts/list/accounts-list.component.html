@@ -28,103 +28,20 @@
                 <h2 class="account-group__title" [id]="'account-group-' + index">
                   {{ connection.bank_name }}
                 </h2>
-                @if (isSyncing(connection)) {
-                  <span class="account-group__chip account-group__chip--syncing">{{
-                    i18n.t('accounts.connections.status.syncing')
+                <a
+                  class="account-group__status"
+                  [routerLink]="['/', locale(), connectionsPath]"
+                  [queryParams]="connectionLink(connection.id)"
+                >
+                  <span class="visually-hidden">{{
+                    i18n.t('accounts.connections.showConnection', { bank: connection.bank_name })
                   }}</span>
-                } @else if (connection.paused_reason) {
-                  <span class="account-group__chip account-group__chip--paused">{{
-                    i18n.t('accounts.connections.status.paused')
-                  }}</span>
-                } @else if (connection.last_sync_status === 'ok' && isOutdated(connection)) {
-                  <span class="account-group__chip">{{
-                    i18n.t('accounts.connections.status.outdated')
-                  }}</span>
-                } @else if (connection.last_sync_status === 'ok') {
-                  <span class="account-group__chip account-group__chip--ok">{{
-                    i18n.t('accounts.connections.status.ok')
-                  }}</span>
-                } @else if (connection.last_sync_status === 'failed') {
-                  <span class="account-group__chip account-group__chip--failed">{{
-                    i18n.t('accounts.connections.status.failed')
-                  }}</span>
-                }
-                <div class="account-group__actions">
-                  @if (canEdit()) {
-                    <button
-                      type="button"
-                      class="toolbar-control"
-                      [disabled]="isSyncing(connection)"
-                      (click)="syncs.syncNow(connection)"
-                    >
-                      {{ i18n.t('accounts.connections.syncNow') }}
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="toolbar-control"
-                    [attr.aria-label]="
-                      i18n.t('accounts.connections.showConnection', { bank: connection.bank_name })
-                    "
-                    (click)="editor.open(connection.id, 'title')"
-                  >
-                    {{ i18n.t('connectionPanel.title') }}
-                  </button>
-                </div>
+                  <app-connection-status [connection]="connection" />
+                  <svg class="account-group__status-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 18 6-6-6-6" />
+                  </svg>
+                </a>
               </div>
-              <p class="account-group__meta">
-                @if (connection.last_sync_at; as syncedAt) {
-                  {{
-                    i18n.t('accounts.connections.meta', {
-                      login: connection.login_name,
-                      date: (syncedAt | date: 'medium' : undefined : locale()) ?? '',
-                      interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
-                    })
-                  }}
-                } @else {
-                  {{
-                    i18n.t('accounts.connections.metaNever', {
-                      login: connection.login_name,
-                      interval: i18n.t(intervalLabelKeys[connection.sync_interval]),
-                    })
-                  }}
-                }
-              </p>
-              @if (syncs.failures().get(connection.id); as failure) {
-                <p class="status-text status-text--error" role="alert">
-                  {{ i18n.t(failure.key) }}<app-trace-id [traceId]="failure.traceId" />
-                </p>
-              }
-              @if (connection.paused_reason; as reason) {
-                <div class="account-group__notice">
-                  <div class="account-group__notice-text">
-                    <strong class="account-group__notice-title">{{
-                      i18n.t(pauseLabelKeys[reason])
-                    }}</strong>
-                    <span>{{ i18n.t('accounts.connections.paused.explanation') }}</span>
-                  </div>
-                  @if (reason === 'pin-rejected') {
-                    @if (isOwner()) {
-                      <button
-                        type="button"
-                        class="toolbar-control"
-                        (click)="editor.open(connection.id, 'pin')"
-                      >
-                        {{ i18n.t('accounts.connections.paused.changePin') }}
-                      </button>
-                    }
-                  } @else if (canEdit()) {
-                    <button
-                      type="button"
-                      class="toolbar-control"
-                      [disabled]="isSyncing(connection)"
-                      (click)="syncs.enterTan(connection)"
-                    >
-                      {{ i18n.t('accounts.connections.paused.enterTan') }}
-                    </button>
-                  }
-                </div>
-              }
             } @else {
               <h2 class="account-group__title" [id]="'account-group-' + index">
                 {{ i18n.t('accounts.connections.other.title') }}

@@ -182,7 +182,7 @@ in `packages/shared/src/contracts/user.d.ts`.
 | `GET /api/bank-connections/:id/accounts`      | The bank's accounts as proposals, from the stored account data (UPD)                                                                                                                                                                                                                                                                                               | owner  |
 | `PUT /api/bank-connections/:id/accounts`      | Change which bank accounts are linked to Malva accounts; `204`                                                                                                                                                                                                                                                                                                     | owner  |
 | `POST /api/bank-connections/:id/sync`         | "Sync now" (`SyncNowRequest`, optional `pin` for a connection without a stored one); starts a manual run in the background, `202`; `409` `busy` while a run of the connection is going                                                                                                                                                                             | editor |
-| `GET /api/bank-connections/:id/sync`          | The running sync (`ConnectionSyncState`): `running`, `run_id` (the running run, else the last) and the open TAN challenge, if any                                                                                                                                                                                                                                  | editor |
+| `GET /api/bank-connections/:id/sync`          | The running sync (`ConnectionSyncState`): `running`, `run_id` (the running run, else the last), the open TAN challenge, if any, and the run's `messages` (Malva's steps and the bank's texts)                                                                                                                                                                      | editor |
 | `POST /api/bank-connections/:id/sync/tan`     | Answer the running manual sync's TAN challenge (`TanAnswerRequest`)                                                                                                                                                                                                                                                                                                | editor |
 | `GET /api/bank-connections/:id/runs`          | The 20 most recent `sync_runs` of the connection (`SyncRun[]`); `404` no such connection                                                                                                                                                                                                                                                                           | viewer |
 | `DELETE /api/bank-connections/:id`            | Delete the connection; `204`                                                                                                                                                                                                                                                                                                                                       | owner  |
@@ -405,25 +405,48 @@ shared with the overview).
 ### Accounts page
 
 `/:locale/accounts` is a [docked view](#docked-views) (`ACCOUNTS_LAYOUT`). The main panel
-(`AccountsListComponent`) lists the accounts by bank connection, with the account type, "Sync now", and
-the notice of a paused connection. A click chooses an account for the panels around it:
+(`AccountsListComponent`) lists the accounts grouped by bank connection, with the account type. Each
+group has a status chip that links to the [Bank connections page](#bank-connections-page). Syncing,
+notices and connection forms are not here. A click chooses an account for the panels around it:
 
 - **Account details** shows the account as stored.
-- **Connection** (`features/panels/connection-panel/`) shows its bank connection: PIN, TAN method and
-  automatic sync, linked accounts, recent syncs, removal. Unsaved settings and links are in
-  `ConnectionEditor`, which the view provides and `DraftGuard` watches. The **PIN is never there**: it
-  lives only in its field, which is thrown away with the connection's form.
 - **Recent transactions** and **History** are about the chosen account, else about all (`accountScope()`).
 
-The wizard that adds a connection stays a dialog.
+### Bank connections page
+
+`/:locale/bank-connections` is a [docked view](#docked-views) (`BANK_CONNECTIONS_LAYOUT`), the "Banks"
+entry of the navigation, above Accounts. Its toolbar has "Add bank connection" (owners; hidden while the
+wizard runs) and the Panels menu. The main panel (`BankConnectionsListComponent`) has one card per
+connection: bank name, status chip, "Sync now" (disabled while it runs) and a line with the user ID, the
+number of accounts and the interval. The chosen card is marked. The page opens with the connection chosen before, else the first. Adding a connection replaces the cards
+with the setup wizard (`setup-wizard/`), which runs inside the main panel. It ends on completion or
+cancel, and when the user leaves the page. On completion the new connection is chosen and its first sync
+is followed.
+
+The right side holds the **Sync panel** (`features/panels/sync-panel/`) above the **Connection panel**
+(`features/panels/connection-panel/`):
+
+- **Sync panel** shows what the chosen connection needs: the PIN field with "Start sync", the TAN
+  challenge, or the failure with "Sync again". Below it are the messages of the connection's last run,
+  in a `role="log"` list: time, mark, Malva's step, and the bank's code and text under it. The messages
+  stay until the next run or a server restart. Viewers see connections but no sync messages.
+- **Connection panel** shows the connection: PIN, TAN method and automatic sync, linked accounts, recent
+  syncs, removal. Unsaved settings and links are in `ConnectionEditor`, which the view provides and
+  `DraftGuard` watches.
+
+A typed **PIN is never in a service**: it lives only in its field, in either panel, and is thrown away
+when another connection is chosen.
+
+Links `?connection=<id>&panel=sync` choose that connection and open the Sync panel once the list is
+loaded, then remove their parameters. Choosing goes through `ConnectionEditor.select()`, so unsaved
+input is asked about first. A link never starts a sync. Demo mode shows an explanatory empty state.
 
 **Syncs in the frontend.** `BankConnectionsService` holds the connections and polls the runs this client
-follows. `BankSyncs` is on top of it and lives as long as the app: "Sync now", why it failed, and the
-prompts for PIN and TAN. `<app-tan-card>` (placed by `AppComponent`, loaded with the first prompt)
-shows them as a card in the corner that is not modal and stays when the user moves to another page. A
-followed run that asks for a TAN opens the card once, without taking the focus; closing it does not
-end the run, and the status footer brings it back. Several waiting connections are handled one after the
-other. `BankSyncs` holds no PIN and no TAN.
+follows. When a run ends it keeps the final state, so the last messages stay in the Sync panel. `BankSyncs`
+lives as long as the app and holds "Sync now", why a run failed, the PIN and TAN requests and the
+announcements (`LiveAnnouncer`). It holds no PIN and no TAN. A PIN or TAN request never takes the focus
+or switches the chosen connection. Other pages show it as a dot on the "Banks" navigation entry and as a
+link in the status footer, which leads to this page. There is no sync overlay or dialog.
 
 ### Categories page
 
@@ -521,7 +544,7 @@ Two transports share one core in `packages/backend/src/statements/`:
   (`.001.02`–`.001.08`) exported from online banking, uploaded as XML text in JSON
   (`/api/import/camt`, 1–20 files; ZIP archives are not accepted). The frontend part is
   `features/import/camt-import/` on Settings → Import.
-- **FinTS** (live): bank connections in the Accounts view, a manual "Sync now" and an automatic
+- **FinTS** (live): bank connections on their own page, a manual "Sync now" and an automatic
   interval; see "FinTS sync" below. It needs the DK product registration (2026-12-14). Its number
   is never in git: `fints/product-id.ts` resolves it at startup from `FINTS_PRODUCT_ID`
   (self-built deployments, their own registration) or from `dist/fints/product-id.embedded.json`,
@@ -584,6 +607,14 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   is a `sync_runs` row; the last 50 per connection are kept. A TAN request in a scheduled run
   pauses the connection (`paused_reason` `tan-required`); a rejected PIN or login pauses it
   with `pin-rejected`, so a scheduled run never repeats it until the bank locks the login. A manual run lifts a pause.
+- `bank-connections/sync-log.ts` — each connection's last run as `SyncMessage`s: Malva's steps
+  (connecting, TAN requested and accepted, fetching and fetched per account, storing, done, failed with
+  the error code and `trace_id`) and the bank's codes and texts. The session's `onBankAnswers` passes
+  the bank's texts with the PIN and TANs removed by `redact()`. A bank message
+  that repeats within one step is dropped, since app approval is polled. The log is in server memory, at most 200 messages per
+  connection, lost on restart and cleared when the connection is removed. Bank texts are never logged
+  or stored in the database; only the sync state (`GET /api/bank-connections/:id/sync`) and the TAN
+  answer route return them, to editors and owners.
 - `bank-connections/scheduler.ts` — a 1-minute tick over the connections of the one finance database
   (not over users). A connection is due when its interval has
   passed since the last successful sync (any trigger). It skips connections with the interval
@@ -591,7 +622,8 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
   hours and does not retry within an hour. It does not start in demo mode or without a product ID.
   Each tick has its own trace id.
 - **Failures** — logged with the code and the bank's numeric return codes, never its texts. A failed
-  setup carries the `trace_id` of the request whose dialog failed.
+  sync or setup shows its error code and the `trace_id` of the request that failed; a failed setup
+  carries the `trace_id` of the request whose dialog failed.
 - **PIN** — stored AES-256-GCM encrypted with `CREDENTIALS_KEY` (`db/credential-crypto.ts`), never
   returned by the API, never logged; a request body that is not valid JSON is rejected without
   logging it (`server.ts`), since it can carry a PIN. `local` mode uses a key the launcher keeps
@@ -600,8 +632,8 @@ Under `packages/backend/src/`, with routes in `routes/bank-connections.ts` and `
 - **Bank directory** — `banks/bundesbank-banks.json` is generated from the Bundesbank BLZ file by
   `scripts/generate-bank-directory.mts` (head offices only); `banks/known-servers.ts` holds the
   hand-maintained FinTS URLs. `banks/bank-directory.ts` serves `GET /api/banks`.
-- **Single-process limits** — open TAN challenges and running setups live in memory of one process;
-  a restart loses them.
+- **Single-process limits** — open TAN challenges, running setups and the sync messages live in memory
+  of one process; a restart loses them.
 
 ## View frame
 
@@ -619,8 +651,8 @@ Every page has the same frame:
   exactly a month, quarter or year is called by its name.
 - **`<app-status-footer>`** (`features/status-footer/`, placed by `AppComponent`): number of
   transactions, income and expenses (without categories skipped in reports), and the bank
-  connection that needs the user most (`bankStatus()`): it opens the TAN card when a TAN is needed
-  and leads to the accounts page otherwise. Here and on the accounts page a connection counts as up to
+  connection that needs the user most (`bankStatus()`): it links to the Bank connections page, whose
+  Sync panel shows what is needed. Here and on the accounts page a connection counts as up to
   date only while its last sync is recent enough (`isOutdated()`): one sync interval plus an hour, or a
   day without automatic sync. The footer counts the
   shared period's transactions unless the open page narrows them down further (`ShownTransactions`,
@@ -644,7 +676,7 @@ no code outside this folder touches dockview. All pages but the settings use it.
   the arrow keys.
 - **Saved layouts** (`LayoutPersistenceService`) live in the browser's `localStorage` under
   `malva.layout.<view>`: panel ids and sizes, never account or transaction data. Nothing is saved while
-  a side is hidden or a panel maximised. A saved layout that does not fit the view any more is dropped
+  a side is hidden or a panel maximised. A saved layout that does not fit the view any more (such as an Accounts layout that still holds the connection panel) is dropped
   for the default. Panel ids are therefore stable; renaming one discards the layouts that contain it.
   A layout is reset in the view's Panels menu or on Settings → Layouts. That tab takes the views from
   `DOCKED_VIEWS` (`docked-views.ts`), so that it does not load their panels; a layout's storage key must
@@ -850,7 +882,7 @@ object per line to stdout through one pino logger, created in `server.ts` from t
   end), and below that a top bar whose menu button opens the navigation as a CDK overlay drawer (focus
   trap; Escape, backdrop and navigation close it and return focus to the button). The shell is
   viewport-high; each page scrolls its own `.view-body`.
-  Navigation: Overview, Accounts, Transactions, Categories, Settings.
+  Navigation: Overview, Banks, Accounts, Transactions, Categories, Settings.
 - **Overview** (`features/overview/`, route `/:locale/overview`) is the landing page (the empty
   path and the fallback redirect there), a docked view (`OVERVIEW_LAYOUT`) about all accounts, whatever
   is filtered on the transactions page. Its main panel (`CockpitComponent`) shows the total balance per

@@ -37,6 +37,8 @@ export interface BankConnectionSettingsUpdate {
 /** An account linked to a connection, with what the sync needs to know about it. */
 export interface LinkedBankAccount {
   readonly id: number;
+  /** The name the user knows the account by; `null` when it has none. */
+  readonly label: string | null;
   readonly bank_account_number: string;
   readonly bank_subaccount: string | null;
   /** `YYYY-MM-DD` of the account's newest booked (not pending) transaction; `null` when none. */
@@ -292,7 +294,7 @@ export class PostgresBankConnectionRepository implements BankConnectionRepositor
 
   async linkedAccounts(connectionId: number): Promise<LinkedBankAccount[]> {
     return getDb().query<LinkedBankAccount>(
-      `SELECT a.id, a.bank_account_number, a.bank_subaccount,
+      `SELECT a.id, a.label, a.bank_account_number, a.bank_subaccount,
               (SELECT max(t.booking_date) FROM transactions t
                WHERE t.account_id = a.id AND NOT t.pending) AS last_booking_date
        FROM accounts a

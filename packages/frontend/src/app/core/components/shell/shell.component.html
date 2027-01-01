@@ -19,8 +19,16 @@
                 routerLinkActive="shell__nav-link--active"
                 ariaCurrentWhenActive="page"
               >
-                <app-nav-icon [name]="link.icon" />
+                <span class="shell__nav-icon">
+                  <app-nav-icon [name]="link.icon" />
+                  @if (link.attention?.active()) {
+                    <span class="shell__nav-dot" aria-hidden="true"></span>
+                  }
+                </span>
                 <span class="shell__nav-label">{{ i18n.t(link.labelKey) }}</span>
+                @if (link.attention?.active()) {
+                  <span class="visually-hidden">{{ i18n.t(link.attention!.labelKey) }}</span>
+                }
               </a>
             }
           </nav>

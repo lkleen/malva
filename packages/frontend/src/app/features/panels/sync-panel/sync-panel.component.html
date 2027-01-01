@@ -1,0 +1,10 @@
+@if (editor.connection(); as connection) {
+  <!-- One of its own per connection: a typed PIN or TAN must never reach another bank. -->
+  @for (id of [connection.id]; track id) {
+    <app-sync-progress [connection]="connection" />
+  }
+} @else {
+  <p class="sync-panel__empty">
+    {{ i18n.t(view.adding() ? 'syncPanel.adding' : 'syncPanel.empty') }}
+  </p>
+}

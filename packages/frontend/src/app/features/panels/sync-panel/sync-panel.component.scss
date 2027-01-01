@@ -1,0 +1,12 @@
+:host {
+  display: block;
+  block-size: 100%;
+  overflow: auto;
+}
+
+.sync-panel__empty {
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

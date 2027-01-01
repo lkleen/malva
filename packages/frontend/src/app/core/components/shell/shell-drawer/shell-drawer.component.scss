@@ -6,6 +6,7 @@
   --shell-nav-link-bg-hover: var(--surface-hover);
   --shell-nav-link-color-active: var(--color-accent);
   --shell-nav-link-bg-active: var(--color-accent-subtle);
+  --shell-nav-dot-color: var(--color-danger);
   --shell-demo-bg: var(--surface-warning-subtle);
   --shell-demo-color: var(--text-warning);
   --shell-demo-border: var(--surface-warning);
@@ -67,6 +68,14 @@
 
 .shell-drawer__nav-label {
   font-weight: 500;
+}
+
+.shell-drawer__dot {
+  flex: none;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  background: var(--shell-nav-dot-color);
+  border-radius: 50%;
 }
 
 .shell-drawer__footer {

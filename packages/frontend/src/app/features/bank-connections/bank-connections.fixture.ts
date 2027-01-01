@@ -46,5 +46,5 @@ export function bankAccountProposal(
 }
 
 export function syncState(overrides: Partial<ConnectionSyncState> = {}): ConnectionSyncState {
-  return { running: true, run_id: 7, challenge: null, ...overrides };
+  return { running: true, run_id: 7, challenge: null, messages: [], ...overrides };
 }

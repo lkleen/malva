@@ -14,7 +14,7 @@ product registration from the Deutsche Kreditwirtschaft, which Malva has not app
 When Malva moved to its own schema (ADR 0002), the reason to imitate Hibiscus went away. On
 2026-12-05 the sync, the bank connections and the user key that encrypted the PINs were removed.
 The sync came back, built on CAMT statements against Malva's own schema: CAMT upload and, since
-2026-12-21, a FinTS sync with bank connections in the Accounts view.
+2026-12-21, a FinTS sync with bank connections on their own page.
 
 Separately from any transport, the sync's scope is a firm rule: it handles a user's banking
 credentials, so it must never be able to move money.
@@ -77,6 +77,10 @@ statements and balances and nothing else, because a sync that can only read cann
   PIN there is no automatic sync, the user enters it per run. `local` mode therefore has a real
   key too, which the launcher keeps in `<dataDir>/credentials.key`.
 - XML is parsed with `fast-xml-parser` (MIT), the parser `lib-fints` uses itself.
+- **Bank texts** (the bank's codes and texts, e.g. why an order was refused or an app approval is
+  pending) are shown live in the sync panel from server memory, and are never logged or stored in the
+  database. They can hold personal data (names, account details, payment references), so they stay out
+  of logs and storage; they are still shown, because a refusal is explained only by the bank's own words.
 
 ## Consequences
 
@@ -88,6 +92,8 @@ statements and balances and nothing else, because a sync that can only read cann
   pending booking is lost when the next report replaces it.
 - **Negative:** every official installation sends the same product ID; if the DK withdrew it,
   all of them would lose the FinTS sync at once, until a release with a new number.
+- **Negative:** bank texts are lost on a restart, and the sync panel shows only the last run of each
+  connection.
 - **Neutral:** `CREDENTIALS_KEY` covers users' database passwords (`postgres`) and the bank PINs
   (`postgres` and `local`). CAMT upload stays available for banks without FinTS access.
 
@@ -96,6 +102,7 @@ statements and balances and nothing else, because a sync that can only read cann
 - `docs/architecture.md#bank-sync`
 - `docs/plans/20261210-camt-bank-sync-done.md`
 - `docs/plans/20261219-bank-connections-implementing.md`
+- `docs/plans/20270101-bank-connections-page-done.md`
 - `docs/plans/20261029-bank-sync-done.md` (the former FinTS sync)
 - `docs/plans/20261205-own-postgres-database-done.md`
 - [0002. Own PostgreSQL schema, embedded PGlite on one machine](0002-own-postgresql-schema-and-pglite.md)

@@ -71,11 +71,17 @@ export class DockingController {
   private readonly sideStates = signal<readonly SideState[]>([]);
   private readonly maximizedGroup = signal<string | null>(null);
   private readonly changes = signal<number>(0);
+  private readonly attached = signal<boolean>(false);
 
   /** `null` until the host has measured itself. */
   readonly narrow = signal<boolean | null>(null);
   /** The side panel shown over the main panel on a narrow screen. */
   readonly narrowPanel = signal<DockingPanel | null>(null);
+
+  /** Whether panels can be shown by command: docked, or on a narrow screen without a dock. */
+  readonly ready = computed<boolean>(
+    () => this.narrow() === true || (this.narrow() === false && this.attached()),
+  );
 
   readonly sides = this.sideStates.asReadonly();
   /** The id of the group that fills the view, if any. */
@@ -126,10 +132,12 @@ export class DockingController {
     // From here on only: the default is not a choice of the user.
     this.startSaving();
     this.refresh();
+    this.attached.set(true);
   }
 
   /** The host is about to destroy its dockview. */
   detach(): void {
+    this.attached.set(false);
     this.stopSaving?.();
     this.stopSaving = null;
     for (const subscription of this.subscriptions) subscription.dispose();

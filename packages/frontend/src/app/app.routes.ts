@@ -40,6 +40,13 @@ export const routes: Routes = [
           import('./features/overview/overview.component').then((m) => m.OverviewComponent),
       },
       {
+        path: 'bank-connections',
+        loadChildren: () =>
+          import('./features/bank-connections/bank-connections.routes').then(
+            (m) => m.BANK_CONNECTIONS_ROUTES,
+          ),
+      },
+      {
         path: 'accounts',
         loadChildren: () =>
           import('./features/accounts/accounts.routes').then((m) => m.ACCOUNTS_ROUTES),

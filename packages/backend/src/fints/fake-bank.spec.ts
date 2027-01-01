@@ -60,6 +60,8 @@ const baseScript: FakeBankScript = {
   balances: { [fakeBankKey(ref)]: { amount: 10, date: '2026-01-02' } },
 };
 
+const onBankAnswers = (): void => undefined;
+
 const noPrompt: TanPrompt = {
   request: (): Promise<string | undefined> => Promise.reject(new Error('unexpected TAN')),
   settled: (): void => undefined,
@@ -68,7 +70,7 @@ const noPrompt: TanPrompt = {
 describe('createFakeBank', () => {
   it('lists the TAN methods first and the accounts after a method is selected', async () => {
     const bank = createFakeBank(baseScript);
-    const session: FintsSession = bank.factory({ login, prompt: noPrompt });
+    const session: FintsSession = bank.factory({ login, prompt: noPrompt, onBankAnswers });
 
     const first = await session.synchronize();
     expect(first.tanMethods).toEqual(methods);
@@ -87,13 +89,21 @@ describe('createFakeBank', () => {
   });
 
   it('rejects an unsupported TAN method', () => {
-    const session: FintsSession = createFakeBank(baseScript).factory({ login, prompt: noPrompt });
+    const session: FintsSession = createFakeBank(baseScript).factory({
+      login,
+      prompt: noPrompt,
+      onBankAnswers,
+    });
 
     expect(() => session.selectTanMethod('911', null)).toThrow(FintsError);
   });
 
   it('serves scripted statements and balances', async () => {
-    const session: FintsSession = createFakeBank(baseScript).factory({ login, prompt: noPrompt });
+    const session: FintsSession = createFakeBank(baseScript).factory({
+      login,
+      prompt: noPrompt,
+      onBankAnswers,
+    });
 
     await expect(
       session.getStatements({ account: ref, from: null, to: '2026-01-02' }),
@@ -120,7 +130,7 @@ describe('createFakeBank', () => {
     };
     const bank = createFakeBank({ ...baseScript, tans: { getBalance: { challenge } } });
 
-    await bank.factory({ login, prompt }).getBalance(ref);
+    await bank.factory({ login, prompt, onBankAnswers }).getBalance(ref);
 
     expect(bank.calls.tans).toEqual(['123456']);
     expect(settled).toBe(true);
@@ -146,15 +156,48 @@ describe('createFakeBank', () => {
       tans: { getBalance: { challenge, polls: 3 } },
     });
 
-    await bank.factory({ login, prompt }).getBalance(ref);
+    await bank.factory({ login, prompt, onBankAnswers }).getBalance(ref);
 
     expect(requests).toBe(3);
+  });
+
+  it('reports the scripted answers at the start and after each status poll', async () => {
+    const challenge: PendingChallenge = {
+      kind: 'decoupled',
+      message: null,
+      image: null,
+      pollDelayMs: 1,
+    };
+    const bank = createFakeBank({
+      ...baseScript,
+      tans: { getBalance: { challenge, polls: 2 } },
+      answers: { getBalance: [{ code: 3955, text: 'Bitte freigeben' }] },
+    });
+    let reports: number = 0;
+    const prompt: TanPrompt = {
+      request: (): Promise<string | undefined> => Promise.resolve(undefined),
+      settled: (): void => undefined,
+    };
+
+    await bank
+      .factory({
+        login,
+        prompt,
+        onBankAnswers: (): void => {
+          reports += 1;
+        },
+      })
+      .getBalance(ref);
+
+    expect(reports).toBe(3);
   });
 
   it('fails an operation with the scripted code', async () => {
     const bank = createFakeBank({ ...baseScript, failures: { synchronize: 'bank-unreachable' } });
 
-    await expect(bank.factory({ login, prompt: noPrompt }).synchronize()).rejects.toMatchObject({
+    await expect(
+      bank.factory({ login, prompt: noPrompt, onBankAnswers }).synchronize(),
+    ).rejects.toMatchObject({
       code: 'bank-unreachable',
     });
   });
@@ -170,6 +213,7 @@ describe('createFakeBank', () => {
     }).factory({
       login,
       prompt: noPrompt,
+      onBankAnswers,
     });
     let done = false;
     const pending: Promise<unknown> = session.getBalance(ref).then((): void => {

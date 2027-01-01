@@ -266,6 +266,7 @@ async function main(): Promise<void> {
       bankingInformation: null,
     },
     prompt: terminalPrompt(rl),
+    onBankAnswers: (): void => undefined,
   });
   try {
     await probe(rl, session);

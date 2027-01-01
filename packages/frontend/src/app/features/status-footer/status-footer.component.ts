@@ -18,20 +18,28 @@ import { FilterStore } from '../../core/finance/filter.store';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { ShownTransactions } from '../../core/finance/shown-transactions';
 import type { TranslationKey } from '../../core/models/translation.model';
-import { ClockService } from '../../core/services/clock.service';
 import { LocaleService } from '../../core/services/locale.service';
 import { MeService } from '../../core/services/me.service';
 import { TranslationService } from '../../core/services/translation.service';
 import { landingOf } from '../../core/utils/access';
+import {
+  bankStatus,
+  isUrgent,
+  type BankStatus,
+  type ConnectionStatus,
+} from '../bank-connections/bank-status';
 import { BankConnectionsService } from '../bank-connections/bank-connections.service';
 import { BankSyncs } from '../bank-connections/bank-syncs.service';
+import { BANK_CONNECTIONS_PATH, connectionLink } from '../bank-connections/connection-link';
 import { periodIncomeAndExpenses, type PeriodSummary } from '../overview/overview-aggregations';
-import { bankStatus, type BankStatus } from './bank-status';
+
+/** The pages that load the connections themselves. */
+const ASKING_PAGES: RegExp = new RegExp(`/(accounts|${BANK_CONNECTIONS_PATH})(\\?|$)`);
 
 /**
  * The status line below every page: how many transactions are shown, their income and expenses, and
- * whether the bank connections need the user; owners and editors can enter a TAN from here. Hidden until
- * the database is set up and for who has no role.
+ * whether the bank connections need the user, as a link to the one that does. Hidden until the
+ * database is set up and for who has no role.
  */
 @Component({
   selector: 'app-status-footer',
@@ -49,8 +57,11 @@ export class StatusFooterComponent {
   private readonly shown = inject(ShownTransactions);
   private readonly bankConnections = inject(BankConnectionsService);
   private readonly router = inject(Router);
-  private readonly clock = inject(ClockService);
-  protected readonly syncs = inject(BankSyncs);
+  private readonly syncs = inject(BankSyncs);
+
+  protected readonly connectionsPath: string = BANK_CONNECTIONS_PATH;
+  protected readonly connectionLink: typeof connectionLink = connectionLink;
+  protected readonly isUrgent: typeof isUrgent = isUrgent;
 
   /** Signed in with a role, on a set-up database: nobody else may ask for data. */
   protected readonly configured = computed<boolean>(() => {
@@ -84,7 +95,9 @@ export class StatusFooterComponent {
     const connections: readonly BankConnection[] | null = this.bankConnections.connections();
     return connections === null
       ? null
-      : bankStatus(connections, this.bankConnections.syncStates(), this.clock.now());
+      : bankStatus(connections, (connection: BankConnection): ConnectionStatus =>
+          this.syncs.statusOf(connection),
+        );
   });
 
   protected readonly bankText = computed<string>(() => {
@@ -114,9 +127,9 @@ export class StatusFooterComponent {
       .subscribe((): void => this.refreshFailed.set(false));
 
     // An automatic sync runs on the server, so its outcome is asked for whenever a page opens. The
-    // accounts page asks itself. Demo data has no bank connections.
+    // accounts and bank connections pages ask themselves. Demo data has no bank connections.
     const wanted = (): boolean =>
-      this.configured() && !this.me.isDemo() && !this.router.url.includes('/accounts');
+      this.configured() && !this.me.isDemo() && !ASKING_PAGES.test(this.router.url);
     this.router.events
       .pipe(
         filter((event: unknown): boolean => event instanceof NavigationEnd),

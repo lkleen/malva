@@ -3,8 +3,6 @@
   @for (id of [connection.id]; track id) {
     <app-connection-form [connection]="connection" />
   }
-} @else if (notLinked()) {
-  <p class="connection-panel__empty">{{ i18n.t('connectionPanel.notLinked') }}</p>
 } @else {
   <p class="connection-panel__empty">{{ i18n.t('connectionPanel.empty') }}</p>
 }

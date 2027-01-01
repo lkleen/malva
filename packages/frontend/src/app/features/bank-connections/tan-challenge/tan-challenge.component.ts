@@ -16,7 +16,7 @@ let nextId = 0;
  * One open TAN challenge: the photoTAN image and a TAN field, a TAN field alone (SMS, mobile), or
  * "approve in your app" with an "I approved it" button (decoupled; the caller keeps polling
  * meanwhile). The typed TAN lives only in this field and is cleared once it is sent.
- * Used by step 3 of the setup wizard and by the TAN dialog.
+ * Used by step 3 of the setup wizard and by the sync panel.
  */
 @Component({
   selector: 'app-tan-challenge',

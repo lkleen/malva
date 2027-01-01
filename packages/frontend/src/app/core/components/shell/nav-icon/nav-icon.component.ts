@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-export type NavIconName = 'overview' | 'accounts' | 'transactions' | 'categories' | 'settings';
+export type NavIconName =
+  'overview' | 'banks' | 'accounts' | 'transactions' | 'categories' | 'settings';
 
 /**
  * Navigation icon component. Renders inline SVG icons with currentColor stroke.

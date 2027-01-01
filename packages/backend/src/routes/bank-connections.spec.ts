@@ -1,16 +1,19 @@
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   BankConnection,
   BankConnectionSetupCompleteRequest,
   BankConnectionSetupState,
   BankConnectionSetupStartRequest,
   ConnectionSyncState,
+  SyncMessage,
   SyncRun,
 } from '@malva/shared/contracts/bank-connections';
+import type { Role } from '@malva/shared/contracts/user';
 import { ConnectionService } from '../bank-connections/connection-service';
 import { SetupService } from '../bank-connections/setup-service';
+import { SyncLog } from '../bank-connections/sync-log';
 import { SyncService } from '../bank-connections/sync-service';
 import { runWithUserContext } from '../db/database';
 import { FintsError } from '../fints/fints-session';
@@ -61,14 +64,14 @@ let baseUrl: string;
 /** The text of every response of the current test. */
 let transcript: string[];
 
-function serve(deps: BankConnectionsRouterDeps): Promise<void> {
+function serve(deps: BankConnectionsRouterDeps, role: Role = 'owner'): Promise<void> {
   return new Promise<void>((resolve: () => void): void => {
     const app: Express = express();
     app.use(express.json());
     // Like the finance-db middleware: every request runs in the user's context.
     app.use((_req: Request, res: Response, next: NextFunction): void => {
       // Stands in for the access middleware; the roles are tested in `app.spec.ts`.
-      res.locals['access'] = { role: 'owner', accessRequested: false };
+      res.locals['access'] = { role, accessRequested: false };
       runWithUserContext({ user: USER, database: harness.db }, next);
     });
     app.use('/bank-connections', createBankConnectionsRouter(deps));
@@ -392,7 +395,7 @@ describe('sync now', () => {
     const runId: number = (started.body as { run_id: number }).run_id;
 
     const running: HttpResponse = await call('GET', `/${connectionId}/sync`);
-    expect(running.body).toEqual({ running: true, run_id: runId, challenge: null });
+    expect(running.body).toMatchObject({ running: true, run_id: runId, challenge: null });
     const second: HttpResponse = await call('POST', `/${connectionId}/sync`, {});
     expect(second.status).toBe(409);
     expect(second.body).toEqual({ error: 'busy' });
@@ -404,8 +407,36 @@ describe('sync now', () => {
       (state: ConnectionSyncState): boolean => !state.running,
     );
     expect(finished.run_id).toBe(runId);
+    expect(finished.messages.at(-1)).toMatchObject({ kind: 'done', new_count: 2 });
     const runs: SyncRun[] = (await call('GET', `/${connectionId}/runs`)).body as SyncRun[];
     expect(runs[0]).toMatchObject({ id: runId, trigger: 'manual', status: 'ok' });
+  });
+
+  it('refuses a viewer the state with the bank messages', async () => {
+    const { connectionId } = await seedConnection(harness);
+    await closeServer();
+    await serve(depsOf(harness), 'viewer');
+
+    const state: HttpResponse = await call('GET', `/${connectionId}/sync`);
+    expect(state.status).toBe(403);
+    expect((await call('POST', `/${connectionId}/sync/tan`, {})).status).toBe(403);
+  });
+
+  it('drops the messages of a removed connection', async () => {
+    const { connectionId } = await seedConnection(harness);
+    await call('POST', `/${connectionId}/sync`, {});
+    const finished: ConnectionSyncState = await until(
+      async () => (await call('GET', `/${connectionId}/sync`)).body as ConnectionSyncState,
+      (state: ConnectionSyncState): boolean => !state.running,
+    );
+    const messages: readonly SyncMessage[] = finished.messages;
+    expect(messages.length).toBeGreaterThan(0);
+
+    const clear = vi.spyOn(SyncLog.prototype, 'clear');
+    expect((await call('DELETE', `/${connectionId}`)).status).toBe(204);
+
+    expect(clear).toHaveBeenCalledWith(connectionId);
+    expect((await call('GET', `/${connectionId}/sync`)).status).toBe(404);
   });
 
   it('answers pin-required without a stored PIN, then takes the PIN in the body', async () => {

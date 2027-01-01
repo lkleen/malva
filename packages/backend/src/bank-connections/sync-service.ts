@@ -3,6 +3,7 @@ import type {
   BankConnectionPauseReason,
   ConnectionSyncState,
   FirstSyncDepth,
+  SyncMessage,
   SyncRun,
   SyncRunStatus,
   SyncRunTrigger,
@@ -14,7 +15,9 @@ import { BusyError, whileBusy } from '../db/activity';
 import { getDb, inTransaction } from '../db/database';
 import { FintsError, loggableDetails, TanRequiredError } from '../fints/fints-session';
 import type {
+  BankMessage,
   FintsAccountRef,
+  FintsErrorCode,
   FintsBankAccount,
   FintsSession,
   FintsSessionFactory,
@@ -23,6 +26,7 @@ import type {
 } from '../fints/fints-session';
 import type { PendingTanRegistry, TanAnswerResult } from '../fints/pending-tan-registry';
 import { getLogger } from '../logging/logger';
+import { currentTraceId } from '../logging/trace-context';
 import type { BankConnectionRepository, LinkedBankAccount } from '../repositories/bank-connection';
 import type { SyncRunRepository } from '../repositories/sync-run';
 import type { StatementBalance } from '../statements/statement';
@@ -33,6 +37,8 @@ import { BankConnectionServiceError } from './bank-connection-error';
 import { readBankingInformation } from './banking-information';
 import type { StoredBankingInformation } from './banking-information';
 import { lockAccountTables, reconfiguringError } from './connection-writes';
+import { reportingPrompt, SyncLog } from './sync-log';
+import type { RunLog } from './sync-log';
 
 /** Days fetched again before an account's newest booked transaction, for late bookings. */
 export const OVERLAP_DAYS = 10;
@@ -98,6 +104,9 @@ interface ActiveRun {
   runId: number | null;
   done: Promise<void>;
 }
+
+/** Why a run failed, as the run row and its last message record it. */
+type FailureCode = FintsErrorCode | 'internal' | 'tan-required';
 
 /** What one account's fetch brought, before anything is stored. */
 interface FetchedAccount {
@@ -189,13 +198,18 @@ class Deferred<T> {
  * outside any transaction; the merge transaction takes the account tables' lock (the CAMT import
  * waits for it, or the run waits for the import) and re-reads the links, so links changed during
  * the dialog are respected.
+ *
+ * Each run also writes its protocol (`SyncMessage`) into memory, for `state`.
  */
 export class SyncService {
   private readonly active: Map<string, ActiveRun> = new Map<string, ActiveRun>();
   /** Connections held by `whileStopped` / `whileIdle`: no run can start. */
   private readonly blocked: Set<string> = new Set<string>();
+  private readonly log: SyncLog;
 
-  constructor(private readonly deps: SyncServiceDeps) {}
+  constructor(private readonly deps: SyncServiceDeps) {
+    this.log = new SyncLog(deps.now);
+  }
 
   /**
    * Starts a run and returns once its `sync_runs` row exists; the run goes on in the background.
@@ -229,20 +243,41 @@ export class SyncService {
     await started.done;
   }
 
-  /** Whether a run is going, its open TAN challenge, else the last run's id. */
+  /**
+   * Whether a run is going, its open TAN challenge, else the last run's id; with that run's
+   * messages.
+   */
   async state(target: SyncTarget): Promise<ConnectionSyncState> {
     this.refuseDemo();
-    const run: ActiveRun | undefined = this.active.get(runKey(target));
-    if (run !== undefined) {
-      return {
-        running: true,
-        run_id: run.runId,
-        challenge: this.deps.registry.challenge(runKey(target)),
-      };
-    }
+    const running: ConnectionSyncState | null = this.runningState(target);
+    if (running !== null) return running;
     await this.requireConnection(target.connectionId);
     const [last]: SyncRun[] = await this.deps.syncRuns.listRecent(target.connectionId, 1);
-    return { running: false, run_id: last?.id ?? null, challenge: null };
+    const runId: number | null = last?.id ?? null;
+    // A run that started during the reads is reported as running, not as a finished one.
+    return (
+      this.runningState(target) ?? {
+        running: false,
+        run_id: runId,
+        challenge: null,
+        messages: this.messagesOf(target, runId),
+      }
+    );
+  }
+
+  private runningState(target: SyncTarget): ConnectionSyncState | null {
+    const run: ActiveRun | undefined = this.active.get(runKey(target));
+    if (run === undefined) return null;
+    return {
+      running: true,
+      run_id: run.runId,
+      challenge: this.deps.registry.challenge(runKey(target)),
+      messages: this.messagesOf(target, run.runId),
+    };
+  }
+
+  private messagesOf(target: SyncTarget, runId: number | null): readonly SyncMessage[] {
+    return runId === null ? [] : this.log.messages(target.connectionId, runId);
   }
 
   /**
@@ -269,7 +304,8 @@ export class SyncService {
   /**
    * Runs `work` while no run of the connection is going or can start: a running run's TAN
    * challenge is cancelled (it fails with `tan-expired`) and its end awaited first. For removing
-   * a connection. `busy` while another `whileStopped`/`whileIdle` holds the connection.
+   * a connection: once `work` succeeded, the connection's messages are dropped. `busy` while
+   * another `whileStopped`/`whileIdle` holds the connection.
    */
   async whileStopped<T>(target: SyncTarget, work: () => Promise<T>): Promise<T> {
     const key: string = runKey(target);
@@ -277,7 +313,11 @@ export class SyncService {
       this.deps.registry.cancel(key);
       await run.done;
     }
-    return this.holding(key, work);
+    return this.holding(key, async (): Promise<T> => {
+      const result: T = await work();
+      this.log.clear(target.connectionId);
+      return result;
+    });
   }
 
   /** Runs `work` while no run can start; `busy` when one is going. For changing the links. */
@@ -317,9 +357,12 @@ export class SyncService {
     const begun: Deferred<number> = new Deferred<number>();
     run.done = whileBusy(async (): Promise<void> => {
       const context: RunContext = await this.begin(request);
+      // This run's own log: a late callback cannot write into a newer run's.
+      const log: RunLog = this.log.open(request.connectionId, context.runId);
+      log.step({ kind: 'connecting' });
       run.runId = context.runId;
       begun.resolve(context.runId);
-      await this.execute(context);
+      await this.execute(context, log);
     })
       .catch((error: unknown): void => {
         if (!begun.settled) {
@@ -358,23 +401,27 @@ export class SyncService {
   }
 
   /** The bank dialog, then the merge; any failure is recorded on the run. Prunes old runs. */
-  private async execute(context: RunContext): Promise<void> {
+  private async execute(context: RunContext, log: RunLog): Promise<void> {
     const { connectionId } = context.request;
     try {
-      const session: FintsSession = this.openSession(context);
-      const fetched: FetchedAccount[] = await this.fetch(context, session);
+      const session: FintsSession = this.openSession(context, log);
+      const fetched: FetchedAccount[] = await this.fetch(context, { session, log });
+      log.step({ kind: 'storing' });
       const newCount: number = await this.store(context, {
         fetched,
         bpd: session.bankingInformation(),
       });
       await this.deps.syncRuns.finish(context.runId, { status: 'ok', newCount, errorCode: null });
+      // Before the slot is released: the first `running: false` answer has the last message.
+      log.step({ kind: 'done', new_count: newCount });
     } catch (error: unknown) {
-      await this.recordFailure(context, error);
+      const errorCode: FailureCode = await this.recordFailure(context, error);
+      log.step({ kind: 'failed', error: errorCode, trace_id: currentTraceId() ?? null });
     }
     await this.deps.syncRuns.prune(connectionId, KEPT_RUNS);
   }
 
-  private openSession(context: RunContext): FintsSession {
+  private openSession(context: RunContext, log: RunLog): FintsSession {
     const { connection, request } = context;
     const prompt: TanPrompt =
       request.trigger === 'scheduled'
@@ -391,12 +438,17 @@ export class SyncService {
         tanMedium: connection.tan_medium,
         bankingInformation: context.stored.bpd,
       },
-      prompt,
+      prompt: reportingPrompt(prompt, log),
+      onBankAnswers: (answers: readonly BankMessage[]): void => log.bank(answers),
     });
   }
 
   /** Statements and balance of every linked account the bank can serve read-only. */
-  private async fetch(context: RunContext, session: FintsSession): Promise<FetchedAccount[]> {
+  private async fetch(
+    context: RunContext,
+    dialog: { readonly session: FintsSession; readonly log: RunLog },
+  ): Promise<FetchedAccount[]> {
+    const { session, log } = dialog;
     const to: string = localDate(this.deps.now());
     const links: LinkedBankAccount[] = await this.deps.bankConnections.linkedAccounts(
       context.request.connectionId,
@@ -411,6 +463,8 @@ export class SyncService {
       // Unknown to the stored UPD, or e.g. a Depot: nothing to fetch read-only.
       if (bankAccount === undefined || !bankAccount.syncable) continue;
       const from: string | null = this.windowStart(context.request, link, to);
+      const account: string = link.label ?? bankAccount.name ?? bankAccount.accountNumber;
+      log.step({ kind: 'fetching', account });
       const statement: FintsStatement = await session.getStatements({
         account: ref(bankAccount),
         from,
@@ -418,6 +472,7 @@ export class SyncService {
       });
       const balance: StatementBalance | null = await session.getBalance(ref(bankAccount));
       fetched.push({ link, bankAccount, from, to, statement, balance });
+      log.step({ kind: 'fetched', account, count: statement.entries.length });
     }
     return fetched;
   }
@@ -475,10 +530,10 @@ export class SyncService {
   }
 
   /** Records the failure with a code (never the bank's text) and pauses where the plan says. */
-  private async recordFailure(context: RunContext, error: unknown): Promise<void> {
+  private async recordFailure(context: RunContext, error: unknown): Promise<FailureCode> {
     const { connectionId } = context.request;
     let status: SyncRunStatus = 'failed';
-    let errorCode = 'internal';
+    let errorCode: FailureCode = 'internal';
     let pause: BankConnectionPauseReason | null = null;
     let details: Record<string, unknown> = {};
     if (error instanceof TanRequiredError) {
@@ -502,6 +557,7 @@ export class SyncService {
     }
     if (pause !== null) await this.pause(context, pause);
     await this.deps.syncRuns.finish(context.runId, { status, newCount: 0, errorCode });
+    return errorCode;
   }
 
   /**

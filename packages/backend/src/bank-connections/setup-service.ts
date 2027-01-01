@@ -142,6 +142,8 @@ export class SetupService {
         bankingInformation: null,
       },
       prompt: this.deps.registry.createPrompt(setupKey(user)),
+      // The wizard shows no bank messages.
+      onBankAnswers: (): void => undefined,
     });
     const setup: Setup = {
       user,

@@ -1,11 +1,20 @@
-import { Injectable, effect, inject, signal, untracked, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  type Signal,
+} from '@angular/core';
 import type {
   BankConnection,
   ConnectionSyncState,
   SyncNowRequest,
   TanAnswerRequest,
 } from '@malva/shared/contracts/bank-connections';
-import { Observable, Subject, Subscription, defer, switchMap, tap, timer } from 'rxjs';
+import { Observable, Subject, Subscription, defer, finalize, switchMap, tap, timer } from 'rxjs';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { ApiService } from '../../core/services/api.service';
 import { MeService } from '../../core/services/me.service';
@@ -16,15 +25,35 @@ import { bankConnectionErrorOf } from './bank-connection-errors';
 export const SYNC_POLL_MS = 1500;
 
 /** What a connection shows between "Sync now" and the first answer of the poll. */
-const STARTING: ConnectionSyncState = { running: true, run_id: null, challenge: null };
+const STARTING: ConnectionSyncState = {
+  running: true,
+  run_id: null,
+  challenge: null,
+  messages: [],
+};
+
+/** A copy of `map` with `key` set to `value`, or without `key` for `undefined`. */
+function withEntry<V>(
+  map: ReadonlyMap<number, V>,
+  key: number,
+  value: V | undefined,
+): Map<number, V> {
+  const next: Map<number, V> = new Map<number, V>(map);
+  if (value === undefined) next.delete(key);
+  else next.set(key, value);
+  return next;
+}
 
 /**
  * The user's bank connections (`GET /api/bank-connections`) and the syncs this client follows.
  * A sync started here ("Sync now", the first sync after the setup, a TAN renewal) is polled every
  * {@link SYNC_POLL_MS} until it ends; then the list is reloaded and `runEnded` emits the
- * connection's id. Each poll and TAN answer takes a ticket, and an answer older than the last one
- * applied is dropped, so a slow poll can never put back a challenge that was already answered.
- * A sync's state is for owners and editors: nobody else follows one.
+ * connection's id. The state of an ended run stays, for its messages; {@link loadState} asks for the
+ * last run of a connection and follows one that is going. Each request takes a ticket, and an answer
+ * older than the last one applied is dropped, so a slow poll can never put back a challenge that was
+ * already answered, nor the run before the current one. Starting a run, removing a connection and
+ * losing the role take a ticket, too: whatever was asked before is stale.
+ * A sync's state is for owners and editors: nobody else asks for one.
  */
 @Injectable({ providedIn: 'root' })
 export class BankConnectionsService {
@@ -32,11 +61,14 @@ export class BankConnectionsService {
   private readonly finance = inject(FinanceStore);
   private readonly me = inject(MeService);
   private readonly list = signal<readonly BankConnection[] | null>(null);
-  private readonly states = signal<ReadonlyMap<number, ConnectionSyncState>>(
-    new Map<number, ConnectionSyncState>(),
-  );
+  private readonly states = signal<ReadonlyMap<number, ConnectionSyncState>>(new Map());
+  private readonly stateErrors = signal<ReadonlyMap<number, RequestFailure>>(new Map());
   private readonly ended = new Subject<number>();
   private readonly watchers = new Map<number, Subscription>();
+  /** The requests of {@link loadState} on their way. */
+  private readonly loads = new Map<number, Subscription>();
+  /** Ids are never reused, so nothing that answers late can bring one of these back. */
+  private readonly removed = new Set<number>();
   private readonly issued = new Map<number, number>();
   private readonly applied = new Map<number, number>();
   /** Counts what may change the list, so that an answer from before is not taken for the latest. */
@@ -45,13 +77,32 @@ export class BankConnectionsService {
   /** `null` until the first load. */
   readonly connections: Signal<readonly BankConnection[] | null> = this.list.asReadonly();
   /** The followed syncs that still run, by connection id. */
-  readonly syncStates: Signal<ReadonlyMap<number, ConnectionSyncState>> = this.states.asReadonly();
+  readonly syncStates: Signal<ReadonlyMap<number, ConnectionSyncState>> = computed(
+    () =>
+      new Map<number, ConnectionSyncState>(
+        [...this.states()].filter(
+          ([, state]: [number, ConnectionSyncState]): boolean => state.running,
+        ),
+      ),
+  );
+  /** The last known state of each connection's sync, running or ended, by connection id. */
+  readonly latestStates: Signal<ReadonlyMap<number, ConnectionSyncState>> =
+    this.states.asReadonly();
+  /** Why the state of a connection's sync could not be loaded, by connection id. */
+  readonly stateFailures: Signal<ReadonlyMap<number, RequestFailure>> =
+    this.stateErrors.asReadonly();
   /** The last reload after a sync or a change failed; the list may be outdated. */
   readonly refreshError = signal<RequestFailure | null>(null);
   /** Emits a connection's id once its followed sync ended and the list was reloaded. */
   readonly runEnded: Observable<number> = this.ended.asObservable();
 
   constructor() {
+    // Nothing may be polled for an app that is gone.
+    inject(DestroyRef).onDestroy((): void => {
+      for (const request of [...this.watchers.values(), ...this.loads.values()]) {
+        request.unsubscribe();
+      }
+    });
     effect((): void => {
       if (!this.me.canEdit()) untracked((): void => this.unwatchAll());
     });
@@ -105,7 +156,7 @@ export class BankConnectionsService {
   startSync(id: number, request: SyncNowRequest): Observable<void> {
     return this.api.syncBankConnection(id, request).pipe(
       tap({
-        next: (): void => this.watch(id),
+        next: (): void => this.follow(id),
         error: (failure: unknown): void => {
           if (bankConnectionErrorOf(failure) === 'busy') this.watch(id);
         },
@@ -115,9 +166,32 @@ export class BankConnectionsService {
 
   /** Follows the connection's run until it ends; a no-op while it is followed already. */
   watch(id: number): void {
-    if (!this.me.canEdit() || this.watchers.has(id)) return;
-    if (!this.states().has(id)) this.setState(id, STARTING);
-    this.schedule(id, 0);
+    if (!this.watchers.has(id)) this.follow(id);
+  }
+
+  /** Asks once for the connection's last run, and follows it when it is still going. */
+  loadState(id: number): void {
+    if (!this.mayFollow(id) || this.watchers.has(id) || this.loads.has(id)) return;
+    const ticket: number = this.nextTicket(id);
+    const request: Subscription = new Subscription();
+    this.loads.set(id, request);
+    request.add(
+      this.api
+        .getBankConnectionSync(id)
+        .pipe(finalize((): void => void this.loads.delete(id)))
+        .subscribe({
+          next: (state: ConnectionSyncState): void => {
+            if (this.apply(id, ticket, state) && state.running) this.schedule(id, SYNC_POLL_MS);
+          },
+          error: (cause: unknown): void => this.failState(id, ticket, cause),
+        }),
+    );
+  }
+
+  /** The connection was removed: stops everything about it. */
+  forget(id: number): void {
+    this.removed.add(id);
+    this.drop(id);
   }
 
   /** Answers the open challenge of the connection's run; `{}` confirms a decoupled approval. */
@@ -126,21 +200,46 @@ export class BankConnectionsService {
       const ticket: number = this.nextTicket(id);
       return this.api.answerBankConnectionSyncTan(id, request).pipe(
         tap((state: ConnectionSyncState): void => {
-          this.apply(id, ticket, state);
-          if (state.running) this.watch(id);
+          if (this.apply(id, ticket, state) && state.running) this.watch(id);
         }),
       );
     });
   }
 
+  private mayFollow(id: number): boolean {
+    return this.me.canEdit() && !this.removed.has(id);
+  }
+
   private unwatchAll(): void {
-    for (const watcher of this.watchers.values()) watcher.unsubscribe();
-    this.watchers.clear();
-    this.states.set(new Map<number, ConnectionSyncState>());
+    for (const id of new Set<number>([...this.issued.keys(), ...this.states().keys()])) {
+      this.drop(id);
+    }
+  }
+
+  private drop(id: number): void {
+    this.supersede(id);
+    this.states.update((states) => withEntry(states, id, undefined));
+    this.stateErrors.update((errors) => withEntry(errors, id, undefined));
+  }
+
+  /** Follows a run that has just started, whatever is known about an earlier one. */
+  private follow(id: number): void {
+    if (!this.mayFollow(id)) return;
+    this.supersede(id);
+    this.setState(id, STARTING);
+    this.schedule(id, 0);
+  }
+
+  /** Ends every request about the connection's sync, and makes an answer still to come stale. */
+  private supersede(id: number): void {
+    this.watchers.get(id)?.unsubscribe();
+    this.watchers.delete(id);
+    this.loads.get(id)?.unsubscribe();
+    this.applied.set(id, this.nextTicket(id));
   }
 
   private schedule(id: number, delayMs: number): void {
-    let ticket = 0;
+    let ticket: number = 0;
     const subscription: Subscription = timer(delayMs)
       .pipe(
         switchMap((): Observable<ConnectionSyncState> => {
@@ -154,7 +253,7 @@ export class BankConnectionsService {
           // `apply` ends the watch when the run is over; only a live watch polls again.
           if (this.watchers.get(id) === subscription) this.schedule(id, SYNC_POLL_MS);
         },
-        error: (): void => this.finish(id),
+        error: (cause: unknown): void => this.failState(id, ticket, cause),
       });
     this.watchers.set(id, subscription);
   }
@@ -165,28 +264,38 @@ export class BankConnectionsService {
     return ticket;
   }
 
-  private apply(id: number, ticket: number, state: ConnectionSyncState): void {
-    if (ticket < (this.applied.get(id) ?? 0)) return;
+  /** Takes over an answer; `false` when it is stale. */
+  private apply(id: number, ticket: number, state: ConnectionSyncState): boolean {
+    if (!this.mayFollow(id) || ticket < (this.applied.get(id) ?? 0)) return false;
     this.applied.set(id, ticket);
     if (state.running) this.setState(id, state);
-    else this.finish(id);
+    else this.finish(id, state);
+    return true;
+  }
+
+  /**
+   * The progress of a sync could not be loaded. Its messages so far stay; whether it still runs is
+   * not known, so it is no longer shown as running.
+   */
+  private failState(id: number, ticket: number, cause: unknown): void {
+    if (!this.mayFollow(id) || ticket < (this.applied.get(id) ?? 0)) return;
+    this.applied.set(id, ticket);
+    const known: ConnectionSyncState | undefined = this.states().get(id);
+    if (known !== undefined) this.finish(id, { ...known, running: false, challenge: null });
+    this.stateErrors.update((errors) => withEntry(errors, id, requestFailureOf(cause)));
   }
 
   private setState(id: number, state: ConnectionSyncState): void {
-    this.states.update((states: ReadonlyMap<number, ConnectionSyncState>) =>
-      new Map<number, ConnectionSyncState>(states).set(id, state),
-    );
+    this.states.update((states) => withEntry(states, id, state));
+    this.stateErrors.update((errors) => withEntry(errors, id, undefined));
   }
 
-  private finish(id: number): void {
+  private finish(id: number, state: ConnectionSyncState): void {
     this.watchers.get(id)?.unsubscribe();
     this.watchers.delete(id);
-    if (!this.states().has(id)) return;
-    this.states.update((states: ReadonlyMap<number, ConnectionSyncState>) => {
-      const next: Map<number, ConnectionSyncState> = new Map<number, ConnectionSyncState>(states);
-      next.delete(id);
-      return next;
-    });
+    const wasRunning: boolean = this.states().get(id)?.running === true;
+    this.setState(id, state);
+    if (!wasRunning) return;
     // The run may have added transactions and changed balances.
     this.finance.reloadIfUsed();
     // Top level of a background chain: a failed reload is shown through `refreshError`.

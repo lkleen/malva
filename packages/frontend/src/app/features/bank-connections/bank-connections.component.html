@@ -1,0 +1,19 @@
+<app-view-toolbar titleKey="bankConnections.title">
+  <ng-container viewToolbarEnd>
+    @if (canAdd()) {
+      <button
+        #add
+        type="button"
+        class="toolbar-control toolbar-control--primary"
+        (click)="view.startAdding()"
+      >
+        {{ i18n.t('bankConnections.add') }}
+      </button>
+    }
+    <app-panels-menu />
+  </ng-container>
+</app-view-toolbar>
+
+<div class="view-body view-body--docked">
+  <app-docking-host />
+</div>

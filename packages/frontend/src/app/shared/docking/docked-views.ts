@@ -1,7 +1,8 @@
 import type { TranslationKey } from '../../core/models/translation.model';
 
 /** Names a docked view in its saved layout. Renaming one drops the layout users have saved for it. */
-export type DockedViewKey = 'overview' | 'accounts' | 'transactions' | 'categories';
+export type DockedViewKey =
+  'overview' | 'bank-connections' | 'accounts' | 'transactions' | 'categories';
 
 export interface DockedView {
   readonly storageKey: DockedViewKey;
@@ -10,6 +11,7 @@ export interface DockedView {
 
 const TITLE_KEYS: Readonly<Record<DockedViewKey, TranslationKey>> = {
   overview: 'nav.overview',
+  'bank-connections': 'bankConnections.title',
   accounts: 'nav.accounts',
   transactions: 'nav.transactions',
   categories: 'nav.categories',

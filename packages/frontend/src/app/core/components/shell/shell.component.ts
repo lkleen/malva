@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -63,8 +64,17 @@ export class ShellComponent {
    */
   protected readonly mode = signal<ShellMode | null>(null);
 
+  /** A bank connection waits for a PIN or a TAN. */
+  readonly banksNeedUser = input<boolean>(false);
+
   private readonly allLinks: readonly NavLink[] = [
     { path: 'overview', labelKey: 'nav.overview', icon: 'overview' },
+    {
+      path: 'bank-connections',
+      labelKey: 'nav.banks',
+      icon: 'banks',
+      attention: { labelKey: 'nav.banksNeedUser', active: this.banksNeedUser },
+    },
     { path: 'accounts', labelKey: 'nav.accounts', icon: 'accounts' },
     { path: 'transactions', labelKey: 'nav.transactions', icon: 'transactions' },
     { path: 'categories', labelKey: 'nav.categories', icon: 'categories' },

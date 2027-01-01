@@ -1,0 +1,134 @@
+<header class="sync-progress__heading">
+  <h2 class="sync-progress__title" tabindex="-1" #title>{{ connection().bank_name }}</h2>
+  <app-connection-status [connection]="connection()" />
+</header>
+
+@if (!me.canEdit()) {
+  <p class="sync-progress__hint">{{ i18n.t('syncPanel.readOnly') }}</p>
+} @else {
+  @if (failure(); as problem) {
+    <p class="app-form__notice app-form__notice--danger" role="alert">
+      {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+    </p>
+  }
+  @if (asksPin()) {
+    <form class="app-form sync-progress__form" (submit)="submitPin($event)">
+      @if (failure() === undefined) {
+        <p class="sync-progress__hint">{{ i18n.t('syncPanel.pinHint') }}</p>
+      }
+      <div class="app-form__field">
+        <label class="app-dialog__label" for="sync-progress-pin">{{
+          i18n.t('bankConnections.login.pin')
+        }}</label>
+        <input
+          #pinField
+          id="sync-progress-pin"
+          class="app-form__input"
+          type="password"
+          autocomplete="current-password"
+          required
+          [value]="pin()"
+          (input)="onPinInput($event)"
+        />
+      </div>
+      <div class="app-form__actions sync-progress__actions">
+        <button type="button" class="app-form__button" (click)="cancelPin()">
+          {{ i18n.t('bankConnections.cancel') }}
+        </button>
+        <button
+          type="submit"
+          class="app-form__button app-form__button--primary"
+          [disabled]="pin() === ''"
+        >
+          {{ i18n.t('syncPanel.startSync') }}
+        </button>
+      </div>
+    </form>
+  } @else if (starting()) {
+    <p class="sync-progress__hint" role="status">{{ i18n.t('syncPanel.starting') }}</p>
+  } @else if (challenge(); as open) {
+    <!-- One of its own per run: a typed TAN belongs to the run it was asked for. -->
+    @for (run of [state()?.run_id]; track run) {
+      <app-tan-challenge
+        [challenge]="open"
+        [busy]="syncs.answering().has(connection().id)"
+        (answer)="answer($event)"
+      />
+    }
+  } @else if (runFailure(); as problem) {
+    <div class="app-form__notice app-form__notice--danger sync-progress__failure">
+      <strong>{{ i18n.t('syncPanel.step.failed') }}</strong>
+      <p class="sync-progress__reason">
+        {{ i18n.t(problem.key) }}<app-trace-id [traceId]="problem.traceId" />
+      </p>
+      @switch (remedy()) {
+        @case ('sync') {
+          <button type="button" class="app-form__button" (click)="view.sync(connection())">
+            {{ i18n.t('syncPanel.syncAgain') }}
+          </button>
+        }
+        @case ('pin') {
+          <button
+            type="button"
+            class="app-form__button"
+            (click)="editor.open(connection().id, 'pin')"
+          >
+            {{ i18n.t('bankConnections.pin.change') }}
+          </button>
+        }
+      }
+    </div>
+  }
+  @if (stateFailure(); as problem) {
+    <div class="app-form__notice app-form__notice--danger sync-progress__failure" role="alert">
+      <p class="sync-progress__reason">
+        {{ i18n.t('syncPanel.loadError') }}<app-trace-id [traceId]="problem.traceId" />
+      </p>
+      <button type="button" class="app-form__button" (click)="service.loadState(connection().id)">
+        {{ i18n.t('syncPanel.loadAgain') }}
+      </button>
+    </div>
+  }
+  @if (!syncs.starting().has(connection().id)) {
+    <div role="log" [attr.aria-label]="i18n.t('syncPanel.messages')">
+      <ol class="sync-progress__steps">
+        @for (step of steps(); track step.key) {
+          <li class="sync-step sync-step--{{ step.mark }}">
+            <time class="sync-step__time" [attr.datetime]="step.at">{{
+              step.at | date: 'HH:mm:ss' : undefined : locale()
+            }}</time>
+            <span class="sync-step__mark">
+              @if (step.message !== null) {
+                <svg class="sync-step__icon" viewBox="0 0 24 24" aria-hidden="true">
+                  @switch (step.mark) {
+                    @case ('done') {
+                      <path d="m5 12.5 4.5 4.5L19 7.5" />
+                    }
+                    @case ('running') {
+                      <circle class="sync-step__dot" cx="12" cy="12" r="4" />
+                    }
+                    @case ('failed') {
+                      <path d="M6 6l12 12M18 6 6 18" />
+                    }
+                  }
+                </svg>
+                <span class="visually-hidden">{{ i18n.t(markKeys[step.mark]) }}</span>
+              }
+            </span>
+            <div class="sync-step__body">
+              @if (step.message; as message) {
+                <span>{{ textOf(message, step.mark) }}</span>
+              }
+              @for (answer of step.bank; track answer.seq) {
+                <span class="sync-step__bank">{{ bankCode(answer) }} {{ answer.text }}</span>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    </div>
+    @if (nothingToShow()) {
+      <p class="sync-progress__hint">{{ i18n.t('syncPanel.noMessages') }}</p>
+    }
+  }
+}

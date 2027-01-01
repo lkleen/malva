@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, type Signal, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslationKey } from '../../../models/translation.model';
 import { MeService } from '../../../services/me.service';
@@ -7,10 +7,18 @@ import { TranslationService } from '../../../services/translation.service';
 import { LogoComponent } from '../../../../shared/components/logo/logo.component';
 import { NavIconComponent, type NavIconName } from '../nav-icon/nav-icon.component';
 
+/** A dot on the link, with what it means for those who do not see it. */
+export interface NavAttention {
+  readonly labelKey: TranslationKey;
+  readonly active: Signal<boolean>;
+}
+
 export interface NavLink {
   path: string;
   labelKey: TranslationKey;
   icon: NavIconName;
+  /** Set while something on the page waits for the user. */
+  attention?: NavAttention;
 }
 
 /**

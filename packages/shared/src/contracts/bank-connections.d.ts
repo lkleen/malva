@@ -233,7 +233,38 @@ export interface ConnectionSyncState {
   /** The id of the running run, else of the last one; `null` before the first. */
   run_id: number | null;
   challenge: TanChallenge | null;
+  /**
+   * What happened in the run `run_id` names, oldest first; empty when the server no longer has it.
+   * Held in server memory only: the last run of each connection.
+   */
+  messages: readonly SyncMessage[];
 }
+
+interface SyncMessageBase {
+  /** Ascending within a run. */
+  seq: number;
+  /** ISO timestamp. */
+  at: string;
+}
+
+/**
+ * One line of a run's protocol: a step of Malva's, or (`bank`) a return code with the bank's own
+ * text. `account` is the name to show for the account being fetched; `count` the bookings the bank
+ * sent for it; `new_count` the transactions the run stored. A `bank` text may quote personal data:
+ * it is never logged or stored.
+ */
+export type SyncMessage = SyncMessageBase &
+  (
+    | { kind: 'connecting' }
+    | { kind: 'tan-requested' }
+    | { kind: 'tan-accepted' }
+    | { kind: 'fetching'; account: string }
+    | { kind: 'fetched'; account: string; count: number }
+    | { kind: 'storing' }
+    | { kind: 'done'; new_count: number }
+    | { kind: 'failed'; error: BankConnectionErrorCode | 'tan-required'; trace_id: string | null }
+    | { kind: 'bank'; code: number; text: string }
+  );
 
 // --- Errors -----------------------------------------------------------------------------------
 

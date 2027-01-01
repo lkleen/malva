@@ -1,0 +1,27 @@
+:host {
+  --connection-status-bg: var(--surface-subtle);
+  --connection-status-color: var(--text-color);
+  --connection-status-radius: var(--radius-base);
+
+  display: inline-flex;
+  flex: none;
+  padding: 0.125rem 0.65rem;
+  background: var(--connection-status-bg);
+  color: var(--connection-status-color);
+  border-radius: var(--connection-status-radius);
+  font-size: var(--text-sm);
+}
+
+:host(.connection-status--ok) {
+  --connection-status-bg: var(--color-accent-subtle);
+  --connection-status-color: var(--color-positive);
+}
+
+:host(.connection-status--syncing) {
+  --connection-status-bg: var(--color-accent-subtle);
+}
+
+:host(.connection-status--urgent) {
+  --connection-status-bg: var(--color-danger-subtle);
+  --connection-status-color: var(--color-danger);
+}

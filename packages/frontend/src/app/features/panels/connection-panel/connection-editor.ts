@@ -158,8 +158,6 @@ export class ConnectionEditor {
   /** Shows the connection in the panel, ready for input. */
   async open(id: number, part: ConnectionPart): Promise<void> {
     if (!(await this.select(id))) return;
-    // An account of another bank beside it would be misleading.
-    if (this.selection.account()?.bank_connection_id !== id) this.selection.accountId.set(null);
     this.docking.showPanel(CONNECTION_PANEL_ID);
     this.focusRequest.set(part);
   }

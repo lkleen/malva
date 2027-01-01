@@ -6,6 +6,7 @@
   --shell-nav-link-bg-hover: var(--surface-hover);
   --shell-nav-link-color-active: var(--color-accent);
   --shell-nav-link-bg-active: var(--color-accent-subtle);
+  --shell-nav-dot-color: var(--color-danger);
   --shell-topbar-bg: var(--surface-card);
   --shell-topbar-border: var(--surface-border);
   --shell-radius: var(--radius-base);
@@ -81,6 +82,21 @@
 .shell__nav-link--active {
   color: var(--shell-nav-link-color-active);
   background: var(--shell-nav-link-bg-active);
+}
+
+.shell__nav-icon {
+  position: relative;
+  display: inline-flex;
+}
+
+.shell__nav-dot {
+  position: absolute;
+  inset-block-start: -0.125rem;
+  inset-inline-end: -0.25rem;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  background: var(--shell-nav-dot-color);
+  border-radius: 50%;
 }
 
 .shell__nav-label {

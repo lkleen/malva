@@ -49,6 +49,7 @@ describe('LayoutsTabComponent', () => {
   it('lists every docked view and whether it was rearranged', () => {
     expect(rows()).toEqual([
       'Overview: Default',
+      'Bank connections: Default',
       'Accounts: Customized',
       'Transactions: Default',
       'Categories: Customized',
@@ -62,7 +63,7 @@ describe('LayoutsTabComponent', () => {
     await fixture.whenStable();
 
     expect([...stored.keys()]).toEqual(['malva.layout.categories', 'unrelated']);
-    expect(rows()[1]).toBe('Accounts: Default');
+    expect(rows()[2]).toBe('Accounts: Default');
     expect(announce).toHaveBeenCalledExactlyOnceWith('Layout of Accounts reset');
   });
 

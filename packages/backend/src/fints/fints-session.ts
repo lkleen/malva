@@ -48,11 +48,12 @@ export interface PendingChallenge {
  * How a session asks for a TAN. `request` resolves with the TAN, or with `undefined` for a
  * decoupled challenge when it is time to ask the bank again; it rejects with a `FintsError`
  * (`tan-expired`) after the timeout, or with a `TanRequiredError` when nobody can answer
- * (a scheduled run). `settled` is called once the order needs no further TAN.
+ * (a scheduled run). `settled` is called once the order needs no further TAN; `accepted` is `false`
+ * when the bank refused the order.
  */
 export interface TanPrompt {
   request(challenge: PendingChallenge): Promise<string | undefined>;
-  settled(): void;
+  settled(accepted: boolean): void;
 }
 
 /** How a bank names an account: number and sub-account together (a Depot shares the number). */
@@ -119,9 +120,21 @@ export interface FintsSession {
   bankingInformation(): unknown;
 }
 
+/** One return code of a bank response with the bank's text. */
+export interface BankMessage {
+  readonly code: number;
+  /** May quote personal data: never log or store it. */
+  readonly text: string;
+}
+
 export interface FintsSessionParams {
   readonly login: FintsLogin;
   readonly prompt: TanPrompt;
+  /**
+   * Called after every bank response, also one that asks for a TAN or refuses the order, before
+   * the session acts on it. The PIN and the typed TANs are already removed from the texts.
+   */
+  readonly onBankAnswers: (answers: readonly BankMessage[]) => void;
 }
 
 export type FintsSessionFactory = (params: FintsSessionParams) => FintsSession;

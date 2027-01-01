@@ -1,38 +1,17 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
-import type {
-  BankConnection,
-  BankConnectionPauseReason,
-  SyncInterval,
-} from '@malva/shared/contracts/bank-connections';
+import type { BankConnection } from '@malva/shared/contracts/bank-connections';
 import { FinanceStore } from '../../../core/finance/finance.store';
 import { SelectionStore } from '../../../core/finance/selection.store';
-import type { TranslationKey } from '../../../core/models/translation.model';
-import { ClockService } from '../../../core/services/clock.service';
 import { LocaleService } from '../../../core/services/locale.service';
-import { MeService } from '../../../core/services/me.service';
 import { TranslationService } from '../../../core/services/translation.service';
 import type { RequestFailure } from '../../../core/utils/trace-id';
 import { TraceIdComponent } from '../../../shared/components/trace-id/trace-id.component';
 import { BankConnectionsService } from '../../bank-connections/bank-connections.service';
-import { BankSyncs } from '../../bank-connections/bank-syncs.service';
-import { isOutdated } from '../../bank-connections/sync-age';
-import { ConnectionEditor } from '../../panels/connection-panel/connection-editor';
+import { BANK_CONNECTIONS_PATH, connectionLink } from '../../bank-connections/connection-link';
+import { ConnectionStatusComponent } from '../../bank-connections/connection-status/connection-status.component';
 import { AccountRowComponent } from '../account-row/account-row.component';
-
-const INTERVAL_LABEL_KEYS: Record<SyncInterval, TranslationKey> = {
-  off: 'accounts.connections.interval.off',
-  '6h': 'accounts.connections.interval.6h',
-  daily: 'accounts.connections.interval.daily',
-  weekly: 'accounts.connections.interval.weekly',
-};
-
-const PAUSE_LABEL_KEYS: Record<BankConnectionPauseReason, TranslationKey> = {
-  'tan-required': 'accounts.connections.paused.tan',
-  'consent-expired': 'accounts.connections.paused.tan',
-  'pin-rejected': 'accounts.connections.paused.pin',
-};
 
 /** The accounts of one connection; `connection` is `null` for accounts without one. */
 interface AccountGroup {
@@ -41,31 +20,25 @@ interface AccountGroup {
 }
 
 /**
- * The accounts view's main panel: the accounts by bank connection. A click chooses an account for the
- * panels around.
+ * The accounts view's main panel: the accounts by bank connection, whose status leads to the
+ * bank connections view. A click chooses an account for the panels around.
  */
 @Component({
   selector: 'app-accounts-list',
   templateUrl: './accounts-list.component.html',
   styleUrl: './accounts-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccountRowComponent, DatePipe, TraceIdComponent],
+  imports: [AccountRowComponent, ConnectionStatusComponent, RouterLink, TraceIdComponent],
 })
 export class AccountsListComponent {
   protected readonly i18n = inject(TranslationService);
   protected readonly locale = inject(LocaleService).locale;
-  protected readonly syncs = inject(BankSyncs);
-  protected readonly editor = inject(ConnectionEditor);
   protected readonly selection = inject(SelectionStore);
-  protected readonly canEdit = inject(MeService).canEdit;
-  protected readonly isOwner = inject(MeService).isOwner;
   private readonly finance = inject(FinanceStore);
   private readonly bankConnections = inject(BankConnectionsService);
-  private readonly clock = inject(ClockService);
 
-  protected readonly intervalLabelKeys: Record<SyncInterval, TranslationKey> = INTERVAL_LABEL_KEYS;
-  protected readonly pauseLabelKeys: Record<BankConnectionPauseReason, TranslationKey> =
-    PAUSE_LABEL_KEYS;
+  protected readonly connectionsPath: string = BANK_CONNECTIONS_PATH;
+  protected readonly connectionLink: typeof connectionLink = connectionLink;
 
   /**
    * One group per connection in API order (also when it has no accounts), then the accounts
@@ -103,17 +76,7 @@ export class AccountsListComponent {
     () => this.bankConnections.connections() ?? [],
   );
 
-  protected isSyncing(connection: BankConnection): boolean {
-    return this.bankConnections.syncStates().has(connection.id);
-  }
-
-  protected isOutdated(connection: BankConnection): boolean {
-    return isOutdated(connection, this.clock.now());
-  }
-
-  /** Its connection comes along, unless the user wants to keep editing the current one. */
-  protected async choose(account: AccountRow): Promise<void> {
-    if (!(await this.editor.select(account.bank_connection_id))) return;
+  protected choose(account: AccountRow): void {
     this.selection.accountId.set(account.id);
   }
 }

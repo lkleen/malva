@@ -2,6 +2,7 @@ import type { TanMethodOption } from '@malva/shared/contracts/bank-connections';
 import type { StatementBalance } from '../statements/statement';
 import { FintsError } from './fints-session';
 import type {
+  BankMessage,
   FintsAccountRef,
   FintsBankAccount,
   FintsErrorCode,
@@ -40,6 +41,11 @@ export interface FakeBankScript {
   /** Per account key (`fakeBankKey`). */
   readonly statements?: Readonly<Record<string, FintsStatement>>;
   readonly balances?: Readonly<Record<string, StatementBalance | null>>;
+  /**
+   * What the bank says during an operation: reported with every response, so once at the start
+   * (also when the operation fails) and again after each TAN or status poll.
+   */
+  readonly answers?: Readonly<Partial<Record<FakeBankOperation, readonly BankMessage[]>>>;
   /** Operations that ask for a TAN. */
   readonly tans?: Readonly<Partial<Record<FakeBankOperation, FakeBankTan>>>;
   /** Operations that fail with this code, before anything else (after the gate). */
@@ -154,26 +160,37 @@ class FakeSession implements FintsSession {
     this.record(operation, detail);
     const gate: Promise<void> | undefined = this.init.script.gates?.[operation];
     if (gate !== undefined) await gate;
+    this.report(operation);
     const failure: FintsErrorCode | undefined = this.init.script.failures?.[operation];
     if (failure !== undefined) throw new FintsError(failure, `The fake bank failed ${operation}`);
+  }
+
+  private report(operation: FakeBankOperation): void {
+    const answers: readonly BankMessage[] | undefined = this.init.script.answers?.[operation];
+    if (answers !== undefined) this.init.params.onBankAnswers(answers);
   }
 
   private async askTan(operation: FakeBankOperation): Promise<void> {
     const tan: FakeBankTan | undefined = this.init.script.tans?.[operation];
     if (tan === undefined) return;
     const prompt: TanPrompt = this.init.params.prompt;
+    let accepted: boolean = false;
     try {
       if (tan.challenge.kind === 'decoupled') {
         for (let poll = 0; poll < (tan.polls ?? 1); poll += 1) {
           await prompt.request(tan.challenge);
+          this.report(operation);
         }
+        accepted = true;
         return;
       }
       const answer: string | undefined = await prompt.request(tan.challenge);
       if (answer === undefined) throw new Error('A typed TAN resolved without a TAN');
       this.init.calls.tans.push(answer);
+      this.report(operation);
+      accepted = true;
     } finally {
-      prompt.settled();
+      prompt.settled(accepted);
     }
   }
 }

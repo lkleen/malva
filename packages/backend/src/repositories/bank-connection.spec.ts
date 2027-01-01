@@ -309,6 +309,7 @@ describe('PostgresBankConnectionRepository', () => {
     expect(await run(() => repo.linkedAccounts(id))).toEqual([
       {
         id: created,
+        label: 'Visa',
         bank_account_number: '4711',
         bank_subaccount: '01',
         last_booking_date: '2026-12-01',

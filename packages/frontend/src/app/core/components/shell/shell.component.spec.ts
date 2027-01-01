@@ -91,12 +91,25 @@ describe('ShellComponent', () => {
       const links: HTMLAnchorElement[] = navLinks();
       expect(links.map((link: HTMLAnchorElement) => link.textContent?.trim())).toEqual([
         'Overview',
+        'Banks',
         'Accounts',
         'Transactions',
         'Categories',
         'Settings',
       ]);
       expect(links[0].getAttribute('href')).toMatch(/\/overview$/);
+    });
+
+    it('marks the banks while one of them needs the user', () => {
+      const banks = (): HTMLAnchorElement => navLinks()[1];
+      expect(banks().getAttribute('href')).toMatch(/\/bank-connections$/);
+      expect(banks().querySelector('.shell__nav-dot')).toBeNull();
+
+      fixture.componentRef.setInput('banksNeedUser', true);
+      fixture.detectChanges();
+      expect(banks().querySelector('.shell__nav-dot')).not.toBeNull();
+      expect(banks().textContent).toContain('PIN or TAN needed');
+      expect(navLinks()[2].textContent).not.toContain('needed');
     });
 
     it('marks active link with aria-current', () => {
@@ -160,6 +173,18 @@ describe('ShellComponent', () => {
       );
       expect(drawerLinks.length).toBeGreaterThan(0);
       expect(drawerLinks[0]?.getAttribute('href')).toMatch(/\/overview$/);
+    });
+
+    it('marks the banks in the open drawer, too', () => {
+      menuButton()!.click();
+      fixture.detectChanges();
+      expect(drawerElement()?.querySelector('.shell-drawer__dot')).toBeNull();
+
+      fixture.componentRef.setInput('banksNeedUser', true);
+      TestBed.tick();
+      const banks = drawerElement()?.querySelector('a[href$="/bank-connections"]');
+      expect(banks?.querySelector('.shell-drawer__dot')).not.toBeNull();
+      expect(banks?.textContent).toContain('PIN or TAN needed');
     });
 
     it('closes drawer on NavigationEnd', async () => {

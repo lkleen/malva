@@ -1,10 +1,7 @@
-<app-shell>
+<app-shell [banksNeedUser]="syncs.needsUser()">
   <main class="app-main">
     <router-outlet />
   </main>
   <app-status-footer />
 </app-shell>
-@defer (when syncs.prompts().length > 0) {
-  <app-tan-card />
-}
 <app-failure-notice />

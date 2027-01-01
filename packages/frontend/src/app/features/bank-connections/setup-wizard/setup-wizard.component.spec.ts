@@ -1,19 +1,16 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { TestRequest } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { NgZone } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type {
   BankConnectionSetupState,
   BankDirectoryEntry,
   TanMethodOption,
 } from '@malva/shared/contracts/bank-connections';
-import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { account } from '../../transactions/testing/transaction-fixture';
-import { BankConnectionDialogs } from '../bank-connection-dialogs';
 import { bankAccountProposal } from '../bank-connections.fixture';
-import { SETUP_POLL_MS } from './setup-wizard.component';
+import { SETUP_POLL_MS, SetupWizardComponent } from './setup-wizard.component';
 
 const BANK: BankDirectoryEntry = {
   bank_code: '37040044',
@@ -37,42 +34,43 @@ function method(overrides: Partial<TanMethodOption> = {}): TanMethodOption {
 
 describe('SetupWizardComponent', () => {
   let httpMock: HttpTestingController;
-  let appRef: ApplicationRef;
-  let result: number | undefined | 'open';
+  let fixture: ComponentFixture<SetupWizardComponent>;
+  let result: number | 'open' | 'cancelled';
 
   beforeEach(async () => {
     vi.useFakeTimers();
-    installMutationObserverMock();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), BankConnectionDialogs],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     httpMock = TestBed.inject(HttpTestingController);
-    appRef = TestBed.inject(ApplicationRef);
     result = 'open';
-    TestBed.inject(BankConnectionDialogs)
-      .openWizard()
-      .subscribe((id: number | undefined) => (result = id));
+    fixture = TestBed.createComponent(SetupWizardComponent);
+    fixture.componentInstance.completed.subscribe((id: number) => (result = id));
+    fixture.componentInstance.cancelled.subscribe(() => (result = 'cancelled'));
+    document.body.append(fixture.nativeElement as HTMLElement);
     await settle();
     httpMock.expectOne('/api/accounts').flush([account({ id: 4, label: 'Giro', iban: 'DE1' })]);
     await settle();
   });
 
   afterEach(() => {
-    TestBed.inject(Dialog).closeAll();
-    vi.unstubAllGlobals();
+    fixture.destroy();
     vi.useRealTimers();
   });
 
   async function settle(ms = 0): Promise<void> {
-    appRef.tick();
+    render();
     await vi.advanceTimersByTimeAsync(ms);
-    appRef.tick();
+    render();
+  }
+
+  /** Renders inside the zone, as the app does. */
+  function render(): void {
+    TestBed.inject(NgZone).run((): void => TestBed.tick());
   }
 
   function dialog(): HTMLElement {
-    const el: HTMLElement | null = document.querySelector('app-setup-wizard');
-    if (!el) throw new Error('wizard not rendered');
-    return el;
+    return fixture.nativeElement as HTMLElement;
   }
 
   function text(): string {
@@ -117,7 +115,7 @@ describe('SetupWizardComponent', () => {
     search.flush([BANK]);
     await settle();
     await click(query<HTMLInputElement>('input[name="setup-wizard-bank"]'));
-    await click(button('Next'));
+    await click(button('Continue'));
   }
 
   async function logIn(): Promise<TestRequest> {
@@ -184,7 +182,7 @@ describe('SetupWizardComponent', () => {
     expect(radios[1].checked).toBe(true);
     expect(text()).toContain('chipTAN flicker (not supported by Malva)');
 
-    await click(button('Next'));
+    await click(button('Continue'));
     const choice: TestRequest = httpMock.expectOne('/api/bank-connections/setup/tan-method');
     expect(choice.request.body).toEqual({ tan_method: '902', tan_medium: null });
     choice.flush({ step: 'tan', challenge: { kind: 'tan', message: 'SMS sent', image: null } });
@@ -277,7 +275,7 @@ describe('SetupWizardComponent', () => {
     expect(text()).toContain('Can’t be synced yet');
     expect(text()).toContain('suggested type: Credit card');
 
-    await click(button('Next'));
+    await click(button('Continue'));
     expect(currentStep()).toContain('Sync');
     const storePin: HTMLInputElement = query<HTMLInputElement>('input[type="checkbox"]');
     expect(storePin.checked).toBe(true);
@@ -309,12 +307,20 @@ describe('SetupWizardComponent', () => {
     httpMock.expectNone('/api/bank-connections/setup');
   });
 
-  it('cancels the setup session when closed before the end', async () => {
+  it('asks to be closed when cancelled, at any step', async () => {
+    await click(button('Cancel'));
+    expect(result).toBe('cancelled');
+    await chooseBank();
+    result = 'open';
+    await click(button('Cancel'));
+    expect(result).toBe('cancelled');
+  });
+
+  it('cancels the setup session when removed before the end', async () => {
     await reach({ step: 'connecting' });
 
-    await click(button('Close'));
+    fixture.destroy();
 
-    expect(result).toBeUndefined();
     const cancel: TestRequest = httpMock.expectOne(
       (r) => r.method === 'DELETE' && r.url === '/api/bank-connections/setup',
     );

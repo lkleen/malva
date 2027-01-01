@@ -44,7 +44,7 @@ export function bankConnectionErrorOf(failure: unknown): BankConnectionErrorCode
   return isBankConnectionErrorCode(body.error) ? body.error : null;
 }
 
-/** A failure the dialogs show: its code (`null` = unknown) and the message to show. */
+/** A failure to show: its code (`null` = unknown) and the message to show. */
 export interface BankConnectionFailure extends RequestFailure {
   readonly code: BankConnectionErrorCode | null;
   readonly key: TranslationKey;
@@ -65,4 +65,21 @@ export function bankConnectionFailureOfCode(
   traceId: string | null,
 ): BankConnectionFailure {
   return { code, key: BANK_CONNECTION_ERROR_KEYS[code], traceId };
+}
+
+/**
+ * The failure a run ended with, as its last message reports it. Two causes need another text than
+ * elsewhere: an automatic run that met a TAN, and a refusal, whose reason is among the messages.
+ */
+export function syncFailureOf(
+  code: BankConnectionErrorCode | 'tan-required',
+  traceId: string | null,
+): BankConnectionFailure {
+  if (code === 'tan-required') {
+    return { code: null, key: 'bankConnections.error.tanRequired', traceId };
+  }
+  if (code === 'bank-refused') {
+    return { code, key: 'bankConnections.error.syncRefused', traceId };
+  }
+  return bankConnectionFailureOfCode(code, traceId);
 }

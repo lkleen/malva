@@ -19,6 +19,10 @@
       >
         <app-nav-icon [name]="link.icon" />
         <span class="shell-drawer__nav-label">{{ i18n.t(link.labelKey) }}</span>
+        @if (link.attention?.active()) {
+          <span class="shell-drawer__dot" aria-hidden="true"></span>
+          <span class="visually-hidden">{{ i18n.t(link.attention!.labelKey) }}</span>
+        }
       </a>
     }
   </nav>

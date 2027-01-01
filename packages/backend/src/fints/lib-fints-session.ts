@@ -22,6 +22,7 @@ import { FintsError, UnreadableAnswerError } from './fints-session';
 import { runLibraryCall } from './library-console';
 import type { LibraryOutcome } from './library-console';
 import type {
+  BankMessage,
   ChallengeImage,
   FintsAccountRef,
   FintsBankAccount,
@@ -438,6 +439,8 @@ class LibFintsSession implements FintsSession {
   private readonly params: FintsSessionParams;
   private clientPromise: Promise<FinTSClient> | null = null;
   private client: FinTSClient | null = null;
+  /** Every TAN typed in this session, to be removed from whatever the bank echoes. */
+  private readonly typedTans: string[] = [];
   /** The method to select once the bank's methods are known (`selectTanMethod` or the login). */
   private tanChoice: { readonly id: number; readonly medium: string | null } | null;
 
@@ -657,8 +660,7 @@ class LibFintsSession implements FintsSession {
    * throws a `FintsError` when the bank refused it.
    */
   private async exchange<T extends ClientResponse>(calls: Exchange<T>): Promise<T> {
-    const tans: string[] = [];
-    let response: T = await this.call(calls.start, tans);
+    let response: T = await this.call(calls.start);
     let polls = 0;
     while (response.requiresTan) {
       const tanReference: string | undefined = response.tanReference;
@@ -674,16 +676,16 @@ class LibFintsSession implements FintsSession {
       if (tan === undefined && challenge.kind !== 'decoupled') {
         throw new Error('The TAN prompt answered a TAN challenge without a TAN');
       }
-      if (tan !== undefined) tans.push(tan);
+      if (tan !== undefined) this.typedTans.push(tan);
       polls += 1;
-      response = await this.call(() => calls.continueWith(tanReference, tan), tans);
+      response = await this.call(() => calls.continueWith(tanReference, tan));
     }
-    this.params.prompt.settled();
+    this.params.prompt.settled(response.success);
     if (!response.success) {
       const message = `The bank refused ${calls.subject}: ${describeAnswers(response.bankAnswers)}`;
       throw new FintsError(
         refusalCode(response.bankAnswers),
-        this.redact(message, tans),
+        this.redact(message),
         response.bankAnswers.map((answer: BankAnswer): number => answer.code),
       );
     }
@@ -692,19 +694,28 @@ class LibFintsSession implements FintsSession {
 
   /**
    * One bank call; a network failure becomes `bank-unreachable`, an answer the library could not
-   * read `unreadable-answer`, anything else propagates.
+   * read `unreadable-answer`, anything else propagates. The bank's return codes and texts of an
+   * answer are reported to `onBankAnswers`.
    */
-  private async call<T>(request: () => Promise<T>, tans: readonly string[]): Promise<T> {
+  private async call<T extends ClientResponse>(request: () => Promise<T>): Promise<T> {
     const outcome: LibraryOutcome<T> = await runLibraryCall(request);
     if (outcome.complaint !== null) throw new UnreadableAnswerError(outcome.complaint);
-    if (outcome.status === 'returned') return outcome.value;
+    if (outcome.status === 'returned') {
+      this.params.onBankAnswers(
+        outcome.value.bankAnswers.map((answer: BankAnswer): BankMessage => ({
+          code: answer.code,
+          text: this.redact(answer.text),
+        })),
+      );
+      return outcome.value;
+    }
     const unreachable: string | null = unreachableMessage(outcome.error);
     if (unreachable === null) throw outcome.error;
-    throw new FintsError('bank-unreachable', this.redact(unreachable, tans));
+    throw new FintsError('bank-unreachable', this.redact(unreachable));
   }
 
-  private redact(message: string, tans: readonly string[]): string {
-    return redact(message, [this.login.pin, ...tans]);
+  private redact(message: string): string {
+    return redact(message, [this.login.pin, ...this.typedTans]);
   }
 }
 

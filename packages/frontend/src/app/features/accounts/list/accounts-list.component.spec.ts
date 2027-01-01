@@ -1,4 +1,3 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -6,15 +5,10 @@ import { provideRouter } from '@angular/router';
 import type { TestRequest } from '@angular/common/http/testing';
 import type { AccountRow } from '@malva/shared/contracts/accounts';
 import type { BankConnection } from '@malva/shared/contracts/bank-connections';
-import { installMutationObserverMock } from '../../../core/utils/testing/mutation-observer-mock';
 import { SelectionStore } from '../../../core/finance/selection.store';
 import { FinanceStore } from '../../../core/finance/finance.store';
-import { DockingController, provideDocking } from '../../../shared/docking/docking.controller';
 import { bankConnection } from '../../bank-connections/bank-connections.fixture';
 import { BankConnectionsService } from '../../bank-connections/bank-connections.service';
-import { BankSyncs } from '../../bank-connections/bank-syncs.service';
-import { ConnectionEditor } from '../../panels/connection-panel/connection-editor';
-import { ACCOUNTS_LAYOUT } from '../accounts.layout';
 import { account } from '../../transactions/testing/transaction-fixture';
 import { AccountsListComponent } from './accounts-list.component';
 import { TRACE_ID_A, TRACE_ID_B, serverError } from '../../../core/utils/testing/traced-response';
@@ -28,17 +22,9 @@ describe('AccountsListComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [AccountsListComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([]),
-        provideDocking(ACCOUNTS_LAYOUT),
-        ConnectionEditor,
-        provideMe(),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), provideMe()],
     });
     httpMock = TestBed.inject(HttpTestingController);
-    TestBed.inject(DockingController).narrow.set(true);
     create();
     flushLoad([account({ id: 4, type: null, bank_connection_id: null })], []);
   });
@@ -170,9 +156,7 @@ describe('AccountsListComponent', () => {
       ).toEqual([2, 1, 1]);
       expect(sections[0].getAttribute('aria-labelledby')).toBe(sections[0].querySelector('h2')?.id);
       expect(sections[0].textContent).toContain('Never synced');
-      expect(sections[1].textContent).toContain('User ID jane');
-      expect(sections[1].textContent).toContain('Auto sync daily');
-      expect(sections[1].querySelector('.account-group__chip--ok')).not.toBeNull();
+      expect(sections[1].querySelector('.connection-status--ok')).not.toBeNull();
     });
 
     it('does not call an old sync up to date', () => {
@@ -187,20 +171,22 @@ describe('AccountsListComponent', () => {
         ],
       );
 
-      expect(el.querySelector('.account-group__chip')?.textContent?.trim()).toBe('Not up to date');
-      expect(el.querySelector('.account-group__chip--ok')).toBeNull();
+      expect(el.querySelector('.connection-status')?.textContent?.trim()).toBe('Not up to date');
+      expect(el.querySelector('.connection-status--ok')).toBeNull();
     });
 
-    it('shows a notice for a paused connection', () => {
+    it('leads from the status to the connection, and offers nothing else about it', () => {
       reload(
-        [account({ id: 1, bank_connection_id: 1 })],
-        [bankConnection({ id: 1, paused_reason: 'pin-rejected' })],
+        [account({ id: 1, bank_connection_id: 3 })],
+        [bankConnection({ id: 3, paused_reason: 'tan-required' })],
       );
 
-      expect(el.querySelector('.account-group__notice')?.textContent).toContain(
-        'The bank rejected the login',
-      );
-      expect(el.querySelector('.account-group__chip--paused')).not.toBeNull();
+      const link: HTMLAnchorElement | null = el.querySelector('.account-group__header a');
+      expect(link?.getAttribute('href')).toBe('/en/bank-connections?connection=3&panel=sync');
+      expect(link?.textContent).toContain('Connection to Testbank');
+      expect(link?.textContent).toContain('TAN needed');
+      expect(link?.querySelector('.connection-status--urgent')).not.toBeNull();
+      expect(el.querySelector('.account-group__header button')).toBeNull();
     });
 
     it('shows the error state when the connections request fails', () => {
@@ -244,169 +230,47 @@ describe('AccountsListComponent', () => {
     expect(el.querySelector('.status-text--error')?.textContent).toContain(TRACE_ID_A);
   });
 
-  describe('connection actions', () => {
-    beforeEach(() => installMutationObserverMock());
+  function reload(connections: BankConnection[]): void {
+    fixture.destroy();
+    create();
+    flushLoad([account({ id: 1, type: null, bank_connection_id: 1 })], connections);
+  }
 
-    afterEach(() => {
-      TestBed.inject(Dialog).closeAll();
-      vi.unstubAllGlobals();
-    });
+  it('chooses an account and leaves the chosen connection alone', () => {
+    reload([bankConnection({ id: 1 })]);
+    const selection: SelectionStore = TestBed.inject(SelectionStore);
+    const name: HTMLButtonElement | null = el.querySelector('.account-card__name');
+    expect(name?.getAttribute('aria-pressed')).toBe('false');
+    name?.click();
+    fixture.detectChanges();
+    expect(selection.accountId()).toBe(1);
+    expect(selection.connectionId()).toBeNull();
+    expect(name?.getAttribute('aria-pressed')).toBe('true');
+  });
 
-    function reload(connections: BankConnection[]): void {
-      fixture.destroy();
-      create();
-      flushLoad([account({ id: 1, bank_connection_id: 1 })], connections);
-    }
-
-    async function settle(): Promise<void> {
-      fixture.detectChanges();
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      fixture.detectChanges();
-    }
-
-    function button(label: string, root: ParentNode = el): HTMLButtonElement {
-      const found: HTMLButtonElement | undefined = Array.from(
-        root.querySelectorAll<HTMLButtonElement>('button'),
-      ).find((b: HTMLButtonElement) => b.textContent?.trim() === label);
-      if (!found) throw new Error(`button "${label}" not rendered`);
-      return found;
-    }
-
-    it('starts a sync and shows it running', async () => {
-      reload([bankConnection({ id: 1 })]);
-
-      button('Sync now').click();
-      fixture.detectChanges();
-      const start: TestRequest = httpMock.expectOne('/api/bank-connections/1/sync');
-      expect(start.request.method).toBe('POST');
-      expect(start.request.body).toEqual({});
-      start.flush({ run_id: 7 }, { status: 202, statusText: 'Accepted' });
-      fixture.detectChanges();
-
-      expect(el.querySelector('.account-group__chip--syncing')).not.toBeNull();
-      expect(button('Sync now').disabled).toBe(true);
-      await settle();
-      httpMock
-        .expectOne('/api/bank-connections/1/sync')
-        .flush({ running: false, run_id: 7, challenge: null });
-      httpMock.expectOne('/api/bank-connections').flush([
-        bankConnection({
-          id: 1,
-          last_sync_at: new Date().toISOString(),
-          last_sync_status: 'ok',
-        }),
-      ]);
-      flushFinance([account({ id: 1, bank_connection_id: 1 })]);
-      fixture.detectChanges();
-
-      expect(el.querySelector('.account-group__chip--ok')).not.toBeNull();
-      expect(button('Sync now').disabled).toBe(false);
-    });
-
-    it('asks for the PIN when none is stored', () => {
-      reload([bankConnection({ id: 1, has_pin: false })]);
-      button('Sync now').click();
-      httpMock.expectNone('/api/bank-connections/1/sync');
-      expect(TestBed.inject(BankSyncs).current()).toMatchObject({ start: true });
-    });
-
-    it('shows why "Sync now" failed', () => {
-      reload([bankConnection({ id: 1 })]);
-
-      button('Sync now').click();
-      httpMock
-        .expectOne('/api/bank-connections/1/sync')
-        .flush({ error: 'fints-unavailable' }, { status: 409, statusText: 'Conflict' });
-      fixture.detectChanges();
-
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('no FinTS product ID');
-    });
-
-    it('renews the TAN from the paused notice', () => {
-      reload([bankConnection({ id: 1, paused_reason: 'consent-expired' })]);
-      button('Enter TAN').click();
-      expect(TestBed.inject(BankSyncs).current()).toMatchObject({ start: true });
-    });
-
-    it.each([
-      ['Connection', 'title'],
-      ['Change PIN', 'pin'],
-    ])('%s shows the connection in its panel', async (label, part) => {
-      reload([bankConnection({ id: 1, paused_reason: 'pin-rejected' })]);
-      button(label).click();
-      await settle();
-      expect(TestBed.inject(DockingController).narrowPanel()?.id).toBe('connection');
-      expect(TestBed.inject(SelectionStore).connectionId()).toBe(1);
-      expect(TestBed.inject(ConnectionEditor).focusRequest()).toBe(part);
-    });
-
-    it('chooses an account together with its connection', async () => {
-      reload([bankConnection({ id: 1 })]);
-      const selection: SelectionStore = TestBed.inject(SelectionStore);
-      const name: HTMLButtonElement | null = el.querySelector('.account-card__name');
-      expect(name?.getAttribute('aria-pressed')).toBe('false');
-      name?.click();
-      await settle();
-      expect(selection.accountId()).toBe(1);
-      expect(selection.connectionId()).toBe(1);
-      expect(name?.getAttribute('aria-pressed')).toBe('true');
-    });
-
-    it('keeps the list and says so when a later reload fails', () => {
-      reload([bankConnection({ id: 1 })]);
-      TestBed.inject(BankConnectionsService).reload();
-      httpMock.expectOne('/api/bank-connections').flush('boom', serverError(TRACE_ID_A));
-      fixture.detectChanges();
-      expect(el.querySelector('[role="alert"]')?.textContent).toContain('may be outdated');
-      expect(el.querySelectorAll('.account-card').length).toBe(1);
-    });
+  it('keeps the list and says so when a later reload fails', () => {
+    reload([bankConnection({ id: 1 })]);
+    TestBed.inject(BankConnectionsService).reload();
+    httpMock.expectOne('/api/bank-connections').flush('boom', serverError(TRACE_ID_A));
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('may be outdated');
+    expect(el.querySelectorAll('.account-card').length).toBe(1);
   });
 
   describe('roles', () => {
-    function showConnections(): void {
-      fixture.destroy();
-      create();
-      flushLoad(
-        [account({ id: 1, type: null, bank_connection_id: 1 })],
-        [
-          bankConnection({ id: 1, bank_name: 'First', paused_reason: 'pin-rejected' }),
-          bankConnection({ id: 2, bank_name: 'Second', paused_reason: 'tan-required' }),
-        ],
-      );
-    }
-
-    function labels(): (string | undefined)[] {
-      return Array.from(el.querySelectorAll('.account-group button')).map(
-        (found: Element): string | undefined => found.textContent?.trim(),
-      );
-    }
-
     it('shows a viewer the values only', () => {
       meStub().role.set('viewer');
-      showConnections();
+      reload([bankConnection({ id: 1 })]);
 
-      expect(labels()).not.toContain('Sync now');
-      expect(labels()).not.toContain('Change PIN');
-      expect(labels()).not.toContain('Enter TAN');
-      expect(labels()).toContain('Connection');
       expect(el.querySelector('select')).toBeNull();
       expect(el.querySelector('.account-card__type-value')?.textContent).toContain('Type not set');
+      expect(el.querySelector('.account-group__header a')).not.toBeNull();
     });
 
-    it('lets an editor sync and set the account type, but not change the PIN', () => {
+    it('lets an editor set the account type', () => {
       meStub().role.set('editor');
-      showConnections();
-
-      expect(labels()).toContain('Sync now');
-      expect(labels()).toContain('Enter TAN');
-      expect(labels()).not.toContain('Change PIN');
+      reload([bankConnection({ id: 1 })]);
       expect(el.querySelector('select')).not.toBeNull();
-    });
-
-    it('offers an owner the PIN too', () => {
-      showConnections();
-
-      expect(labels()).toContain('Change PIN');
     });
   });
 });

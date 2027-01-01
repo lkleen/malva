@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { TestRequest } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import type { SyncMessage } from '@malva/shared/contracts/bank-connections';
 import { FinanceStore } from '../../core/finance/finance.store';
 import { TRACE_ID_A, serverError } from '../../core/utils/testing/traced-response';
 import { BankConnectionsService, SYNC_POLL_MS } from './bank-connections.service';
@@ -192,5 +193,127 @@ describe('BankConnectionsService', () => {
 
     httpMock.expectNone('/api/bank-connections/1/sync');
     expect(service.syncStates().size).toBe(0);
+  });
+
+  describe('the state of a run that is not followed', () => {
+    const MESSAGES: readonly SyncMessage[] = [
+      { seq: 1, at: '2027-01-01T20:00:00Z', kind: 'connecting' },
+      { seq: 2, at: '2027-01-01T20:00:01Z', kind: 'done', new_count: 3 },
+    ];
+
+    it('keeps the last state once the run has ended, until the next one starts', async () => {
+      service.watch(1);
+      await tick(0);
+      expectPoll(1).flush(syncState({ running: false, messages: MESSAGES }));
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+
+      expect(service.syncStates().has(1)).toBe(false);
+      expect(service.latestStates().get(1)?.messages).toEqual(MESSAGES);
+
+      service.startSync(1, {}).subscribe();
+      httpMock.expectOne('/api/bank-connections/1/sync').flush({ run_id: 8 });
+      expect(service.latestStates().get(1)?.messages).toEqual([]);
+      await tick(0);
+      expectPoll(1).flush(syncState({ running: false, run_id: 8 }));
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+    });
+
+    it('loads an ended run without reporting its end', () => {
+      service.loadState(1);
+      service.loadState(1);
+      expectPoll(1).flush(syncState({ running: false, messages: MESSAGES }));
+
+      expect(service.latestStates().get(1)?.messages).toEqual(MESSAGES);
+      httpMock.expectNone('/api/bank-connections');
+      expect(ended).toEqual([]);
+    });
+
+    it('follows a run somebody else started', async () => {
+      service.loadState(1);
+      expectPoll(1).flush(syncState());
+      expect(service.syncStates().has(1)).toBe(true);
+
+      await tick(SYNC_POLL_MS);
+      expectPoll(1).flush(syncState({ running: false }));
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+      expect(ended).toEqual([1]);
+    });
+
+    it('does not take the run before for the one just started', async () => {
+      service.loadState(1);
+      const before: TestRequest = expectPoll(1);
+      service.startSync(1, {}).subscribe();
+      httpMock
+        .expectOne((r) => r.method === 'POST' && r.url === '/api/bank-connections/1/sync')
+        .flush({ run_id: 8 });
+
+      expect(before.cancelled).toBe(true);
+      expect(service.syncStates().has(1)).toBe(true);
+      await tick(0);
+      expectPoll(1).flush(syncState({ running: false }));
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+    });
+
+    it('says why the state could not be loaded, until it is', () => {
+      service.loadState(1);
+      expectPoll(1).flush('boom', serverError(TRACE_ID_A));
+      expect(service.stateFailures().get(1)?.traceId).toBe(TRACE_ID_A);
+
+      service.loadState(1);
+      expectPoll(1).flush(syncState({ running: false }));
+      expect(service.stateFailures().has(1)).toBe(false);
+    });
+
+    it('keeps the messages when following a run fails', async () => {
+      service.watch(1);
+      await tick(0);
+      expectPoll(1).flush(syncState({ messages: MESSAGES }));
+      await tick(SYNC_POLL_MS);
+      expectPoll(1).flush('boom', serverError(TRACE_ID_A));
+      httpMock.expectOne('/api/bank-connections').flush([bankConnection()]);
+
+      expect(service.latestStates().get(1)).toMatchObject({ running: false, messages: MESSAGES });
+      expect(service.stateFailures().get(1)?.traceId).toBe(TRACE_ID_A);
+    });
+
+    it('never asks for a viewer', () => {
+      meStub().role.set('viewer');
+      service.loadState(1);
+      httpMock.expectNone('/api/bank-connections/1/sync');
+    });
+
+    it('drops a TAN answer that arrives after the role was lost', async () => {
+      service.watch(1);
+      await tick(0);
+      expectPoll(1).flush(syncState());
+      service.answerTan(1, { tan: '1' }).subscribe();
+      const answer: TestRequest = httpMock.expectOne('/api/bank-connections/1/sync/tan');
+      meStub().role.set('viewer');
+      TestBed.tick();
+      answer.flush(syncState());
+      await tick(SYNC_POLL_MS);
+
+      httpMock.expectNone('/api/bank-connections/1/sync');
+      expect(service.latestStates().size).toBe(0);
+    });
+
+    it('brings nothing back of a removed connection', async () => {
+      service.watch(1);
+      await tick(0);
+      expectPoll(1).flush(syncState());
+      service.answerTan(1, { tan: '1' }).subscribe();
+      service.startSync(1, {}).subscribe();
+      const answer: TestRequest = httpMock.expectOne('/api/bank-connections/1/sync/tan');
+      const start: TestRequest = httpMock.expectOne('/api/bank-connections/1/sync');
+
+      service.forget(1);
+      answer.flush(syncState());
+      start.flush({ run_id: 8 });
+      service.loadState(1);
+      await tick(SYNC_POLL_MS);
+
+      httpMock.expectNone('/api/bank-connections/1/sync');
+      expect(service.latestStates().size).toBe(0);
+    });
   });
 });

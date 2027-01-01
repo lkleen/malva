@@ -1,11 +1,4 @@
-<header class="app-dialog__header">
-  <h2 class="app-dialog__title" [id]="titleId">
-    {{ i18n.t('bankConnections.wizard.dialogTitle') }}
-  </h2>
-  <button type="button" class="app-dialog__close" (click)="cancel()">
-    {{ i18n.t('bankConnections.close') }}
-  </button>
-</header>
+<h2 class="setup-wizard__title">{{ i18n.t('bankConnections.add') }}</h2>
 
 <ol class="setup-wizard__steps" [attr.aria-label]="i18n.t('bankConnections.wizard.stepsLabel')">
   @for (item of steps; track item; let index = $index) {
@@ -23,7 +16,7 @@
   }
 </ol>
 
-<div class="app-dialog__body app-form setup-wizard">
+<div class="app-form setup-wizard__step-body">
   <h3 class="setup-wizard__heading" tabindex="-1" #stepHeading>
     {{ i18n.t(stepTitleKeys[step()]) }}
   </h3>
@@ -74,8 +67,8 @@
                     (change)="chooseBank(entry)"
                   />
                   <span class="setup-wizard__choice-text">
-                    <span class="setup-wizard__choice-name">{{ entry.name }}</span>
-                    <span class="setup-wizard__choice-meta">
+                    <strong>{{ entry.name }}</strong>
+                    <span class="app-dialog__hint">
                       {{ i18n.t('bankConnections.bank.code', { code: entry.bank_code }) }}
                       @if (entry.bic) {
                         · {{ entry.bic }}
@@ -166,7 +159,7 @@
             <strong>{{ bankName() }}</strong>
             · {{ i18n.t('bankConnections.bank.code', { code: bankCode() }) }}
           </p>
-          <button type="button" class="app-dialog__button" (click)="step.set('bank')">
+          <button type="button" class="app-form__button" (click)="step.set('bank')">
             {{ i18n.t('bankConnections.change') }}
           </button>
         </div>
@@ -218,8 +211,10 @@
           />
         </div>
         <div class="app-form__notice">
-          <p class="setup-wizard__notice-line">{{ i18n.t('bankConnections.login.pinNotice') }}</p>
-          <p class="setup-wizard__notice-line">{{ i18n.t('bankConnections.readOnlyNotice') }}</p>
+          <div class="setup-wizard__choices">
+            <p class="setup-wizard__line">{{ i18n.t('bankConnections.login.pinNotice') }}</p>
+            <p class="setup-wizard__line">{{ i18n.t('bankConnections.readOnlyNotice') }}</p>
+          </div>
         </div>
       </form>
     }
@@ -242,9 +237,9 @@
                     (change)="chooseMethod(method)"
                   />
                   <span class="setup-wizard__choice-text">
-                    <span class="setup-wizard__choice-name">{{ methodLabel(method) }}</span>
+                    <strong>{{ methodLabel(method) }}</strong>
                     @if (method.decoupled) {
-                      <span class="setup-wizard__choice-meta">{{
+                      <span class="app-dialog__hint">{{
                         i18n.t('bankConnections.tanMethod.decoupled')
                       }}</span>
                     }
@@ -332,10 +327,8 @@
             (change)="setStorePin($event)"
           />
           <span class="setup-wizard__choice-text">
-            <span class="setup-wizard__choice-name">{{
-              i18n.t('bankConnections.storePin.label')
-            }}</span>
-            <span class="setup-wizard__choice-meta" id="setup-wizard-store-pin-hint">{{
+            <strong>{{ i18n.t('bankConnections.storePin.label') }}</strong>
+            <span class="app-dialog__hint" id="setup-wizard-store-pin-hint">{{
               i18n.t(
                 interval() === 'off'
                   ? 'bankConnections.storePin.hintOff'
@@ -368,7 +361,7 @@
           <h4 class="setup-wizard__summary-title" id="setup-wizard-summary-title">
             {{ i18n.t('bankConnections.summary.title') }}
           </h4>
-          <p class="setup-wizard__summary-line">
+          <p class="setup-wizard__line">
             {{
               i18n.t('bankConnections.summary.login', {
                 bank: bankName(),
@@ -382,7 +375,7 @@
               <li>{{ line }}</li>
             }
           </ul>
-          <p class="setup-wizard__summary-line">
+          <p class="setup-wizard__line">
             {{
               i18n.t(
                 storePin()
@@ -400,48 +393,48 @@
   }
 </div>
 
-<footer class="app-dialog__footer">
+<footer class="app-form__actions setup-wizard__actions">
+  <button
+    type="button"
+    class="app-form__button"
+    [disabled]="step() === 'sync' && busy()"
+    (click)="cancelled.emit()"
+  >
+    {{ i18n.t('bankConnections.cancel') }}
+  </button>
   @switch (step()) {
     @case ('bank') {
-      <button type="button" class="app-dialog__button" (click)="cancel()">
-        {{ i18n.t('bankConnections.cancel') }}
-      </button>
       <button
         type="submit"
         form="setup-wizard-bank"
-        class="app-dialog__button app-dialog__button--primary"
+        class="app-form__button app-form__button--primary"
         [disabled]="!bankReady()"
       >
         {{ i18n.t('bankConnections.next') }}
       </button>
     }
     @case ('login') {
-      <button
-        type="button"
-        class="app-dialog__button"
-        [disabled]="busy()"
-        (click)="step.set('bank')"
-      >
+      <button type="button" class="app-form__button" [disabled]="busy()" (click)="step.set('bank')">
         {{ i18n.t('bankConnections.back') }}
       </button>
       <button
         type="submit"
         form="setup-wizard-login"
-        class="app-dialog__button app-dialog__button--primary"
+        class="app-form__button app-form__button--primary"
         [disabled]="!loginReady()"
       >
         {{ i18n.t(busy() ? 'bankConnections.login.loggingIn' : 'bankConnections.login.submit') }}
       </button>
     }
     @case ('tan') {
-      <button type="button" class="app-dialog__button" (click)="backToLogin()">
+      <button type="button" class="app-form__button" (click)="backToLogin()">
         {{ i18n.t('bankConnections.back') }}
       </button>
       @if (state()?.step === 'tan-method') {
         <button
           type="submit"
           form="setup-wizard-method"
-          class="app-dialog__button app-dialog__button--primary"
+          class="app-form__button app-form__button--primary"
           [disabled]="!methodReady()"
         >
           {{ i18n.t('bankConnections.next') }}
@@ -449,12 +442,9 @@
       }
     }
     @case ('accounts') {
-      <button type="button" class="app-dialog__button" (click)="cancel()">
-        {{ i18n.t('bankConnections.cancel') }}
-      </button>
       <button
         type="button"
-        class="app-dialog__button app-dialog__button--primary"
+        class="app-form__button app-form__button--primary"
         [disabled]="!linksValid()"
         (click)="toSync()"
       >
@@ -464,7 +454,7 @@
     @case ('sync') {
       <button
         type="button"
-        class="app-dialog__button"
+        class="app-form__button"
         [disabled]="busy()"
         (click)="step.set('accounts')"
       >
@@ -472,7 +462,7 @@
       </button>
       <button
         type="button"
-        class="app-dialog__button app-dialog__button--primary"
+        class="app-form__button app-form__button--primary"
         [disabled]="busy()"
         (click)="complete()"
       >

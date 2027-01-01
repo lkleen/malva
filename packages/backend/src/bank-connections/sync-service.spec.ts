@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   BankConnection,
   ConnectionSyncState,
+  SyncMessage,
   SyncRun,
 } from '@malva/shared/contracts/bank-connections';
 import type { StatementFile } from '@malva/shared/contracts/statements';
@@ -13,6 +14,8 @@ import {
   whileReconfiguring,
 } from '../db/activity';
 import type { PendingChallenge } from '../fints/fints-session';
+import { createLogger, installLogger } from '../logging/logger';
+import { runWithTrace } from '../logging/trace-context';
 import type { ParsedStatement } from '../statements/statement';
 import { StatementService } from '../statements/statement-service';
 import { seedTransaction } from '../repositories/testing/seed';
@@ -428,5 +431,196 @@ describe('SyncService', () => {
 
     expect(run).toMatchObject({ status: 'ok', new_count: 1 });
     expect(await countTransactions(harness, checkingId)).toBe(0);
+  });
+});
+
+describe('SyncService messages', () => {
+  const BANK_TEXT: string = 'Guten Tag Alice Example';
+
+  async function finishedState(
+    harness: Harness,
+    connectionId: number,
+  ): Promise<ConnectionSyncState> {
+    return vi.waitFor(async (): Promise<ConnectionSyncState> => {
+      const state: ConnectionSyncState = await harness.run(() =>
+        harness.sync.state({ connectionId }),
+      );
+      expect(state.running).toBe(false);
+      return state;
+    });
+  }
+
+  async function runOnce(harness: Harness, connectionId: number): Promise<ConnectionSyncState> {
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+    return finishedState(harness, connectionId);
+  }
+
+  function kinds(state: ConnectionSyncState): string[] {
+    return state.messages.map((message: SyncMessage): string => message.kind);
+  }
+
+  it('lists the steps and bank texts of a run, replaced by the next one', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ answers: { getStatements: [{ code: 20, text: BANK_TEXT }] } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    const first: ConnectionSyncState = await runOnce(harness, connectionId);
+
+    expect(kinds(first)).toEqual([
+      'connecting',
+      'fetching',
+      'bank',
+      'fetched',
+      'fetching',
+      'bank',
+      'fetched',
+      'storing',
+      'done',
+    ]);
+    // The user's own name for the account, not the bank's product name.
+    expect(first.messages[1]).toMatchObject({ account: 'Giro' });
+    expect(first.messages[3]).toMatchObject({ account: 'Giro', count: 1 });
+    expect(first.messages.at(-1)).toMatchObject({ new_count: 2 });
+
+    const second: ConnectionSyncState = await runOnce(harness, connectionId);
+
+    expect(second.run_id).not.toBe(first.run_id);
+    expect(second.messages).toHaveLength(first.messages.length);
+    expect(second.messages[0]?.seq).toBe(1);
+    expect(second.messages.at(-1)).toMatchObject({ kind: 'done', new_count: 0 });
+  });
+
+  it.each(['pin-rejected', 'bank-refused'] as const)(
+    'ends with failed for %s, with the bank text before it',
+    async (code: 'pin-rejected' | 'bank-refused') => {
+      const harness: Harness = await createHarness(
+        bankScript({
+          failures: { getStatements: code },
+          answers: { getStatements: [{ code: 9942, text: BANK_TEXT }] },
+        }),
+      );
+      const { connectionId } = await seedConnection(harness);
+
+      const state: ConnectionSyncState = await runOnce(harness, connectionId);
+
+      expect(kinds(state)).toEqual(['connecting', 'fetching', 'bank', 'failed']);
+      expect(state.messages.at(-1)).toMatchObject({ error: code, trace_id: null });
+    },
+  );
+
+  it('records the TAN steps of a typed TAN and never the TAN', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ tans: { getStatements: { challenge: PHOTO_CHALLENGE } } }),
+    );
+    const { connectionId, visaId } = await seedConnection(harness);
+    await harness.db.execute(
+      'UPDATE accounts SET bank_connection_id = NULL, bank_account_number = NULL WHERE id = $1',
+      [visaId],
+    );
+    await harness.run(() => harness.sync.syncNow({ connectionId, trigger: 'manual' }));
+    await vi.waitFor(async () => {
+      const state: ConnectionSyncState = await harness.run(() =>
+        harness.sync.state({ connectionId }),
+      );
+      expect(state.challenge).not.toBeNull();
+      expect(kinds(state)).toEqual(['connecting', 'fetching', 'tan-requested']);
+    });
+    await harness.run(() => harness.sync.answerTan({ connectionId }, { tan: '424242' }));
+
+    const state: ConnectionSyncState = await finishedState(harness, connectionId);
+
+    expect(kinds(state)).toEqual([
+      'connecting',
+      'fetching',
+      'tan-requested',
+      'tan-accepted',
+      'fetched',
+      'storing',
+      'done',
+    ]);
+    expect(JSON.stringify(state)).not.toContain('424242');
+  });
+
+  it('does not repeat the request or the bank texts while polling a decoupled TAN', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({
+        tans: {
+          getStatements: {
+            challenge: { kind: 'decoupled', message: null, image: null, pollDelayMs: 1 },
+            polls: 4,
+          },
+        },
+        answers: {
+          getStatements: [
+            { code: 3955, text: 'Bitte freigeben' },
+            { code: 3076, text: BANK_TEXT },
+          ],
+        },
+      }),
+    );
+    const { connectionId, visaId } = await seedConnection(harness);
+    await harness.db.execute(
+      'UPDATE accounts SET bank_connection_id = NULL, bank_account_number = NULL WHERE id = $1',
+      [visaId],
+    );
+
+    const state: ConnectionSyncState = await runOnce(harness, connectionId);
+
+    expect(kinds(state)).toEqual([
+      'connecting',
+      'fetching',
+      'bank',
+      'bank',
+      'tan-requested',
+      'tan-accepted',
+      'fetched',
+      'storing',
+      'done',
+    ]);
+  });
+
+  it('records a scheduled run that needs a TAN as failed with tan-required', async () => {
+    const harness: Harness = await createHarness(
+      bankScript({ tans: { getStatements: { challenge: PHOTO_CHALLENGE } } }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    await harness.runAs(null, () =>
+      runWithTrace('a'.repeat(32), () => harness.sync.runScheduled({ connectionId })),
+    );
+    const state: ConnectionSyncState = await finishedState(harness, connectionId);
+
+    expect(kinds(state)).toEqual(['connecting', 'fetching', 'tan-requested', 'failed']);
+    expect(state.messages.at(-1)).toMatchObject({
+      error: 'tan-required',
+      trace_id: 'a'.repeat(32),
+    });
+  });
+
+  it('keeps bank texts out of the log and the database', async () => {
+    let output: string = '';
+    installLogger(
+      createLogger('trace', {
+        write: (line: string): void => {
+          output += line;
+        },
+      }),
+    );
+    const harness: Harness = await createHarness(
+      bankScript({
+        failures: { getStatements: 'bank-refused' },
+        answers: { getStatements: [{ code: 9050, text: BANK_TEXT }] },
+      }),
+    );
+    const { connectionId } = await seedConnection(harness);
+
+    const state: ConnectionSyncState = await runOnce(harness, connectionId);
+
+    expect(JSON.stringify(state.messages)).toContain(BANK_TEXT);
+    expect(output).toContain('A sync run did not succeed');
+    expect(output).not.toContain(BANK_TEXT);
+    const rows = await harness.db.query('SELECT * FROM sync_runs');
+    expect(JSON.stringify(rows)).not.toContain(BANK_TEXT);
   });
 });

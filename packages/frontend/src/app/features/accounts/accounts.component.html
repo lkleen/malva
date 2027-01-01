@@ -1,17 +1,6 @@
 <app-view-toolbar titleKey="accounts.title">
   <app-period-picker />
-  <ng-container viewToolbarEnd>
-    @if (!isDemo() && isOwner()) {
-      <button
-        type="button"
-        class="toolbar-control toolbar-control--primary"
-        (click)="addConnection()"
-      >
-        {{ i18n.t('accounts.connections.add') }}
-      </button>
-    }
-    <app-panels-menu />
-  </ng-container>
+  <app-panels-menu viewToolbarEnd />
 </app-view-toolbar>
 
 <div class="view-body view-body--docked">

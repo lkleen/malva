@@ -14,7 +14,7 @@ export class SelectionStore {
 
   /** The account shown in detail in the accounts view. */
   readonly accountId = signal<number | null>(null);
-  /** The bank connection shown in detail; the one of the account unless chosen itself. */
+  /** The bank connection shown in detail in the bank connections view. */
   readonly connectionId = signal<number | null>(null);
   /** The category being edited in the categories view. */
   readonly categoryId = signal<number | null>(null);
