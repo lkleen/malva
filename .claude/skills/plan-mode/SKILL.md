@@ -16,6 +16,20 @@ created or maintained (e.g. the Claude Code plan-mode workflow).
   `~/.claude/plans/<random>.md`). The scratch file is working state; `docs/plans/` is the plan of
   record. Once a plan is finalized, persist it to `docs/plans/`.
 
+## Mockups
+
+When a plan includes a mockup, the mockup comes before the plan:
+
+1. Settle the open questions.
+2. Show the mockup and ask for approval.
+3. Start writing the plan only **after the user has approved the mockup**. Requested changes go into
+   the mockup first, which is then shown again.
+
+- A mockup for an existing app starts from its real, running layout (navigation, panels, controls,
+  theme), not from a simplified redrawing.
+- Look at every state of the mockup yourself before showing it: no overlaps, no cut-off text.
+- Describe the approved mockup in the plan, so the plan stands without it.
+
 ## Filename Format
 
 ```
