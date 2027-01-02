@@ -21,7 +21,7 @@ import { BankConnectionsView } from './bank-connections.view';
 
 /**
  * The bank connections view: the list, in whose place a connection is added, with the chosen
- * connection's sync and settings docked beside it.
+ * connection's settings docked beside it and its sync below.
  */
 @Component({
   selector: 'app-bank-connections',

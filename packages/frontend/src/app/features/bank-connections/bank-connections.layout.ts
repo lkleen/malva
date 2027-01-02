@@ -17,9 +17,8 @@ export const BANK_CONNECTIONS_LAYOUT: DockingLayout = {
       id: SYNC_PANEL_ID,
       titleKey: 'syncPanel.title',
       component: SyncPanelComponent,
-      side: 'right',
-      size: 420,
-      share: 8,
+      side: 'bottom',
+      size: 295,
     },
     {
       id: CONNECTION_PANEL_ID,
@@ -27,7 +26,7 @@ export const BANK_CONNECTIONS_LAYOUT: DockingLayout = {
       component: ConnectionPanelComponent,
       side: 'right',
       size: 420,
-      share: 7,
     },
   ],
+  fullWidthBottom: true,
 };

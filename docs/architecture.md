@@ -423,8 +423,8 @@ with the setup wizard (`setup-wizard/`), which runs inside the main panel. It en
 cancel, and when the user leaves the page. On completion the new connection is chosen and its first sync
 is followed.
 
-The right side holds the **Sync panel** (`features/panels/sync-panel/`) above the **Connection panel**
-(`features/panels/connection-panel/`):
+By default the **Connection panel** (`features/panels/connection-panel/`) is on the right and the
+**Sync panel** (`features/panels/sync-panel/`) below, across the full width:
 
 - **Sync panel** shows what the chosen connection needs: the PIN field with "Start sync", the TAN
   challenge, or the failure with "Sync again". Below it are the messages of the connection's last run,
@@ -671,6 +671,8 @@ no code outside this folder touches dockview. All pages but the settings use it.
   puts `<app-panels-menu>` into its toolbar and `<app-docking-host>` into its body. Panels and toolbar
   share the view's `DockingController`, e.g. `showPanel('details')`. Panels exchange data through the
   shared stores, never with each other.
+- **The corners** belong to the left and right sides, which take the full height; with
+  `fullWidthBottom` the bottom takes the full width instead (bank connections).
 - **The main panel** cannot be closed, moved or covered by a drop. Only the free packages of dockview
   are used, so operation without a mouse is Malva's own: a menu on every panel, and splitters that take
   the arrow keys.

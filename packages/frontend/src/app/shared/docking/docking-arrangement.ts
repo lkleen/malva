@@ -98,8 +98,8 @@ export function dockPanel(context: DockingContext, id: string, side: DockSide): 
 }
 
 /**
- * Left and right take the full height of the layout, the bottom only the main panel's width. A side
- * that is taken already is split further.
+ * A new side is docked at the edge of the whole layout or next to the main panel only, depending on
+ * {@link DockingLayout.fullWidthBottom}. A side that is taken already is split further.
  */
 function positionOn(api: DockviewApi, layout: DockingLayout, side: DockSide): AddGroupOptions {
   const last: string | undefined = sideGroups(api, layout)[side].at(-1);
@@ -109,9 +109,11 @@ function positionOn(api: DockviewApi, layout: DockingLayout, side: DockSide): Ad
       direction: side === 'bottom' ? 'right' : 'below',
     };
   }
-  return side === 'bottom'
-    ? { referenceGroup: requirePanel(api, layout.main.id).group, direction: 'below' }
-    : { direction: side };
+  const direction: 'left' | 'right' | 'below' = side === 'bottom' ? 'below' : side;
+  const atLayoutEdge: boolean = (side === 'bottom') === (layout.fullWidthBottom === true);
+  return atLayoutEdge
+    ? { direction }
+    : { referenceGroup: requirePanel(api, layout.main.id).group, direction };
 }
 
 function applyDefaultSizes(context: DockingContext): void {

@@ -37,6 +37,11 @@ export interface DockingLayout {
   readonly main: Pick<DockingPanel, 'id' | 'titleKey' | 'component'>;
   /** In the order in which they are docked by default. */
   readonly panels: readonly DockingPanel[];
+  /**
+   * The bottom takes the full width of the layout, and left and right end above it. Otherwise left
+   * and right take the full height, and the bottom only the main panel's width.
+   */
+  readonly fullWidthBottom?: boolean;
 }
 
 export const DOCKING_LAYOUT = new InjectionToken<DockingLayout>('docking layout of the view');
