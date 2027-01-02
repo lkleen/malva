@@ -1,5 +1,30 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2027-01-02",
+    "sections": [
+      {
+        "category": "features",
+        "items": [
+          "Rollen für Benutzer: Eigentümer, Bearbeiter und Betrachter",
+          "Zugangsanfragen, gewährt von einem Eigentümer unter Einstellungen → Benutzer",
+          "Seite für Bankverbindungen",
+          "Bereich „Abruf“ mit dem Fortschritt eines Abrufs und den Meldungen der Bank"
+        ]
+      },
+      {
+        "category": "changes",
+        "items": [
+          "Eine gemeinsame Finanzdatenbank für alle Benutzer statt einer je Benutzer",
+          "Einstellung INITIAL_OWNER ersetzt ALLOWED_USERS",
+          "Datenbankverbindung muss nach dem Update einmal neu eingegeben werden",
+          "Gespeicherte Zeiträume und Tabellendichten auf Standard zurückgesetzt",
+          "Eingabe von PIN und TAN im Bereich „Abruf“"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-29",
     "sections": [
