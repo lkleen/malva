@@ -429,7 +429,9 @@ By default the **Connection panel** (`features/panels/connection-panel/`) is on 
 - **Sync panel** shows what the chosen connection needs: the PIN field with "Start sync", the TAN
   challenge, or the failure with "Sync again". Below it are the messages of the connection's last run,
   in a `role="log"` list: time, mark, Malva's step, and the bank's code and text under it. The messages
-  stay until the next run or a server restart. Viewers see connections but no sync messages.
+  stay until the next run or a server restart. Each account's line names the day it was fetched from, and
+  a note above the list says why the days before the newest transaction are fetched every time.
+  Viewers see connections but no sync messages.
 - **Connection panel** shows the connection: PIN, TAN method and automatic sync, linked accounts, recent
   syncs, removal. Unsaved settings and links are in `ConnectionEditor`, which the view provides and
   `DraftGuard` watches.

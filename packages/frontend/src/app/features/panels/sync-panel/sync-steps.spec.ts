@@ -30,7 +30,7 @@ describe('syncSteps', () => {
         { kind: 'tan-accepted' },
         { kind: 'fetching', account: 'Giro' },
         { kind: 'bank', code: 20, text: 'done' },
-        { kind: 'fetched', account: 'Giro', count: 12 },
+        { kind: 'fetched', account: 'Giro', count: 12, from: null, overlap_days: 0 },
         { kind: 'fetching', account: 'Savings' },
       ),
     );

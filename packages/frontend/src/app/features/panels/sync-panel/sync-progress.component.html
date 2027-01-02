@@ -90,6 +90,11 @@
     </div>
   }
   @if (!syncs.starting().has(connection().id)) {
+    @if (overlapDays() > 0) {
+      <p class="sync-progress__hint">
+        {{ i18n.t('syncPanel.overlapHint', { days: overlapDays() }) }}
+      </p>
+    }
     <div role="log" [attr.aria-label]="i18n.t('syncPanel.messages')">
       <ol class="sync-progress__steps">
         @for (step of steps(); track step.key) {

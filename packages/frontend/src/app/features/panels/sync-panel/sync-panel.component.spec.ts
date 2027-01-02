@@ -209,7 +209,15 @@ describe('SyncPanelComponent', () => {
           { seq: 1, at: AT, kind: 'connecting' },
           { seq: 2, at: AT, kind: 'bank', code: 10, text: '<b>Nachricht</b> entgegengenommen' },
           { seq: 3, at: AT, kind: 'fetching', account: 'Giro' },
-          { seq: 4, at: AT, kind: 'fetched', account: 'Giro', count: 12 },
+          {
+            seq: 4,
+            at: AT,
+            kind: 'fetched',
+            account: 'Giro',
+            count: 12,
+            from: '2026-12-08',
+            overlap_days: 10,
+          },
           { seq: 5, at: AT, kind: 'done', new_count: 0 },
         ],
       }),
@@ -218,8 +226,34 @@ describe('SyncPanelComponent', () => {
     expect(root.querySelectorAll('[role="log"] li')).toHaveLength(3);
     expect(text()).toContain('Connected to Testbank');
     expect(text()).toContain('0010 <b>Nachricht</b> entgegengenommen');
-    expect(text()).toContain('Giro: 12 entries fetched');
+    expect(text()).toContain('Giro: 12 entries fetched, from Dec 8, 2026 on');
+    expect(text()).toContain('fetches the 10 days before');
     expect(text()).toContain('no new transactions');
+  });
+
+  it('does not speak of days fetched again when a sync fetched all the bank has', async () => {
+    const connection: BankConnection = bankConnection({ id: 3 });
+    await load(connection);
+    await choose(
+      connection,
+      syncState({
+        running: false,
+        messages: [
+          {
+            seq: 1,
+            at: AT,
+            kind: 'fetched',
+            account: 'Giro',
+            count: 1,
+            from: null,
+            overlap_days: 0,
+          },
+        ],
+      }),
+    );
+
+    expect(text()).toContain('Giro: 1 entry fetched, all the bank still has');
+    expect(text()).not.toContain('days before');
   });
 
   it('says why the last sync failed and syncs again', async () => {

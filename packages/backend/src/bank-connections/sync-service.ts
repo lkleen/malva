@@ -141,6 +141,13 @@ export function localDate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** The first day to fetch, and how many days before the newest booked transaction it lies. */
+interface WindowStart {
+  /** `null` = all the bank has. */
+  readonly from: string | null;
+  readonly overlapDays: number;
+}
+
 function addDays(isoDate: string, days: number): string {
   const date: Date = new Date(`${isoDate}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -462,7 +469,7 @@ export class SyncService {
       );
       // Unknown to the stored UPD, or e.g. a Depot: nothing to fetch read-only.
       if (bankAccount === undefined || !bankAccount.syncable) continue;
-      const from: string | null = this.windowStart(context.request, link, to);
+      const { from, overlapDays }: WindowStart = this.windowStart(context.request, link, to);
       const account: string = link.label ?? bankAccount.name ?? bankAccount.accountNumber;
       log.step({ kind: 'fetching', account });
       const statement: FintsStatement = await session.getStatements({
@@ -472,7 +479,13 @@ export class SyncService {
       });
       const balance: StatementBalance | null = await session.getBalance(ref(bankAccount));
       fetched.push({ link, bankAccount, from, to, statement, balance });
-      log.step({ kind: 'fetched', account, count: statement.entries.length });
+      log.step({
+        kind: 'fetched',
+        account,
+        count: statement.entries.length,
+        from,
+        overlap_days: overlapDays,
+      });
     }
     return fetched;
   }
@@ -482,13 +495,13 @@ export class SyncService {
    * back as the bank allows (`all`) or from the newest booked transaction. `null` = all the bank
    * has, also for an account without any booked transaction.
    */
-  private windowStart(request: RunRequest, link: LinkedBankAccount, to: string): string | null {
-    if (request.firstSync === 'all') return null;
+  private windowStart(request: RunRequest, link: LinkedBankAccount, to: string): WindowStart {
+    if (request.firstSync === 'all') return { from: null, overlapDays: 0 };
     const last: string | null = link.last_booking_date;
-    if (last === null) return null;
-    const from: string =
-      request.firstSync === 'since-last-transaction' ? last : addDays(last, -OVERLAP_DAYS);
-    return from > to ? to : from;
+    if (last === null) return { from: null, overlapDays: 0 };
+    const overlapDays: number = request.firstSync === 'since-last-transaction' ? 0 : OVERLAP_DAYS;
+    const from: string = addDays(last, -overlapDays);
+    return { from: from > to ? to : from, overlapDays };
   }
 
   /**

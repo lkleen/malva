@@ -250,7 +250,9 @@ interface SyncMessageBase {
 /**
  * One line of a run's protocol: a step of Malva's, or (`bank`) a return code with the bank's own
  * text. `account` is the name to show for the account being fetched; `count` the bookings the bank
- * sent for it; `new_count` the transactions the run stored. A `bank` text may quote personal data:
+ * sent for it, stored before or not; `from` the first day asked for (`YYYY-MM-DD`, `null` for all the
+ * bank has); `overlap_days` how many days before the account's newest booked transaction that is, 0
+ * when nothing is fetched again on purpose; `new_count` the transactions the run stored. A `bank` text may quote personal data:
  * it is never logged or stored.
  */
 export type SyncMessage = SyncMessageBase &
@@ -259,7 +261,13 @@ export type SyncMessage = SyncMessageBase &
     | { kind: 'tan-requested' }
     | { kind: 'tan-accepted' }
     | { kind: 'fetching'; account: string }
-    | { kind: 'fetched'; account: string; count: number }
+    | {
+        kind: 'fetched';
+        account: string;
+        count: number;
+        from: string | null;
+        overlap_days: number;
+      }
     | { kind: 'storing' }
     | { kind: 'done'; new_count: number }
     | { kind: 'failed'; error: BankConnectionErrorCode | 'tan-required'; trace_id: string | null }

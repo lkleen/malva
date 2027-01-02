@@ -480,7 +480,12 @@ describe('SyncService messages', () => {
     ]);
     // The user's own name for the account, not the bank's product name.
     expect(first.messages[1]).toMatchObject({ account: 'Giro' });
-    expect(first.messages[3]).toMatchObject({ account: 'Giro', count: 1 });
+    expect(first.messages[3]).toMatchObject({
+      account: 'Giro',
+      count: 1,
+      from: null,
+      overlap_days: 0,
+    });
     expect(first.messages.at(-1)).toMatchObject({ new_count: 2 });
 
     const second: ConnectionSyncState = await runOnce(harness, connectionId);
@@ -488,6 +493,13 @@ describe('SyncService messages', () => {
     expect(second.run_id).not.toBe(first.run_id);
     expect(second.messages).toHaveLength(first.messages.length);
     expect(second.messages[0]?.seq).toBe(1);
+    // Ten days before the newest transaction again, so the stored entry is sent once more.
+    expect(second.messages[3]).toMatchObject({
+      account: 'Giro',
+      count: 1,
+      from: '2026-12-08',
+      overlap_days: 10,
+    });
     expect(second.messages.at(-1)).toMatchObject({ kind: 'done', new_count: 0 });
   });
 

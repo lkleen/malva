@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -106,6 +106,15 @@ export class SyncProgressComponent {
   protected readonly steps = computed<readonly SyncStep[]>(() =>
     syncSteps(this.state()?.messages ?? []),
   );
+  /** How many days the sync fetched again although it had them already; 0 when it did not. */
+  protected readonly overlapDays = computed<number>(() =>
+    Math.max(
+      0,
+      ...this.steps().map((step: SyncStep): number =>
+        step.message?.kind === 'fetched' ? step.message.overlap_days : 0,
+      ),
+    ),
+  );
   /** The last state is known without any messages, and nothing else is on screen. */
   protected readonly nothingToShow = computed<boolean>(() => {
     const state: ConnectionSyncState | undefined = this.state();
@@ -196,12 +205,7 @@ export class SyncProgressComponent {
       case 'fetching':
         return this.i18n.t('syncPanel.step.fetching', { account: message.account });
       case 'fetched':
-        return message.count === 1
-          ? this.i18n.t('syncPanel.step.fetchedOne', { account: message.account })
-          : this.i18n.t('syncPanel.step.fetchedMany', {
-              account: message.account,
-              count: message.count,
-            });
+        return this.fetchedText(message);
       case 'storing':
         return this.i18n.t(mark === 'done' ? 'syncPanel.step.stored' : 'syncPanel.step.storing');
       case 'done':
@@ -212,5 +216,18 @@ export class SyncProgressComponent {
       case 'failed':
         return this.i18n.t('syncPanel.step.failed');
     }
+  }
+
+  private fetchedText(message: Extract<SyncStepMessage, { kind: 'fetched' }>): string {
+    const { account, count, from } = message;
+    if (from === null) {
+      return count === 1
+        ? this.i18n.t('syncPanel.step.fetchedAllOne', { account })
+        : this.i18n.t('syncPanel.step.fetchedAllMany', { account, count });
+    }
+    const date: string = formatDate(from, 'mediumDate', this.locale());
+    return count === 1
+      ? this.i18n.t('syncPanel.step.fetchedOne', { account, date })
+      : this.i18n.t('syncPanel.step.fetchedMany', { account, count, date });
   }
 }
